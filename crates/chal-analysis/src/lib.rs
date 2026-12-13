@@ -5,6 +5,7 @@
 
 mod classify;
 mod facts;
+mod mistakes;
 mod review;
 mod templates;
 
@@ -12,6 +13,7 @@ use chal_core::{Game, NodeId, Position};
 
 pub use classify::{Classification, MoveJudgement, Summary, judge_moves, move_accuracy, summarize};
 pub use facts::{Castle, MoveFacts, move_facts};
+pub use mistakes::{MistakeFacts, mistake_facts};
 pub use review::{Evaluation, Evaluator, GameReview, PositionReview, ReviewError, review_game};
 
 /// One or two sentences on what `san` does in `before`, or `None` if the
@@ -25,4 +27,17 @@ pub fn explain_node(game: &Game, node: NodeId) -> Option<String> {
     let played = game.node(node).played.as_ref()?;
     let parent = game.node(node).parent?;
     explain_move(&game.node(parent).position, &played.san)
+}
+
+/// The full explanation of a reviewed move: what it did, and for an
+/// inaccuracy, mistake or blunder, the refutation and the better move.
+pub fn explain_judgement(game: &Game, review: &GameReview, judgement: &MoveJudgement) -> String {
+    let mut text = explain_node(game, judgement.node).unwrap_or_default();
+    if let Some(facts) = mistake_facts(game, review, judgement) {
+        if !text.is_empty() {
+            text.push(' ');
+        }
+        text.push_str(&templates::explain_mistake(&facts));
+    }
+    text
 }

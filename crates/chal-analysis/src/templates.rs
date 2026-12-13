@@ -5,6 +5,7 @@
 use chal_core::{Color, Role, Square};
 
 use crate::facts::{Castle, MoveFacts};
+use crate::mistakes::MistakeFacts;
 
 /// One or two plain-English sentences: what the move did, then what it
 /// changed.
@@ -17,6 +18,84 @@ pub fn explain(facts: &MoveFacts) -> String {
         text.push('.');
     }
     text
+}
+
+/// What the review adds for an inaccuracy, mistake or blunder: what the
+/// opponent can now do, and what was better and why.
+pub fn explain_mistake(m: &MistakeFacts) -> String {
+    let opponent = colour(!m.mover);
+    let mut sentences = Vec::new();
+    if let (Some(n), Some((best, _))) = (m.missed_mate, &m.best) {
+        sentences.push(format!("This misses {}, starting with {best}", mate_in(n)));
+    }
+    if let Some(n) = m.opponent_mate {
+        match &m.refutation {
+            Some((reply, _)) if n == 1 => {
+                sentences.push(format!("Now {opponent} mates with {reply}"));
+            }
+            Some((reply, _)) => sentences.push(format!(
+                "Now {opponent} has {}, starting with {reply}",
+                mate_in(n)
+            )),
+            None => sentences.push(format!("Now {opponent} has {}", mate_in(n))),
+        }
+    } else if let Some((reply, facts)) = &m.refutation {
+        sentences.push(format!(
+            "{opponent}'s best answer is {reply}{}",
+            reply_reason(facts)
+        ));
+    }
+    if let (None, Some((best, facts))) = (m.missed_mate, &m.best) {
+        sentences.push(format!("Better was {best}{}", best_reason(facts, m)));
+    }
+    sentences
+        .into_iter()
+        .map(|sentence| sentence + ".")
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn mate_in(moves: u32) -> String {
+    if moves == 1 {
+        "mate in one".to_owned()
+    } else {
+        format!("mate in {moves}")
+    }
+}
+
+/// Why the opponent's answer hurts.
+fn reply_reason(f: &MoveFacts) -> String {
+    if let Some(taken) = f.captured {
+        format!(", winning the {} on {}", name(taken), f.to)
+    } else if let Some((role, sq)) = f.threatens.first() {
+        let check = if f.check { " with check" } else { "" };
+        format!(", attacking the {} on {sq}{check}", name(*role))
+    } else if f.check {
+        ", with check".to_owned()
+    } else {
+        String::new()
+    }
+}
+
+/// Why the engine's move was better.
+fn best_reason(f: &MoveFacts, m: &MistakeFacts) -> String {
+    if f.mate {
+        ", which is checkmate".to_owned()
+    } else if let Some(taken) = f.captured {
+        format!(", taking the {} on {}", name(taken), f.to)
+    } else if m.opponent_mate.is_some() {
+        ", which stops the mate".to_owned()
+    } else if m.played_hangs && f.hanging.is_empty() {
+        ", which keeps every piece protected".to_owned()
+    } else if let Some((role, sq)) = f.threatens.first() {
+        format!(", attacking the {} on {sq}", name(*role))
+    } else if f.castled.is_some() {
+        ", castling the king to safety".to_owned()
+    } else if f.develops {
+        format!(", developing the {}", name(f.piece))
+    } else {
+        String::new()
+    }
 }
 
 fn what_it_did(f: &MoveFacts) -> String {
@@ -250,6 +329,45 @@ mod tests {
         assert_eq!(
             explain("4k3/1P6/8/8/8/8/8/4K3 w - - 0 1", "b8=Q+"),
             "Promotes the pawn on b8 to a queen, with check. White is now 9 points of material up."
+        );
+    }
+
+    #[test]
+    fn mistakes() {
+        use crate::facts::move_facts;
+        use crate::mistakes::MistakeFacts;
+        use crate::{Classification, templates::explain_mistake};
+        use chal_core::Color;
+
+        let start =
+            Position::from_fen("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3")
+                .unwrap();
+        let (after, _) = start.play_san("Nh4").unwrap();
+        let mut m = MistakeFacts {
+            classification: Classification::Blunder,
+            mover: Color::White,
+            missed_mate: None,
+            opponent_mate: None,
+            refutation: Some(("Qxh4".into(), move_facts(&after, "Qxh4").unwrap())),
+            best: Some(("Bb5".into(), move_facts(&start, "Bb5").unwrap())),
+            played_hangs: true,
+        };
+        assert_eq!(
+            explain_mistake(&m),
+            "Black's best answer is Qxh4, winning the knight on h4. \
+             Better was Bb5, which keeps every piece protected."
+        );
+        m.opponent_mate = Some(1);
+        assert_eq!(
+            explain_mistake(&m),
+            "Now Black mates with Qxh4. Better was Bb5, which stops the mate."
+        );
+        m.opponent_mate = Some(2);
+        m.missed_mate = Some(1);
+        assert_eq!(
+            explain_mistake(&m),
+            "This misses mate in one, starting with Bb5. \
+             Now Black has mate in 2, starting with Qxh4."
         );
     }
 

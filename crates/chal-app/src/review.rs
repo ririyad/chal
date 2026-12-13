@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use chal_analysis::{
-    Classification, GameReview, MoveJudgement, ReviewError, Summary, judge_moves, review_game,
-    summarize,
+    Classification, GameReview, MoveJudgement, ReviewError, Summary, explain_judgement,
+    judge_moves, review_game, summarize,
 };
 use chal_core::{Color, NodeId};
 use chal_engine::{Engine, Limit};
@@ -36,6 +36,13 @@ thread_local! {
     static NEXT_ID: Cell<u64> = const { Cell::new(0) };
     /// How each reviewed move was judged, for the move list.
     static JUDGED: RefCell<HashMap<NodeId, Classification>> = RefCell::new(HashMap::new());
+    /// The review's explanation of each move, refutations included.
+    static EXPLAINED: RefCell<HashMap<NodeId, String>> = RefCell::new(HashMap::new());
+}
+
+/// The reviewed explanation of a move, if the game on the board has one.
+pub fn explanation(node: NodeId) -> Option<String> {
+    EXPLAINED.with(|explained| explained.borrow().get(&node).cloned())
 }
 
 /// The judgement of a reviewed move, if the game on the board has one.
@@ -89,6 +96,7 @@ pub fn toggle(window: &MainWindow) {
 /// the board is about to show a different game.
 pub fn cancel(window: &MainWindow) {
     JUDGED.with(|judged| judged.borrow_mut().clear());
+    EXPLAINED.with(|explained| explained.borrow_mut().clear());
     window.set_review_status("".into());
     if let Some(flag) = CANCEL.with(|cancel| cancel.borrow_mut().take()) {
         flag.store(true, Ordering::Relaxed);
@@ -124,7 +132,14 @@ fn finish(weak: &Weak<MainWindow>, id: u64, result: Result<GameReview, ReviewErr
             Ok(review) => {
                 // The game on the board is the one reviewed: loading another
                 // game or resetting cancels the review first.
-                let judgements = judge_moves(&crate::current_game(), &review);
+                let game = crate::current_game();
+                let judgements = judge_moves(&game, &review);
+                EXPLAINED.with(|explained| {
+                    *explained.borrow_mut() = judgements
+                        .iter()
+                        .map(|j| (j.node, explain_judgement(&game, &review, j)))
+                        .collect();
+                });
                 JUDGED.with(|judged| {
                     *judged.borrow_mut() = judgements
                         .iter()

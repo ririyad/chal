@@ -215,7 +215,8 @@ fn explanation(state: &BoardState) -> String {
     let (Some(played), Some(parent)) = (&node.played, node.parent) else {
         return String::new();
     };
-    let Some(text) = chal_analysis::explain_node(game, state.current()) else {
+    let reviewed = review::explanation(state.current());
+    let Some(text) = reviewed.or_else(|| chal_analysis::explain_node(game, state.current())) else {
         return String::new();
     };
     let before = &game.node(parent).position;
