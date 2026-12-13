@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The chess board: squares, pieces, coordinates and check highlight.
+// Layout and bindings only; the position comes from Rust (chal-core).
+
+// One square, in FEN order (a8 first, h1 last) whatever the orientation.
+export struct SquareData {
+    // "w" or "b" then the piece letter, such as "wK"; empty for no piece.
+    piece: string,
+    in-check: bool,
+}
+
+export global BoardColors {
+    out property <color> light: #f0d9b5;
+    out property <color> dark: #b58863;
+    out property <color> check: #e0402f;
+}
+
+component PieceImage inherits Image {
+    in property <string> code;
+    source: code == "wK" ? @image-url("pieces/wK.svg")
+        : code == "wQ" ? @image-url("pieces/wQ.svg")
+        : code == "wR" ? @image-url("pieces/wR.svg")
+        : code == "wB" ? @image-url("pieces/wB.svg")
+        : code == "wN" ? @image-url("pieces/wN.svg")
+        : code == "wP" ? @image-url("pieces/wP.svg")
+        : code == "bK" ? @image-url("pieces/bK.svg")
+        : code == "bQ" ? @image-url("pieces/bQ.svg")
+        : code == "bR" ? @image-url("pieces/bR.svg")
+        : code == "bB" ? @image-url("pieces/bB.svg")
+        : code == "bN" ? @image-url("pieces/bN.svg")
+        : code == "bP" ? @image-url("pieces/bP.svg")
+        : @image-url("");
+    image-fit: contain;
+}
+
+export component Board inherits Rectangle {
+    in property <[SquareData]> squares;
+    // When true, Black is at the bottom.
+    in property <bool> flipped;
+    property <length> square: min(self.width, self.height) / 8;
+
+    // `index` counts screen positions: top-left first, bottom-right last.
+    for index in 64: Rectangle {
+        property <int> screen-column: mod(index, 8);
+        property <int> screen-row: floor(index / 8);
+        property <int> model-index: root.flipped ? 63 - index : index;
+        // Board file 0..7 (a..h) and rank 1..8 shown at this screen position.
+        property <int> file: mod(self.model-index, 8);
+        property <int> rank: 8 - floor(self.model-index / 8);
+        property <bool> light: mod(self.file + self.rank, 2) == 0;
+        property <color> ink: self.light ? BoardColors.dark : BoardColors.light;
+        property <SquareData> data: root.squares[self.model-index];
+
+        x: self.screen-column * root.square;
+        y: self.screen-row * root.square;
+        width: root.square;
+        height: root.square;
+        background: self.light ? BoardColors.light : BoardColors.dark;
+
+        if data.in-check: Rectangle {
+            border-radius: self.width / 2;
+            background: @radial-gradient(circle, BoardColors.check 0%, BoardColors.check.transparentize(100%) 75%);
+        }
+
+        PieceImage {
+            width: parent.width;
+            height: parent.height;
+            code: data.piece;
+        }
+
+        // Rank numbers down the left edge, file letters along the bottom.
+        if screen-column == 0: Text {
+            x: 3px;
+            y: 2px;
+            text: rank;
+            font-size: root.square * 0.17;
+            font-weight: 700;
+            color: ink;
+        }
+        if screen-row == 7: Text {
+            x: parent.width - self.width - 3px;
+            y: parent.height - self.height - 1px;
+            text: ["a", "b", "c", "d", "e", "f", "g", "h"][file];
+            font-size: root.square * 0.17;
+            font-weight: 700;
+            color: ink;
+        }
+    }
+}
