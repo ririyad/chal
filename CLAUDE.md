@@ -219,7 +219,7 @@ lands.
 **M0: Skeleton**
 - [x] 0.1 Workspace, `chal-app` crate, window with a placeholder board, GPLv3
   license, README, this file.
-- [ ] 0.2 CI on GitHub Actions: fmt, clippy, test, build on macOS and Windows.
+- [x] 0.2 CI on GitHub Actions: fmt, clippy, test, build on macOS and Windows.
 
 **M1: Board and PGN viewer**
 - [ ] 1.1 `chal-core` with `shakmaty`; position to 64-square view model.
@@ -308,3 +308,5 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
 ## Status
 
 - 2026-12-13: M0.1 done (starter window with placeholder board).
+- 2026-12-13: M0.2 done (CI: fmt on Linux; clippy, test and release build on
+  macOS and Windows).
