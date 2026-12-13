@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use chal_core::{BoardView, Color, PieceView, Position, Role};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 // Code generated from ui/*.slint. Lints are relaxed for generated code only.
@@ -13,58 +14,37 @@ mod ui {
 
 use ui::MainWindow;
 
-/// Standard starting position, piece placement field only.
-const START_PLACEMENT: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
-
 fn main() -> Result<(), slint::PlatformError> {
     let window = MainWindow::new()?;
 
-    let squares: Vec<SharedString> = placement_to_squares(START_PLACEMENT)
-        .into_iter()
-        .map(|square| square.map(piece_glyph).unwrap_or_default().into())
+    let view = BoardView::new(&Position::start());
+    let squares: Vec<SharedString> = view
+        .squares
+        .iter()
+        .map(|square| square.piece.map(piece_glyph).unwrap_or_default().into())
         .collect();
     window.set_pieces(ModelRc::from(Rc::new(VecModel::from(squares))));
 
     window.run()
 }
 
-/// Expands a FEN piece-placement field into 64 squares, a8 first and h1 last.
-///
-/// This is a throwaway helper for the starter window. Real position handling
-/// moves to `chal-core` (on top of `shakmaty`) in milestone M1.
-fn placement_to_squares(placement: &str) -> Vec<Option<char>> {
-    let mut squares = Vec::with_capacity(64);
-    for c in placement.chars() {
-        match c {
-            '/' => {}
-            '1'..='8' => {
-                let empty = c.to_digit(10).unwrap_or(0) as usize;
-                squares.extend(std::iter::repeat_n(None, empty));
-            }
-            piece => squares.push(Some(piece)),
-        }
-    }
-    squares.resize(64, None);
-    squares
-}
-
-/// Unicode glyph for a FEN piece letter. U+FE0E asks for text, not emoji,
-/// presentation (the black pawn otherwise renders as an emoji on some systems).
-fn piece_glyph(piece: char) -> String {
-    let glyph = match piece {
-        'K' => '♔',
-        'Q' => '♕',
-        'R' => '♖',
-        'B' => '♗',
-        'N' => '♘',
-        'P' => '♙',
-        'k' => '♚',
-        'q' => '♛',
-        'r' => '♜',
-        'b' => '♝',
-        'n' => '♞',
-        'p' => '♟',
-        _ => return String::new(),
+/// Unicode glyph for a piece. U+FE0E asks for text, not emoji, presentation
+/// (the black pawn otherwise renders as an emoji on some systems). The SVG
+/// piece set replaces this in M1.2.
+fn piece_glyph(piece: PieceView) -> String {
+    let glyph = match (piece.color, piece.role) {
+        (Color::White, Role::King) => '♔',
+        (Color::White, Role::Queen) => '♕',
+        (Color::White, Role::Rook) => '♖',
+        (Color::White, Role::Bishop) => '♗',
+        (Color::White, Role::Knight) => '♘',
+        (Color::White, Role::Pawn) => '♙',
+        (Color::Black, Role::King) => '♚',
+        (Color::Black, Role::Queen) => '♛',
+        (Color::Black, Role::Rook) => '♜',
+        (Color::Black, Role::Bishop) => '♝',
+        (Color::Black, Role::Knight) => '♞',
+        (Color::Black, Role::Pawn) => '♟',
     };
     format!("{glyph}\u{FE0E}")
 }
@@ -74,19 +54,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn start_position_has_64_squares_and_32_pieces() {
-        let squares = placement_to_squares(START_PLACEMENT);
-        assert_eq!(squares.len(), 64);
-        assert_eq!(squares.iter().flatten().count(), 32);
-        assert_eq!(squares[0], Some('r')); // a8
-        assert_eq!(squares[4], Some('k')); // e8
-        assert_eq!(squares[60], Some('K')); // e1
-        assert_eq!(squares[63], Some('R')); // h1
-    }
-
-    #[test]
-    fn unknown_letters_have_no_glyph() {
-        assert!(piece_glyph('x').is_empty());
-        assert!(piece_glyph('K').starts_with('♔'));
+    fn start_position_shows_32_glyphs() {
+        let view = BoardView::new(&Position::start());
+        let glyphs: Vec<String> = view
+            .squares
+            .iter()
+            .filter_map(|sq| sq.piece.map(piece_glyph))
+            .collect();
+        assert_eq!(glyphs.len(), 32);
+        assert!(glyphs[0].starts_with('♜')); // a8
+        assert!(glyphs[31].starts_with('♖')); // h1
     }
 }

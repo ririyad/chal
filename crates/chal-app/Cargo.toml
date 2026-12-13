@@ -11,6 +11,7 @@ name = "chal"
 path = "src/main.rs"
 
 [dependencies]
+chal-core = { path = "../chal-core" }
 slint = "1.19"
 
 [build-dependencies]
