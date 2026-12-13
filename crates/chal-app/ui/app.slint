@@ -13,6 +13,26 @@ export struct MoveToken {
     current: bool,
     // Evaluation after the move, like "+0.35"; empty when unknown.
     eval: string,
+    // Review verdict: "best", "good", "inaccuracy", "mistake", "blunder" or "".
+    class: string,
+}
+
+// Colours and marks for reviewed moves, shared by the move list.
+export global ReviewMarks {
+    public pure function colour(class: string) -> color {
+        return class == "blunder" ? #e5534b
+            : class == "mistake" ? #e8913a
+            : class == "inaccuracy" ? #e3c454
+            : class == "best" ? #7fb069
+            : transparent;
+    }
+    public pure function symbol(class: string) -> string {
+        return class == "blunder" ? "??"
+            : class == "mistake" ? "?"
+            : class == "inaccuracy" ? "?!"
+            : class == "best" ? "★"
+            : "";
+    }
 }
 
 // One row of the move list: either tokens or a comment.
@@ -394,8 +414,9 @@ export component MainWindow inherits Window {
                                 background: token.current ? #5a7d9a : token.node >= 0 && area.has-hover ? #404040 : transparent;
                                 label := Text {
                                     x: 4px;
-                                    text: token.text;
-                                    color: token.node < 0 ? #808080 : line.indent > 0 ? #c8c8c8 : #f0f0f0;
+                                    text: token.text + ReviewMarks.symbol(token.class);
+                                    color: token.class != "" && token.class != "good" ? ReviewMarks.colour(token.class)
+                                        : token.node < 0 ? #808080 : line.indent > 0 ? #c8c8c8 : #f0f0f0;
                                     font-weight: line.indent == 0 && token.node >= 0 ? 600 : 400;
                                 }
                                 eval-label := Text {

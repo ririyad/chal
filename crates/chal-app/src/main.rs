@@ -227,6 +227,12 @@ fn move_lines(state: &BoardState) -> ModelRc<MoveLine> {
                         .map(analysis::eval_text)
                         .unwrap_or_default()
                         .into(),
+                    class: token
+                        .node
+                        .and_then(review::classification)
+                        .map(review::class_name)
+                        .unwrap_or_default()
+                        .into(),
                 })
                 .collect();
             MoveLine {
