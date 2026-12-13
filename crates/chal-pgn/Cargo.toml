@@ -1,0 +1,15 @@
+[package]
+name = "chal-pgn"
+description = "Chal PGN reading and writing, built on pgn-reader"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chal-core = { path = "../chal-core" }
+pgn-reader = "0.29"
+thiserror = "2"
+
+[lints]
+workspace = true

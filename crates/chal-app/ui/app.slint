@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Main window. Layout and bindings only; logic lives in Rust (see CLAUDE.md).
 
-import { Button } from "std-widgets.slint";
+import { Button, ListView } from "std-widgets.slint";
 import { Board, PieceImage, SquareData } from "board.slint";
 
 export { SquareData }
+
+// One game in the list of an opened PGN file.
+export struct GameRow {
+    number: int,
+    players: string,
+    details: string,
+}
 
 // Asks which piece a pawn promotes to. `colour` is "w" or "b".
 component PromotionPicker inherits Rectangle {
@@ -64,12 +71,17 @@ export component MainWindow inherits Window {
     // "w" or "b" while a promotion choice is open, otherwise empty.
     in property <string> promotion-colour;
     in-out property <bool> flipped;
+    in property <[GameRow]> games;
+    in property <string> games-status;
+    // Game number of the highlighted row, or 0.
+    in-out property <int> selected-game;
 
     callback square-pressed(int);
     callback square-released(int);
     // "Q", "R", "B" or "N", or empty to cancel.
     callback promotion-chosen(string);
     callback reset();
+    callback open-pgn();
 
     forward-focus: keys;
     keys := FocusScope {
@@ -120,9 +132,8 @@ export component MainWindow inherits Window {
             }
 
             VerticalLayout {
-                width: 300px;
+                width: 340px;
                 spacing: 8px;
-                alignment: start;
                 Text {
                     text: "Chal";
                     font-size: 28px;
@@ -135,23 +146,63 @@ export component MainWindow inherits Window {
                     font-size: 16px;
                     color: #e0e0e0;
                 }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button {
+                        text: "Flip (F)";
+                        clicked => {
+                            root.flipped = !root.flipped;
+                            keys.focus();
+                        }
+                    }
+                    Button {
+                        text: "New board";
+                        clicked => {
+                            root.reset();
+                            keys.focus();
+                        }
+                    }
+                    Button {
+                        text: "Open PGN…";
+                        clicked => {
+                            root.open-pgn();
+                            keys.focus();
+                        }
+                    }
+                }
                 Text {
-                    text: "Click or drag a piece to move it. Moves, engine lines and the game review will live in this panel.";
+                    text: root.games-status != "" ? root.games-status : "Open a PGN file to list its games.";
                     wrap: word-wrap;
                     color: #a0a0a0;
                 }
-                Button {
-                    text: "Flip board (F)";
-                    clicked => {
-                        root.flipped = !root.flipped;
-                        keys.focus();
-                    }
-                }
-                Button {
-                    text: "New board";
-                    clicked => {
-                        root.reset();
-                        keys.focus();
+                ListView {
+                    vertical-stretch: 1;
+                    for game in root.games: Rectangle {
+                        height: 44px;
+                        background: root.selected-game == game.number ? #4a4a4a : row-area.has-hover ? #353535 : transparent;
+                        row-area := TouchArea {
+                            clicked => {
+                                root.selected-game = game.number;
+                                keys.focus();
+                            }
+                        }
+                        VerticalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            padding-top: 4px;
+                            padding-bottom: 4px;
+                            Text {
+                                text: game.number + ". " + game.players;
+                                color: #f0f0f0;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: game.details;
+                                color: #a0a0a0;
+                                font-size: 11px;
+                                overflow: elide;
+                            }
+                        }
                     }
                 }
             }
