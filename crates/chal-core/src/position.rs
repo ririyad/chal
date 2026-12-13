@@ -56,6 +56,12 @@ impl Position {
         Self::default()
     }
 
+    /// The underlying shakmaty position, for analysis code that needs the
+    /// board and attack maps. The UI never uses it.
+    pub fn as_chess(&self) -> &Chess {
+        &self.inner
+    }
+
     /// Parses a full FEN string (standard chess, not Chess960).
     pub fn from_fen(fen: &str) -> Result<Self, PositionError> {
         let fen: Fen = fen.parse()?;

@@ -249,7 +249,7 @@ lands.
   (Stored in the game's move nodes for now; the `analyses` table follows
   with M2, which the owner moved after M4.)
 - [x] 4.2 Win-percentage model, classification, accuracy.
-- [ ] 4.3 Explanation engine: move facts and material/hanging-piece rules.
+- [x] 4.3 Explanation engine: move facts and material/hanging-piece rules.
 - [ ] 4.4 Explanations for mistakes: refutation and best move.
 - [ ] 4.5 Tactic tags (fork, pin, skewer, discovered attack, back rank).
 - [ ] 4.6 Review screen: move list with icons, explanation panel, eval graph.
@@ -342,3 +342,8 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
 - 2026-12-14: M4.2 done (`judge_moves`: Best/Good/Inaccuracy/Mistake/Blunder
   by the mover's win-% drop, per-move accuracy and per-colour summary; the
   move list colours judged moves and the review shows accuracy and counts).
+- 2026-12-14: M4.3 done (`chal-analysis` move facts: capture, check, mate,
+  castling, promotion, development, pawn break, threats, new passed pawns,
+  material and newly hanging pieces (cheapest legal capture, so pins count);
+  wording in `templates.rs`; the current move's explanation shows under the
+  move list, with or without a review).

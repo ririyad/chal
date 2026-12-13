@@ -1,9 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Game review for Chal: runs the engine over every position of a game and
-//! turns the results into per-move judgements.
+//! turns the results into per-move judgements and plain-English
+//! explanations.
 
 mod classify;
+mod facts;
 mod review;
+mod templates;
+
+use chal_core::{Game, NodeId, Position};
 
 pub use classify::{Classification, MoveJudgement, Summary, judge_moves, move_accuracy, summarize};
+pub use facts::{Castle, MoveFacts, move_facts};
 pub use review::{Evaluation, Evaluator, GameReview, PositionReview, ReviewError, review_game};
+
+/// One or two sentences on what `san` does in `before`, or `None` if the
+/// move is not legal there. Needs no engine.
+pub fn explain_move(before: &Position, san: &str) -> Option<String> {
+    move_facts(before, san).map(|facts| templates::explain(&facts))
+}
+
+/// The explanation of the move that led to `node`; `None` for the start.
+pub fn explain_node(game: &Game, node: NodeId) -> Option<String> {
+    let played = game.node(node).played.as_ref()?;
+    let parent = game.node(node).parent?;
+    explain_move(&game.node(parent).position, &played.san)
+}
