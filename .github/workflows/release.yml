@@ -3,15 +3,15 @@
 # an .app (zipped) and a .dmg for macOS on Apple Silicon (not signed or
 # notarized), and a .deb and an AppImage for Linux.
 #
-# Push a tag such as v0.1.0 (or publish a GitHub release with one) and the
-# installers are attached to that release. Pull requests that touch this
+# Publish a GitHub release with a tag such as v0.2.0 (Releases, Draft a new
+# release, create the tag on main) and the installers are attached to it. Pull requests that touch this
 # file or the packaging settings build them too, as workflow artifacts, so
 # the packaging is checked before a release needs it.
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   pull_request:
     paths:
       - .github/workflows/release.yml
@@ -88,7 +88,7 @@ jobs:
             dist/*.AppImage
           if-no-files-found: error
       - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
           files: |
