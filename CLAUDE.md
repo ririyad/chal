@@ -227,7 +227,7 @@ lands.
 - [x] 1.3 Click and drag to move, legal moves only, promotion dialog.
 - [x] 1.4 `chal-pgn` reader: open a PGN file, list its games.
 - [x] 1.5 Move list with variations and comments; step through with keys.
-- [ ] 1.6 PGN writer with round-trip tests.
+- [x] 1.6 PGN writer with round-trip tests.
 
 **M2: Database**
 - [ ] 2.1 `chal-db` schema, migrations, open and create a database file.
@@ -321,3 +321,6 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
 - 2026-12-13: M1.5 done (`Game` move tree in `chal-core`; clicking a listed
   game loads it; move list with variations and comments; arrow keys, Home/End
   and buttons to step; moves played on the board become variations).
+- 2026-12-13: M1.6 done (`write_game` with variations, comments, NAGs and
+  `[%eval]`/`[%clk]`, which are now parsed into `MoveNode` fields;
+  round-trip tests over the fixtures).

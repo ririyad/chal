@@ -9,6 +9,6 @@ mod game;
 mod position;
 
 pub use board_view::{BoardView, PieceView, SquareView, display_index, square_at};
-pub use game::{Game, MoveNode, NodeId};
+pub use game::{Eval, Game, MoveNode, NodeId};
 pub use position::{MoveError, MoveInput, PlayedMove, Position, PositionError};
 pub use shakmaty::{Color, Role, Square};

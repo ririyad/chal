@@ -6,7 +6,19 @@
 //! has no move. A node's first child continues its line; the other children
 //! are variations, alternatives to that first child.
 
+use std::time::Duration;
+
 use crate::{MoveError, MoveInput, PlayedMove, Position};
+
+/// An engine evaluation from White's point of view, as stored in PGN
+/// `[%eval ...]` commands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Eval {
+    /// Centipawns: +100 is a pawn up for White.
+    Centipawns(i32),
+    /// Mate in this many moves; negative when Black mates.
+    Mate(i32),
+}
 
 /// Index of a node in a [`Game`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -24,6 +36,10 @@ pub struct MoveNode {
     pub comment: String,
     /// Numeric annotation glyphs such as 1 (`!`) or 4 (`??`).
     pub nags: Vec<u8>,
+    /// Evaluation after the move, from a `[%eval ...]` command.
+    pub eval: Option<Eval>,
+    /// Time left on the mover's clock, from a `[%clk ...]` command.
+    pub clock: Option<Duration>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,6 +66,8 @@ impl Game {
             position: start,
             comment: String::new(),
             nags: Vec::new(),
+            eval: None,
+            clock: None,
         };
         Self {
             tags: Vec::new(),
@@ -158,6 +176,8 @@ impl Game {
             position,
             comment: String::new(),
             nags: Vec::new(),
+            eval: None,
+            clock: None,
         });
         self.node_mut(parent).children.push(id);
         id

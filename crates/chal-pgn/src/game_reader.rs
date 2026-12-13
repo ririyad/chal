@@ -9,6 +9,7 @@ use chal_core::{Game, NodeId, Position};
 use pgn_reader::{Nag, RawComment, RawTag, Reader, SanPlus, Skip, Visitor};
 
 use crate::GameError;
+use crate::commands::parse_comment;
 
 /// Reads every game in `source`, in order, like [`crate::read_summaries`]
 /// but keeping the moves.
@@ -127,14 +128,19 @@ impl Visitor for GameVisitor {
         movetext: &mut Movetext,
         comment: RawComment<'_>,
     ) -> ControlFlow<Self::Output> {
-        let text = String::from_utf8_lossy(comment.as_bytes());
-        let text = text.trim();
-        if !text.is_empty() {
-            let node = movetext.game.node_mut(movetext.current);
+        let parsed = parse_comment(&String::from_utf8_lossy(comment.as_bytes()));
+        let node = movetext.game.node_mut(movetext.current);
+        if parsed.eval.is_some() {
+            node.eval = parsed.eval;
+        }
+        if parsed.clock.is_some() {
+            node.clock = parsed.clock;
+        }
+        if !parsed.text.is_empty() {
             if !node.comment.is_empty() {
                 node.comment.push(' ');
             }
-            node.comment.push_str(text);
+            node.comment.push_str(&parsed.text);
         }
         ControlFlow::Continue(())
     }
