@@ -53,6 +53,11 @@ impl BoardState {
         &self.game
     }
 
+    /// For edits that keep the tree's shape, such as filling in evals.
+    pub fn game_mut(&mut self) -> &mut Game {
+        &mut self.game
+    }
+
     pub fn current(&self) -> NodeId {
         self.current
     }

@@ -2,7 +2,7 @@
 //! Lays a game tree out as lines of text for the move list: the main line
 //! two moves per row, each variation and comment on its own indented row.
 
-use chal_core::{Color, Game, NodeId};
+use chal_core::{Color, Eval, Game, NodeId};
 
 /// Variation rows wrap after a Black move once they hold this many tokens
 /// (move numbers count too), so rows break between move pairs.
@@ -22,6 +22,8 @@ pub struct Token {
     pub text: String,
     /// The move to jump to on click; `None` for move numbers.
     pub node: Option<NodeId>,
+    /// The evaluation after the move, from a review or the PGN.
+    pub eval: Option<Eval>,
 }
 
 pub fn lines(game: &Game) -> Vec<Line> {
@@ -59,6 +61,7 @@ fn emit_line(
         line.tokens.push(Token {
             text: move_text(game, id),
             node: Some(id),
+            eval: game.node(id).eval,
         });
 
         let comment = clean_comment(&game.node(id).comment);
@@ -109,7 +112,11 @@ fn push_comment(out: &mut Vec<Line>, indent: usize, comment: &str) {
 }
 
 fn number_token(text: String) -> Token {
-    Token { text, node: None }
+    Token {
+        text,
+        node: None,
+        eval: None,
+    }
 }
 
 /// SAN followed by annotation symbols, like `Nf6??`.

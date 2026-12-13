@@ -694,9 +694,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "chal-analysis"
+version = "0.1.0"
+dependencies = [
+ "chal-core",
+ "chal-engine",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "chal-app"
 version = "0.1.0"
 dependencies = [
+ "chal-analysis",
  "chal-core",
  "chal-engine",
  "chal-pgn",
