@@ -29,3 +29,13 @@ slint-build = "1.19"
 
 [lints]
 workspace = true
+
+# Installers built by cargo-packager in .github/workflows/release.yml.
+[package.metadata.packager]
+before-packaging-command = "cargo build --release --locked --bin chal"
+product-name = "Chal"
+identifier = "io.github.ririyad.chal"
+description = "Chess database and analysis app"
+authors = ["Rashed"]
+license-file = "../../LICENSE"
+icons = ["icons/*.png"]
