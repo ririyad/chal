@@ -11,6 +11,7 @@ name = "chal"
 path = "src/main.rs"
 
 [dependencies]
+chal-analysis = { path = "../chal-analysis" }
 chal-core = { path = "../chal-core" }
 chal-engine = { path = "../chal-engine" }
 directories = "6"

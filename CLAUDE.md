@@ -245,7 +245,9 @@ lands.
 - [x] 3.4 Live analysis panel: eval bar, MultiPV lines, depth.
 
 **M4: Game review**
-- [ ] 4.1 Analyse a whole game in the background; store in `analyses`.
+- [x] 4.1 Analyse a whole game in the background; store in `analyses`.
+  (Stored in the game's move nodes for now; the `analyses` table follows
+  with M2, which the owner moved after M4.)
 - [ ] 4.2 Win-percentage model, classification, accuracy.
 - [ ] 4.3 Explanation engine: move facts and material/hanging-piece rules.
 - [ ] 4.4 Explanations for mistakes: refutation and best move.
@@ -333,3 +335,7 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
 - 2026-12-14: M3.4 done (Analyse/Space toggles live analysis: worker thread
   runs Stockfish with MultiPV 3 on the board position, eval bar, eval, depth
   and three SAN lines, updated every 150 ms; follows every position change).
+- 2026-12-14: M4.1 done (`chal-analysis::review_game` over the main line with
+  an `Evaluator` trait; Review game runs it on a worker thread at depth 18 or
+  1 s per position, shows progress, can be cancelled, and writes evals into
+  the move list).

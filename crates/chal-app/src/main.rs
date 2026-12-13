@@ -6,6 +6,7 @@ mod board_state;
 mod engine_setup;
 mod game_list;
 mod move_list;
+mod review;
 mod settings;
 
 use std::cell::RefCell;
@@ -87,6 +88,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let weak = window.as_weak();
     window.on_reset(move || {
         if let Some(window) = weak.upgrade() {
+            review::cancel(&window);
             update_board(&window, BoardState::reset);
             window.set_game_title(SharedString::new());
             window.set_selected_game(0);
@@ -115,6 +117,12 @@ fn main() -> Result<(), slint::PlatformError> {
     window.on_toggle_analysis(move || {
         if let Some(window) = weak.upgrade() {
             toggle_analysis(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_review_game(move || {
+        if let Some(window) = weak.upgrade() {
+            review::toggle(&window);
         }
     });
     engine_setup::detect_at_startup(&window);
@@ -160,8 +168,19 @@ fn on<A: 'static>(
 
 /// Shows a game loaded from a file, from its start position.
 pub fn show_game(window: &MainWindow, game: Game, title: String) {
+    review::cancel(window);
     update_board(window, |state| *state = BoardState::with_game(game));
     window.set_game_title(title.into());
+}
+
+/// A copy of the game on the board, for background work.
+pub fn current_game() -> Game {
+    STATE.with(|state| state.borrow().game().clone())
+}
+
+/// Runs `update` on the game on the board, then redraws.
+pub fn update_game(window: &MainWindow, update: impl FnOnce(&mut Game)) {
+    update_board(window, |state| update(state.game_mut()));
 }
 
 fn refresh(window: &MainWindow, state: &BoardState) {
@@ -203,6 +222,11 @@ fn move_lines(state: &BoardState) -> ModelRc<MoveLine> {
                         .and_then(|id| i32::try_from(id.0).ok())
                         .unwrap_or(-1),
                     current: token.node == Some(current),
+                    eval: token
+                        .eval
+                        .map(analysis::eval_text)
+                        .unwrap_or_default()
+                        .into(),
                 })
                 .collect();
             MoveLine {

@@ -232,7 +232,7 @@ fn send_snapshot(weak: &Weak<MainWindow>, search: &Search) {
 }
 
 /// "+0.35", "-1.20", "#3" or "#-2", from White's side.
-fn eval_text(eval: Eval) -> String {
+pub fn eval_text(eval: Eval) -> String {
     match eval {
         Eval::Mate(moves) => format!("#{moves}"),
         Eval::Centipawns(cp) => {

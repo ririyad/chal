@@ -11,6 +11,8 @@ export struct MoveToken {
     text: string,
     node: int,
     current: bool,
+    // Evaluation after the move, like "+0.35"; empty when unknown.
+    eval: string,
 }
 
 // One row of the move list: either tokens or a comment.
@@ -106,6 +108,8 @@ export component MainWindow inherits Window {
     in property <string> eval-text;
     in property <string> analysis-depth;
     in property <[AnalysisLine]> analysis-lines;
+    in property <bool> reviewing;
+    in property <string> review-status;
 
     callback square-pressed(int);
     callback square-released(int);
@@ -116,6 +120,7 @@ export component MainWindow inherits Window {
     callback game-chosen(int);
     callback choose-engine();
     callback toggle-analysis();
+    callback review-game();
     callback move-clicked(int);
     // "back", "forward", "start" or "end".
     callback navigate(string);
@@ -342,12 +347,30 @@ export component MainWindow inherits Window {
                         }
                     }
                 }
-                Text {
-                    text: root.game-title != "" ? root.game-title : "Moves";
-                    font-size: 15px;
-                    font-weight: 600;
-                    color: #f0f0f0;
-                    overflow: elide;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: root.game-title != "" ? root.game-title : "Moves";
+                        font-size: 15px;
+                        font-weight: 600;
+                        color: #f0f0f0;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Button {
+                        text: root.reviewing ? "Cancel review" : "Review game";
+                        horizontal-stretch: 0;
+                        clicked => {
+                            root.review-game();
+                            keys.focus();
+                        }
+                    }
+                }
+                if root.review-status != "": Text {
+                    text: root.review-status;
+                    color: #a0a0a0;
+                    wrap: word-wrap;
                 }
                 ListView {
                     vertical-stretch: 2;
@@ -365,14 +388,21 @@ export component MainWindow inherits Window {
                             alignment: start;
                             spacing: 2px;
                             for token in line.tokens: Rectangle {
-                                width: label.preferred-width + 8px;
+                                width: label.preferred-width + 8px + (token.eval != "" ? eval-label.preferred-width + 4px : 0);
                                 height: label.preferred-height + 4px;
                                 border-radius: 3px;
                                 background: token.current ? #5a7d9a : token.node >= 0 && area.has-hover ? #404040 : transparent;
                                 label := Text {
+                                    x: 4px;
                                     text: token.text;
                                     color: token.node < 0 ? #808080 : line.indent > 0 ? #c8c8c8 : #f0f0f0;
                                     font-weight: line.indent == 0 && token.node >= 0 ? 600 : 400;
+                                }
+                                eval-label := Text {
+                                    x: label.x + label.preferred-width + 4px;
+                                    text: token.eval;
+                                    font-size: 10px;
+                                    color: #8a8a8a;
                                 }
                                 area := TouchArea {
                                     enabled: token.node >= 0;
