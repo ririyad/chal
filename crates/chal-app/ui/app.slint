@@ -130,6 +130,7 @@ export component MainWindow inherits Window {
     in property <[AnalysisLine]> analysis-lines;
     in property <bool> reviewing;
     in property <string> review-status;
+    in property <string> explanation;
 
     callback square-pressed(int);
     callback square-released(int);
@@ -435,6 +436,11 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
+                }
+                if root.explanation != "": Text {
+                    text: root.explanation;
+                    color: #d8d8d8;
+                    wrap: word-wrap;
                 }
                 HorizontalLayout {
                     spacing: 4px;

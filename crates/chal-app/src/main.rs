@@ -205,6 +205,25 @@ fn refresh(window: &MainWindow, state: &BoardState) {
     };
     window.set_promotion_colour(colour.into());
     window.set_move_lines(move_lines(state));
+    window.set_explanation(explanation(state).into());
+}
+
+/// "12. Nf3: Develops the knight to f3." for the current move.
+fn explanation(state: &BoardState) -> String {
+    let game = state.game();
+    let node = game.node(state.current());
+    let (Some(played), Some(parent)) = (&node.played, node.parent) else {
+        return String::new();
+    };
+    let Some(text) = chal_analysis::explain_node(game, state.current()) else {
+        return String::new();
+    };
+    let before = &game.node(parent).position;
+    let dots = match before.side_to_move() {
+        Color::White => ".",
+        Color::Black => "...",
+    };
+    format!("{}{dots} {}: {text}", before.fullmove_number(), played.san)
 }
 
 fn move_lines(state: &BoardState) -> ModelRc<MoveLine> {
