@@ -92,6 +92,8 @@ export component MainWindow inherits Window {
     in property <[MoveLine]> move-lines;
     // Heading above the move list for a game loaded from a file.
     in property <string> game-title;
+    // Which engine Chal uses, or why there is none.
+    in property <string> engine-status;
 
     callback square-pressed(int);
     callback square-released(int);
@@ -100,6 +102,7 @@ export component MainWindow inherits Window {
     callback reset();
     callback open-pgn();
     callback game-chosen(int);
+    callback choose-engine();
     callback move-clicked(int);
     // "back", "forward", "start" or "end".
     callback navigate(string);
@@ -203,6 +206,24 @@ export component MainWindow inherits Window {
                         text: "Open PGN…";
                         clicked => {
                             root.open-pgn();
+                            keys.focus();
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: "Engine: " + root.engine-status;
+                        color: #a0a0a0;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Button {
+                        text: "Choose…";
+                        horizontal-stretch: 0;
+                        clicked => {
+                            root.choose-engine();
                             keys.focus();
                         }
                     }

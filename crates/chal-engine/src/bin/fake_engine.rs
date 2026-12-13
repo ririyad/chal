@@ -3,12 +3,22 @@
 //! handshake and prints a fixed search for any position.
 //!
 //! Modes (first argument): none for normal behaviour, `silent` never sends
-//! `uciok`, `crash` exits when asked to search.
+//! `uciok`, `crash` exits when asked to search, `other` gives a name that
+//! is not Stockfish.
 
 use std::io::{self, BufRead, Write};
 
 fn main() -> io::Result<()> {
-    let mode = std::env::args().nth(1).unwrap_or_default();
+    // The mode can also come from the program's own name, so a test can
+    // copy this binary to "stockfish-other" and run it without arguments.
+    let own_name = std::env::args().next().unwrap_or_default();
+    let mode = std::env::args().nth(1).unwrap_or_else(|| {
+        if own_name.contains("other") {
+            "other".into()
+        } else {
+            String::new()
+        }
+    });
     let stdin = io::stdin();
     let mut out = io::stdout().lock();
     let mut multipv = 1;
@@ -20,7 +30,11 @@ fn main() -> io::Result<()> {
         match words.as_slice() {
             ["uci"] if mode == "silent" => {}
             ["uci"] => {
-                writeln!(out, "id name Stockfish 17 (fake)")?;
+                if mode == "other" {
+                    writeln!(out, "id name Other Engine 1.0")?;
+                } else {
+                    writeln!(out, "id name Stockfish 17 (fake)")?;
+                }
                 writeln!(out, "id author Chal tests")?;
                 writeln!(out, "option name MultiPV type spin default 1 min 1 max 500")?;
                 writeln!(out, "uciok")?;
