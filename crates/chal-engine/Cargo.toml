@@ -11,6 +11,9 @@ thiserror = "2"
 
 # A scripted stand-in for Stockfish, used by this crate's tests (CLAUDE.md:
 # tests never run a real engine). Written in Rust so it runs on every CI OS.
+[dev-dependencies]
+tempfile = "3"
+
 [[bin]]
 name = "chal-fake-engine"
 path = "src/bin/fake_engine.rs"

@@ -2,8 +2,10 @@
 // Chal: an open-source chess database and analysis app. See LICENSE.
 
 mod board_state;
+mod engine_setup;
 mod game_list;
 mod move_list;
+mod settings;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -99,6 +101,14 @@ fn main() -> Result<(), slint::PlatformError> {
             game_list::load_game(&window, number);
         }
     });
+    let weak = window.as_weak();
+    window.on_choose_engine(move || {
+        if let Some(window) = weak.upgrade() {
+            engine_setup::choose_file(&window);
+        }
+    });
+    engine_setup::detect_at_startup(&window);
+
     // `chal some.pgn` opens that file straight away.
     if let Some(path) = std::env::args_os().nth(1) {
         game_list::open(&window, path.into());

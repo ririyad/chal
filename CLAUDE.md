@@ -240,7 +240,7 @@ lands.
 **M3: Engine**
 - [x] 3.1 `chal-engine` UCI parser and process runner with tests against a fake
   engine script.
-- [ ] 3.2 Auto-detect Stockfish; pick a file manually.
+- [x] 3.2 Auto-detect Stockfish; pick a file manually.
 - [ ] 3.3 One-click download from official releases, verified with `uci`.
 - [ ] 3.4 Live analysis panel: eval bar, MultiPV lines, depth.
 
@@ -327,3 +327,6 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
 - 2026-12-14: M3.1 done (`chal-engine`: UCI line parser, `Engine` process
   runner with handshake, options, go/stop/analyse; tests drive a fake engine
   binary, `chal-fake-engine`).
+- 2026-12-14: M3.2 done (Stockfish auto-detect in PATH, install folders and
+  Chal's data folder, verified by `id name`; Choose… picks a file; the choice
+  is saved in `settings.toml` in the config folder).
