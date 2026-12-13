@@ -721,6 +721,7 @@ dependencies = [
 name = "chal-engine"
 version = "0.1.0"
 dependencies = [
+ "chal-core",
  "tempfile",
  "thiserror 2.0.21",
 ]

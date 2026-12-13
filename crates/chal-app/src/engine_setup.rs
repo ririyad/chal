@@ -2,12 +2,20 @@
 //! Finds Stockfish at startup, or lets the user pick it, in the background.
 
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 use chal_engine::{FoundEngine, find_stockfish, verify};
 use slint::{ComponentHandle, Weak};
 
 use crate::settings::{Settings, engines_dir};
 use crate::ui::MainWindow;
+
+/// The verified engine's path, for analysis to start from.
+static ENGINE_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+pub fn engine_path() -> Option<PathBuf> {
+    ENGINE_PATH.lock().ok().and_then(|path| path.clone())
+}
 
 /// Checks the saved engine, or searches for one if there is none or it no
 /// longer works.
@@ -51,6 +59,9 @@ fn check_chosen(weak: &Weak<MainWindow>, path: PathBuf) {
 
 fn use_engine(weak: &Weak<MainWindow>, engine: FoundEngine) {
     let status = format!("{} ({})", engine.name, engine.path.display());
+    if let Ok(mut current) = ENGINE_PATH.lock() {
+        *current = Some(engine.path.clone());
+    }
     let settings = Settings {
         engine_path: Some(engine.path),
     };

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Chal: an open-source chess database and analysis app. See LICENSE.
 
+mod analysis;
 mod board_state;
 mod engine_setup;
 mod game_list;
@@ -31,10 +32,13 @@ thread_local! {
 
 /// Runs `update` on the board state, then redraws the board and move list.
 pub fn update_board(window: &MainWindow, update: impl FnOnce(&mut BoardState)) {
-    STATE.with(|state| {
+    let fen = STATE.with(|state| {
         update(&mut state.borrow_mut());
-        refresh(window, &state.borrow());
+        let state = state.borrow();
+        refresh(window, &state);
+        state.fen()
     });
+    analysis::position_changed(window, &fen);
 }
 
 fn main() -> Result<(), slint::PlatformError> {
@@ -107,6 +111,12 @@ fn main() -> Result<(), slint::PlatformError> {
             engine_setup::choose_file(&window);
         }
     });
+    let weak = window.as_weak();
+    window.on_toggle_analysis(move || {
+        if let Some(window) = weak.upgrade() {
+            toggle_analysis(&window);
+        }
+    });
     engine_setup::detect_at_startup(&window);
 
     // `chal some.pgn` opens that file straight away.
@@ -115,6 +125,20 @@ fn main() -> Result<(), slint::PlatformError> {
     }
 
     window.run()
+}
+
+fn toggle_analysis(window: &MainWindow) {
+    if analysis::is_running() {
+        analysis::stop(window);
+        return;
+    }
+    match engine_setup::engine_path() {
+        Some(path) => {
+            let fen = STATE.with(|state| state.borrow().fen());
+            analysis::start(window, path, fen);
+        }
+        None => window.set_analysis_depth("Choose an engine first.".into()),
+    }
 }
 
 /// Wires a one-argument UI callback to a board update.

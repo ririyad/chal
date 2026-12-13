@@ -85,6 +85,11 @@ impl BoardState {
         self.go_to(self.game.line_end(self.current));
     }
 
+    /// FEN of the position on the board, for the engine.
+    pub fn fen(&self) -> String {
+        self.position().fen()
+    }
+
     fn position(&self) -> &Position {
         &self.game.node(self.current).position
     }

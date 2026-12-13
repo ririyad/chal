@@ -139,6 +139,25 @@ impl Position {
         Ok(self.apply(m))
     }
 
+    /// Plays a line of UCI moves (an engine's principal variation) and
+    /// returns their SAN. Stops at the first move that is not legal.
+    pub fn uci_line_to_san(&self, line: &[String]) -> Vec<String> {
+        let mut position = self.clone();
+        let mut sans = Vec::with_capacity(line.len());
+        for uci in line {
+            let Ok(parsed) = uci.parse::<UciMove>() else {
+                break;
+            };
+            let Ok(m) = parsed.to_move(&position.inner) else {
+                break;
+            };
+            let (next, played) = position.apply(m);
+            sans.push(played.san);
+            position = next;
+        }
+        sans
+    }
+
     fn apply(&self, m: shakmaty::Move) -> (Position, PlayedMove) {
         let uci = m.to_uci(CastlingMode::Standard);
         let mut inner = self.inner.clone();
@@ -290,6 +309,20 @@ mod tests {
         assert_eq!(played.input, mv(Square::E1, Square::G1));
         let (_, played) = pos.play_move(mv(Square::E1, Square::G1)).unwrap();
         assert_eq!(played.san, "O-O");
+    }
+
+    #[test]
+    fn converts_an_engine_line_to_san() {
+        let line: Vec<String> = ["e2e4", "e7e5", "g1f3", "e8e6", "b1c3"]
+            .map(String::from)
+            .into();
+        // e8e6 is illegal, so the line stops before it.
+        assert_eq!(
+            Position::start().uci_line_to_san(&line),
+            ["e4", "e5", "Nf3"]
+        );
+        let castle = Position::from_fen("4k3/8/8/8/8/8/8/4K2R w K - 0 1").unwrap();
+        assert_eq!(castle.uci_line_to_san(&["e1g1".into()]), ["O-O"]);
     }
 
     #[test]

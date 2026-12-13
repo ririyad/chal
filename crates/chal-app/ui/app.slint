@@ -20,6 +20,12 @@ export struct MoveLine {
     comment: string,
 }
 
+// One engine line: its score from White's side and its moves in SAN.
+export struct AnalysisLine {
+    score: string,
+    moves: string,
+}
+
 // One game in the list of an opened PGN file.
 export struct GameRow {
     number: int,
@@ -94,6 +100,12 @@ export component MainWindow inherits Window {
     in property <string> game-title;
     // Which engine Chal uses, or why there is none.
     in property <string> engine-status;
+    in property <bool> analysing;
+    // White's winning chances, 0 to 100, for the eval bar.
+    in property <float> eval-percent: 50;
+    in property <string> eval-text;
+    in property <string> analysis-depth;
+    in property <[AnalysisLine]> analysis-lines;
 
     callback square-pressed(int);
     callback square-released(int);
@@ -103,6 +115,7 @@ export component MainWindow inherits Window {
     callback open-pgn();
     callback game-chosen(int);
     callback choose-engine();
+    callback toggle-analysis();
     callback move-clicked(int);
     // "back", "forward", "start" or "end".
     callback navigate(string);
@@ -130,6 +143,10 @@ export component MainWindow inherits Window {
                 root.navigate("end");
                 return accept;
             }
+            if (event.text == " ") {
+                root.toggle-analysis();
+                return accept;
+            }
             if (event.text == Key.Escape && root.promotion-colour != "") {
                 root.promotion-chosen("");
                 return accept;
@@ -144,10 +161,30 @@ export component MainWindow inherits Window {
             // Keeps the board square and as large as the window allows.
             Rectangle {
                 horizontal-stretch: 1;
+                // White's share grows from the bottom, or from the top when
+                // the board is flipped, so it always sits on White's side.
+                if root.analysing: Rectangle {
+                    x: board.x - 18px;
+                    y: board.y;
+                    width: 12px;
+                    height: board.height;
+                    background: #404040;
+                    border-radius: 2px;
+                    clip: true;
+                    Rectangle {
+                        property <length> white-height: parent.height * clamp(root.eval-percent, 0, 100) / 100;
+                        x: 0;
+                        y: root.flipped ? 0 : parent.height - self.white-height;
+                        width: parent.width;
+                        height: self.white-height;
+                        background: #f0f0f0;
+                        animate height, y { duration: 200ms; }
+                    }
+                }
                 board := Board {
-                    x: (parent.width - self.width) / 2;
+                    x: (parent.width - self.width) / 2 + 10px;
                     y: 0;
-                    width: min(parent.width, parent.height);
+                    width: min(parent.width - 20px, parent.height);
                     height: self.width;
                     squares: root.squares;
                     flipped: root.flipped;
@@ -226,6 +263,46 @@ export component MainWindow inherits Window {
                             root.choose-engine();
                             keys.focus();
                         }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button {
+                        text: root.analysing ? "Stop analysis" : "Analyse (Space)";
+                        horizontal-stretch: 0;
+                        clicked => {
+                            root.toggle-analysis();
+                            keys.focus();
+                        }
+                    }
+                    if root.analysing: Text {
+                        text: root.eval-text;
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: #f0f0f0;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: root.analysis-depth;
+                        color: #a0a0a0;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                    }
+                }
+                for line in root.analysis-lines: HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: line.score;
+                        width: 48px;
+                        font-weight: 700;
+                        color: #f0f0f0;
+                    }
+                    Text {
+                        text: line.moves;
+                        color: #c8c8c8;
+                        overflow: elide;
+                        horizontal-stretch: 1;
                     }
                 }
                 Text {
