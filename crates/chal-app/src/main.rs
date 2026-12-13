@@ -3,12 +3,13 @@
 
 mod board_state;
 mod game_list;
+mod move_list;
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use chal_core::{Color, Role};
-use slint::{ComponentHandle, ModelRc, VecModel};
+use chal_core::{Color, Game, NodeId, Role};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use board_state::BoardState;
 
@@ -18,52 +19,84 @@ mod ui {
     slint::include_modules!();
 }
 
-use ui::{MainWindow, SquareData};
+use ui::{MainWindow, MoveLine, MoveToken, SquareData};
+
+thread_local! {
+    // The board lives on the UI thread. Worker threads reach it through
+    // `slint::invoke_from_event_loop`, which runs their closures here.
+    static STATE: RefCell<BoardState> = RefCell::new(BoardState::default());
+}
+
+/// Runs `update` on the board state, then redraws the board and move list.
+pub fn update_board(window: &MainWindow, update: impl FnOnce(&mut BoardState)) {
+    STATE.with(|state| {
+        update(&mut state.borrow_mut());
+        refresh(window, &state.borrow());
+    });
+}
 
 fn main() -> Result<(), slint::PlatformError> {
     let window = MainWindow::new()?;
-    let state = Rc::new(RefCell::new(BoardState::default()));
-    refresh(&window, &state.borrow());
+    update_board(&window, |_| {});
 
-    connect(
+    on(
         &window,
-        &state,
+        MainWindow::on_square_pressed,
         |state, index: i32| {
             if let Ok(index) = usize::try_from(index) {
                 state.press(index);
             }
         },
-        MainWindow::on_square_pressed,
     );
-    connect(
+    on(
         &window,
-        &state,
+        MainWindow::on_square_released,
         |state, index: i32| {
             state.release(usize::try_from(index).ok());
         },
-        MainWindow::on_square_released,
     );
-    connect(
+    on(
         &window,
-        &state,
-        |state, letter: slint::SharedString| {
+        MainWindow::on_promotion_chosen,
+        |state, letter: SharedString| {
             state.promote(promotion_role(&letter));
         },
-        MainWindow::on_promotion_chosen,
     );
-    connect(
+    on(&window, MainWindow::on_move_clicked, |state, node: i32| {
+        if let Ok(node) = usize::try_from(node) {
+            state.go_to(NodeId(node));
+        }
+    });
+    on(
         &window,
-        &state,
-        |state, ()| state.reset(),
-        |w, f| {
-            w.on_reset(move || f(()));
+        MainWindow::on_navigate,
+        |state, step: SharedString| match step.as_str() {
+            "back" => state.step_back(),
+            "forward" => state.step_forward(),
+            "start" => state.go_to_start(),
+            "end" => state.go_to_end(),
+            _ => {}
         },
     );
+    let weak = window.as_weak();
+    window.on_reset(move || {
+        if let Some(window) = weak.upgrade() {
+            update_board(&window, BoardState::reset);
+            window.set_game_title(SharedString::new());
+            window.set_selected_game(0);
+        }
+    });
 
     let weak = window.as_weak();
     window.on_open_pgn(move || {
         if let Some(window) = weak.upgrade() {
             game_list::choose_and_open(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_game_chosen(move |number| {
+        if let (Some(window), Ok(number)) = (weak.upgrade(), usize::try_from(number)) {
+            game_list::load_game(&window, number);
         }
     });
     // `chal some.pgn` opens that file straight away.
@@ -74,24 +107,27 @@ fn main() -> Result<(), slint::PlatformError> {
     window.run()
 }
 
-/// Wires a UI callback to a `BoardState` update followed by a redraw.
-fn connect<A: 'static>(
+/// Wires a one-argument UI callback to a board update.
+fn on<A: 'static>(
     window: &MainWindow,
-    state: &Rc<RefCell<BoardState>>,
-    update: impl Fn(&mut BoardState, A) + 'static,
     register: impl FnOnce(&MainWindow, Box<dyn Fn(A)>),
+    update: impl Fn(&mut BoardState, A) + 'static,
 ) {
     let weak = window.as_weak();
-    let state = Rc::clone(state);
     register(
         window,
         Box::new(move |arg| {
-            update(&mut state.borrow_mut(), arg);
             if let Some(window) = weak.upgrade() {
-                refresh(&window, &state.borrow());
+                update_board(&window, |state| update(state, arg));
             }
         }),
     );
+}
+
+/// Shows a game loaded from a file, from its start position.
+pub fn show_game(window: &MainWindow, game: Game, title: String) {
+    update_board(window, |state| *state = BoardState::with_game(game));
+    window.set_game_title(title.into());
 }
 
 fn refresh(window: &MainWindow, state: &BoardState) {
@@ -115,6 +151,34 @@ fn refresh(window: &MainWindow, state: &BoardState) {
         None => "",
     };
     window.set_promotion_colour(colour.into());
+    window.set_move_lines(move_lines(state));
+}
+
+fn move_lines(state: &BoardState) -> ModelRc<MoveLine> {
+    let current = state.current();
+    let lines: Vec<MoveLine> = move_list::lines(state.game())
+        .into_iter()
+        .map(|line| {
+            let tokens: Vec<MoveToken> = line
+                .tokens
+                .into_iter()
+                .map(|token| MoveToken {
+                    text: token.text.into(),
+                    node: token
+                        .node
+                        .and_then(|id| i32::try_from(id.0).ok())
+                        .unwrap_or(-1),
+                    current: token.node == Some(current),
+                })
+                .collect();
+            MoveLine {
+                indent: i32::try_from(line.indent).unwrap_or(0),
+                tokens: ModelRc::from(Rc::new(VecModel::from(tokens))),
+                comment: line.comment.into(),
+            }
+        })
+        .collect();
+    ModelRc::from(Rc::new(VecModel::from(lines)))
 }
 
 fn promotion_role(letter: &str) -> Option<Role> {

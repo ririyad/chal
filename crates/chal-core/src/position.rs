@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use shakmaty::fen::Fen;
+use shakmaty::san::{San, SanPlus};
 use shakmaty::uci::UciMove;
 use shakmaty::{CastlingMode, Chess, EnPassantMode, Position as _, Role as ShakRole};
 use thiserror::Error;
@@ -31,11 +32,22 @@ pub struct MoveInput {
     pub promotion: Option<Role>,
 }
 
+/// A move that was played, with its SAN and the squares a board highlights.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayedMove {
+    /// Standard algebraic notation with check or mate suffix, like `Nf3+`.
+    pub san: String,
+    /// The squares as a board UI enters them (castling is e1 to g1).
+    pub input: MoveInput,
+}
+
 /// Why a [`MoveInput`] could not be played.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum MoveError {
     #[error("{0} is not a legal move here")]
     Illegal(String),
+    #[error("{0} is not a move in SAN")]
+    BadSan(String),
 }
 
 impl Position {
@@ -60,6 +72,11 @@ impl Position {
 
     pub fn side_to_move(&self) -> Color {
         self.inner.turn()
+    }
+
+    /// The FEN full-move counter: 1 at the start, increased after Black moves.
+    pub fn fullmove_number(&self) -> u32 {
+        self.inner.fullmoves().get()
     }
 
     pub fn is_check(&self) -> bool {
@@ -105,6 +122,50 @@ impl Position {
         let mut inner = self.inner.clone();
         inner.play_unchecked(m);
         Ok(Self { inner })
+    }
+
+    /// Plays a move and also returns its SAN, for move lists.
+    pub fn play_move(&self, input: MoveInput) -> Result<(Position, PlayedMove), MoveError> {
+        let m = self.to_legal_move(input)?;
+        Ok(self.apply(m))
+    }
+
+    /// Plays a move given in SAN, such as `Nf3` or `exd8=Q+`.
+    pub fn play_san(&self, san: &str) -> Result<(Position, PlayedMove), MoveError> {
+        let parsed: San = san.parse().map_err(|_| MoveError::BadSan(san.to_owned()))?;
+        let m = parsed
+            .to_move(&self.inner)
+            .map_err(|_| MoveError::Illegal(san.to_owned()))?;
+        Ok(self.apply(m))
+    }
+
+    fn apply(&self, m: shakmaty::Move) -> (Position, PlayedMove) {
+        let uci = m.to_uci(CastlingMode::Standard);
+        let mut inner = self.inner.clone();
+        let san = SanPlus::from_move_and_play_unchecked(&mut inner, m);
+        let input = match uci {
+            UciMove::Normal {
+                from,
+                to,
+                promotion,
+            } => MoveInput {
+                from,
+                to,
+                promotion,
+            },
+            // Standard chess has no drops or null moves; fall back to the
+            // move's own squares so a highlight is still sensible.
+            _ => MoveInput {
+                from: m.from().unwrap_or(m.to()),
+                to: m.to(),
+                promotion: None,
+            },
+        };
+        let played = PlayedMove {
+            san: san.to_string(),
+            input,
+        };
+        (Self { inner }, played)
     }
 
     fn to_legal_move(&self, input: MoveInput) -> Result<shakmaty::Move, MoveError> {
@@ -201,6 +262,34 @@ mod tests {
         assert!(pos.legal_targets(Square::E1).contains(&Square::G1));
         let castled = pos.play(mv(Square::E1, Square::G1)).unwrap();
         assert_eq!(castled.fen(), "4k3/8/8/8/8/8/8/5RK1 b - - 1 1");
+    }
+
+    #[test]
+    fn play_san_returns_squares_and_check_suffix() {
+        let (pos, played) = Position::start().play_san("e4").unwrap();
+        assert_eq!(played.san, "e4");
+        assert_eq!(played.input, mv(Square::E2, Square::E4));
+        let (pos, _) = pos.play_san("f5").unwrap();
+        let (_, played) = pos.play_san("Qh5").unwrap();
+        assert_eq!(played.san, "Qh5+");
+        assert_eq!(
+            Position::start().play_san("Nf6"),
+            Err(MoveError::Illegal("Nf6".into()))
+        );
+        assert_eq!(
+            Position::start().play_san("hello"),
+            Err(MoveError::BadSan("hello".into()))
+        );
+    }
+
+    #[test]
+    fn played_castling_uses_king_squares() {
+        let pos = Position::from_fen("4k3/8/8/8/8/8/8/4K2R w K - 0 1").unwrap();
+        let (_, played) = pos.play_san("O-O").unwrap();
+        assert_eq!(played.san, "O-O");
+        assert_eq!(played.input, mv(Square::E1, Square::G1));
+        let (_, played) = pos.play_move(mv(Square::E1, Square::G1)).unwrap();
+        assert_eq!(played.san, "O-O");
     }
 
     #[test]

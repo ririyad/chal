@@ -226,7 +226,7 @@ lands.
 - [x] 1.2 Proper board component: SVG pieces, coordinates, flip.
 - [x] 1.3 Click and drag to move, legal moves only, promotion dialog.
 - [x] 1.4 `chal-pgn` reader: open a PGN file, list its games.
-- [ ] 1.5 Move list with variations and comments; step through with keys.
+- [x] 1.5 Move list with variations and comments; step through with keys.
 - [ ] 1.6 PGN writer with round-trip tests.
 
 **M2: Database**
@@ -318,3 +318,6 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   highlight, promotion picker, status line, New board).
 - 2026-12-13: M1.4 done (`chal-pgn` summaries; Open PGN lists a file's games
   on a worker thread and reports skipped games).
+- 2026-12-13: M1.5 done (`Game` move tree in `chal-core`; clicking a listed
+  game loads it; move list with variations and comments; arrow keys, Home/End
+  and buttons to step; moves played on the board become variations).

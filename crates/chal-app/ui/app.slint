@@ -6,6 +6,20 @@ import { Board, PieceImage, SquareData } from "board.slint";
 
 export { SquareData }
 
+// One clickable piece of the move list: a move, or a move number (node -1).
+export struct MoveToken {
+    text: string,
+    node: int,
+    current: bool,
+}
+
+// One row of the move list: either tokens or a comment.
+export struct MoveLine {
+    indent: int,
+    tokens: [MoveToken],
+    comment: string,
+}
+
 // One game in the list of an opened PGN file.
 export struct GameRow {
     number: int,
@@ -75,6 +89,9 @@ export component MainWindow inherits Window {
     in property <string> games-status;
     // Game number of the highlighted row, or 0.
     in-out property <int> selected-game;
+    in property <[MoveLine]> move-lines;
+    // Heading above the move list for a game loaded from a file.
+    in property <string> game-title;
 
     callback square-pressed(int);
     callback square-released(int);
@@ -82,12 +99,32 @@ export component MainWindow inherits Window {
     callback promotion-chosen(string);
     callback reset();
     callback open-pgn();
+    callback game-chosen(int);
+    callback move-clicked(int);
+    // "back", "forward", "start" or "end".
+    callback navigate(string);
 
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(event) => {
             if (event.text == "f" || event.text == "F") {
                 root.flipped = !root.flipped;
+                return accept;
+            }
+            if (event.text == Key.LeftArrow) {
+                root.navigate("back");
+                return accept;
+            }
+            if (event.text == Key.RightArrow) {
+                root.navigate("forward");
+                return accept;
+            }
+            if (event.text == Key.UpArrow || event.text == Key.Home) {
+                root.navigate("start");
+                return accept;
+            }
+            if (event.text == Key.DownArrow || event.text == Key.End) {
+                root.navigate("end");
                 return accept;
             }
             if (event.text == Key.Escape && root.promotion-colour != "") {
@@ -177,12 +214,14 @@ export component MainWindow inherits Window {
                 }
                 ListView {
                     vertical-stretch: 1;
+                    min-height: 80px;
                     for game in root.games: Rectangle {
                         height: 44px;
                         background: root.selected-game == game.number ? #4a4a4a : row-area.has-hover ? #353535 : transparent;
                         row-area := TouchArea {
                             clicked => {
                                 root.selected-game = game.number;
+                                root.game-chosen(game.number);
                                 keys.focus();
                             }
                         }
@@ -202,6 +241,80 @@ export component MainWindow inherits Window {
                                 font-size: 11px;
                                 overflow: elide;
                             }
+                        }
+                    }
+                }
+                Text {
+                    text: root.game-title != "" ? root.game-title : "Moves";
+                    font-size: 15px;
+                    font-weight: 600;
+                    color: #f0f0f0;
+                    overflow: elide;
+                }
+                ListView {
+                    vertical-stretch: 2;
+                    min-height: 120px;
+                    for line in root.move-lines: HorizontalLayout {
+                        padding-left: 4px + line.indent * 14px;
+                        padding-right: 4px;
+                        if line.comment != "": Text {
+                            text: line.comment;
+                            wrap: word-wrap;
+                            color: #9fc59f;
+                            font-italic: true;
+                        }
+                        if line.comment == "": HorizontalLayout {
+                            alignment: start;
+                            spacing: 2px;
+                            for token in line.tokens: Rectangle {
+                                width: label.preferred-width + 8px;
+                                height: label.preferred-height + 4px;
+                                border-radius: 3px;
+                                background: token.current ? #5a7d9a : token.node >= 0 && area.has-hover ? #404040 : transparent;
+                                label := Text {
+                                    text: token.text;
+                                    color: token.node < 0 ? #808080 : line.indent > 0 ? #c8c8c8 : #f0f0f0;
+                                    font-weight: line.indent == 0 && token.node >= 0 ? 600 : 400;
+                                }
+                                area := TouchArea {
+                                    enabled: token.node >= 0;
+                                    clicked => {
+                                        root.move-clicked(token.node);
+                                        keys.focus();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 4px;
+                    Button {
+                        text: "|<";
+                        clicked => {
+                            root.navigate("start");
+                            keys.focus();
+                        }
+                    }
+                    Button {
+                        text: "<";
+                        clicked => {
+                            root.navigate("back");
+                            keys.focus();
+                        }
+                    }
+                    Button {
+                        text: ">";
+                        clicked => {
+                            root.navigate("forward");
+                            keys.focus();
+                        }
+                    }
+                    Button {
+                        text: ">|";
+                        clicked => {
+                            root.navigate("end");
+                            keys.focus();
                         }
                     }
                 }
