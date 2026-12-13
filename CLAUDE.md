@@ -222,7 +222,7 @@ lands.
 - [x] 0.2 CI on GitHub Actions: fmt, clippy, test, build on macOS and Windows.
 
 **M1: Board and PGN viewer**
-- [ ] 1.1 `chal-core` with `shakmaty`; position to 64-square view model.
+- [x] 1.1 `chal-core` with `shakmaty`; position to 64-square view model.
 - [ ] 1.2 Proper board component: SVG pieces, coordinates, flip.
 - [ ] 1.3 Click and drag to move, legal moves only, promotion dialog.
 - [ ] 1.4 `chal-pgn` reader: open a PGN file, list its games.
@@ -310,3 +310,5 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
 - 2026-12-13: M0.1 done (starter window with placeholder board).
 - 2026-12-13: M0.2 done (CI: fmt on Linux; clippy, test and release build on
   macOS and Windows).
+- 2026-12-13: M1.1 done (`chal-core` with `Position` and `BoardView`; the
+  starter board now reads from it).

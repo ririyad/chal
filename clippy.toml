@@ -1,0 +1,3 @@
+# CLAUDE.md allows unwrap/expect in tests only; this keeps the workspace
+# `unwrap_used` lint from firing inside #[test] code.
+allow-unwrap-in-tests = true
