@@ -1,0 +1,310 @@
+# CLAUDE.md: Chal
+
+Chal (চাল, Bangla for "a chess move") is an open-source, cross-platform desktop
+chess database and analysis app in the spirit of ChessBase. This file is the
+spec and the working agreement for anyone (human or Claude Code) building it.
+
+Read this whole file before starting work. Work one slice at a time (see
+Milestones), one branch and one pull request per slice.
+
+## How to read this file
+
+- **Decided** marks a decision the owner (Rashed) made. Do not change it
+  without asking him.
+- **Proposal** marks a choice written into this spec that he has not confirmed
+  yet. Follow it, but flag it in the PR if you find a reason to change it. When
+  he confirms or replaces one, change the marker to Decided.
+
+## Product decisions (Decided)
+
+1. Open source, licensed **GPLv3**.
+2. Cross-platform desktop app. Primary platforms: **macOS on Apple Silicon** and
+   **Windows**, both used daily by the owner. Linux should build but is
+   best-effort.
+3. Compiled, self-drawn UI. **No Electron, no webview.**
+4. Language: **Rust**. UI toolkit: **Slint** (chosen over GPUI).
+5. Name: **Chal**.
+6. Stockfish is **not bundled**. Chal finds an installed Stockfish
+   (auto-detect) or downloads one on a single click from the user.
+7. Chal is a **separate app from Blunderbook** (the owner's blunder-log app).
+   The two share data through **annotated PGN export and import**.
+8. v1 scope:
+   - Personal game database.
+   - **Lichess and Chess.com sync** of the user's own games.
+   - Own games and a master database, both through **PGN import**.
+   - **Error/blunder report**, **style profile**, **opening stats**.
+   - **Line-by-line explanation of every move** of a game, like Chess.com's
+     game review, but with **no animated character**.
+9. The owner works on Chal about 10 hours a week and builds it mostly with
+   Claude Code from this file, so slices must be small and self-contained.
+
+## Out of scope for v1 (Proposal)
+
+Online play, engine-vs-human play, opening-book training, tablebases beyond
+what Stockfish does itself, cloud sync of the database, mobile, Bangla UI
+(English first), LLM-written explanations, code signing and notarization.
+
+## Architecture
+
+A Cargo workspace. Chess logic lives in library crates; the app crate only
+wires the UI to them. Crates are added in the milestone that first needs them;
+the starter contains `chal-app` only.
+
+```
+crates/
+  chal-core      Domain types: Game, Move, Position, tags, results, ECO.
+  chal-pgn       PGN read/write, including comments, NAGs, variations, %eval.
+  chal-db        Game database storage, search, position index.
+  chal-engine    UCI bridge: find, download and run Stockfish; analysis jobs.
+  chal-sync      Lichess and Chess.com clients; incremental sync.
+  chal-analysis  Move classification, explanations, reports, style profile,
+                 opening stats.
+  chal-app       Slint UI (binary `chal`). No chess logic here.
+```
+
+Dependency direction: `chal-app` -> everything; `chal-analysis` -> `chal-core`,
+`chal-db`, `chal-engine`; `chal-sync` -> `chal-core`, `chal-pgn`; `chal-db` ->
+`chal-core`, `chal-pgn`; `chal-pgn` -> `chal-core`. No cycles. Only `chal-app`
+depends on Slint.
+
+### chal-core (Proposal: built on `shakmaty`)
+
+- Use `shakmaty` for move generation, legality, SAN/UCI, FEN and Zobrist
+  hashing. It is GPL-3.0-or-later, which fits Chal's license.
+- Own types wrap it: `Game { tags, start: Position, moves: Vec<MoveNode> }`
+  where a `MoveNode` holds the move, comment, NAGs, `%eval`/`%clk` data and
+  child variations.
+
+### chal-pgn (Proposal: built on `pgn-reader`)
+
+- Streaming reader (`pgn-reader`, GPL-3.0-or-later) so that multi-gigabyte
+  master PGN files import without loading into memory.
+- Writer that round-trips everything Chal reads: tags, comments, NAGs,
+  variations, `[%eval ...]` and `[%clk ...]` commands.
+- Tolerant: a broken game is reported (file, game number, reason) and skipped;
+  it never aborts a whole import.
+
+### chal-db (Proposal: SQLite through `rusqlite` with the bundled feature)
+
+- One SQLite file per database, like ChessBase's separate databases. Default
+  databases: **My games** (imports and sync) and **Masters** (master PGN
+  imports). Users can create more.
+- Sketch of tables:
+  - `games`: id, source (`pgn`, `lichess`, `chesscom`), source_id, white,
+    black, white_elo, black_elo, result, date, event, site, round, eco,
+    opening, time_control, termination, ply_count, pgn (full annotated text),
+    imported_at, content_hash (unique, for de-duplication).
+  - `positions`: zobrist, game_id, ply, next_move. Powers opening stats and
+    position search. Built for the first N plies (Proposal: 30) by default.
+  - `analyses`: game_id, ply, engine_id, depth, score_cp, score_mate,
+    best_move, pv, classification, explanation.
+  - `sync_state`: source, username, last_game_time.
+- Schema migrations are numbered SQL files applied at startup.
+- Imports use batched transactions. Target (Proposal): 1 million master games
+  imported in under 10 minutes on an M-series Mac, position index included.
+
+### chal-engine
+
+- **Find**: look in PATH, common install locations (Homebrew on macOS, typical
+  Windows folders) and Chal's own data folder. The user can also pick a file.
+  A candidate counts only if it answers `uci` with `id name Stockfish`.
+- **Download** (only when the user clicks): fetch the latest release from the
+  official Stockfish GitHub releases, pick the asset for the OS, architecture
+  and CPU features, unpack into Chal's data folder, then run the same `uci`
+  check. Show the version and source to the user. (Proposal: pin to a release
+  the user can update from Settings rather than always taking the latest.)
+- **Run**: one engine process per analysis job, driven over stdin/stdout on a
+  worker thread. Own small UCI parser (Proposal) for `id`, `uciok`,
+  `readyok`, `info` (depth, score cp/mate, multipv, pv, nodes, nps) and
+  `bestmove`.
+- Settings: threads, hash size, MultiPV, per-move time or depth for game
+  review (Proposal default: depth 18 or 1 s per move, whichever comes first).
+
+### chal-sync (Proposal: blocking HTTP with `ureq` and rustls)
+
+- **Lichess**: export a user's games as PGN (or NDJSON) from the public games
+  export API with `since` for incremental sync, clocks, evals and opening
+  included. Optional personal API token for higher rate limits. Make one
+  request at a time; on HTTP 429 wait at least a minute.
+- **Chess.com**: the public PubAPI. List the user's monthly archives, then
+  download each month as PGN. Only re-download the current month and months
+  newer than the last sync. Requests run one at a time.
+- Send a generic User-Agent such as `Chal/<version> (+https://github.com/ririyad/chal)`.
+  Never put the user's email or other personal data in requests.
+- Sync is incremental and idempotent: games are de-duplicated by source and
+  source id, then by content hash.
+- No network access in tests: store recorded responses as fixtures.
+
+### chal-analysis
+
+**Move classification** (Proposal: Lichess-style win-percentage model)
+
+- Convert engine scores to win percentage:
+  `win% = 50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, with mate scores
+  mapped to 0 or 100.
+- Classify each move by the drop in the mover's win percentage compared with
+  the best move: inaccuracy at 5 points or more, mistake at 10, blunder at 15.
+  Also mark "best" (the engine's top move) and "good".
+- Per-move accuracy: `103.1668 * exp(-0.04354 * drop) - 3.1669`, clamped to
+  0..100; game accuracy is the mean.
+
+**Move explanations** (Proposal: deterministic and rule-based in v1)
+
+Each move gets one or two plain-English sentences built from the engine data
+and features of the position, for example:
+
+- What the move did: capture, check, castling, promotion, development, pawn
+  break.
+- What changed: material balance, a piece left hanging (attacked and not
+  defended enough), king safety, a passed pawn created.
+- For a mistake or blunder: what the opponent can now do (the engine's refutation,
+  in SAN), and what the best move was and why (wins material, mates in N,
+  stops a threat).
+- Missed chances: a mate or winning tactic the player did not take.
+- Simple tactic tags from attack maps: fork, pin, skewer, discovered attack,
+  back-rank weakness.
+
+Templates live in one module so wording can be improved without touching the
+logic. The UI shows the explanation beside the move list with the
+classification icon and the engine line. No animated character.
+
+**Reports**
+
+- **Error report**: across a selection of games (Proposal default: the user's
+  last 50), count inaccuracies, mistakes and blunders by game phase (opening,
+  middlegame, endgame), by tactic tag, by colour and by time left on the clock
+  when clocks exist. Link every entry to its position.
+- **Style profile** (Proposal: the first set of measures): share of games won
+  by attack vs. endgame, checks and captures per game, sacrifices (material
+  given up that the engine still rates as sound), how often the king castles
+  and to which side, average game length, opening repertoire breadth, accuracy
+  by phase. Each measure shows the number and a short plain-English reading.
+- **Opening stats**: a tree from any position built from the `positions`
+  index: moves played, games, score, average opponent rating, and the user's
+  own results in that line compared with the Masters database.
+
+### Blunderbook interop
+
+- Export: annotated PGN with comments, NAGs (`?!`, `?`, `??`, `!`, `!!`),
+  `[%eval ...]` per move and the explanation text as a comment.
+- Import: read annotated PGN back; match games by content hash and merge
+  comments rather than duplicating games.
+- (Proposal, to confirm against Blunderbook's actual format) a custom tag such
+  as `[ChalClassification "..."]` is **not** used; only standard PGN features,
+  so that any PGN tool can read the files.
+
+### chal-app (Slint UI)
+
+- Main screens: Database (game list with filters and search), Game (board,
+  move list, engine panel, explanation panel), Reports, Settings (engine,
+  accounts to sync, databases).
+- Board (Proposal): self-drawn in Slint with the cburnett SVG piece set (also
+  used by Lichess; licensed under GPL among others), move by click or drag,
+  last-move and check highlights, arrows for engine lines, flip.
+- Threading: the Slint event loop owns the main thread. Imports, engine runs
+  and sync run on worker threads and send results back with
+  `slint::invoke_from_event_loop` or `Weak::upgrade_in_event_loop`. Never block
+  the UI thread.
+- `.slint` files hold layout and bindings only. Logic stays in Rust.
+- Settings stored as TOML (Proposal: `serde` + `toml`) in the platform config
+  folder; databases and downloaded engines in the platform data folder
+  (Proposal: the `directories` crate).
+
+## Milestones
+
+Each slice is meant to fit in a few hours and land as one pull request. Keep
+the app building and runnable after every slice. Mark a slice done here when it
+lands.
+
+**M0: Skeleton**
+- [x] 0.1 Workspace, `chal-app` crate, window with a placeholder board, GPLv3
+  license, README, this file.
+- [ ] 0.2 CI on GitHub Actions: fmt, clippy, test, build on macOS and Windows.
+
+**M1: Board and PGN viewer**
+- [ ] 1.1 `chal-core` with `shakmaty`; position to 64-square view model.
+- [ ] 1.2 Proper board component: SVG pieces, coordinates, flip.
+- [ ] 1.3 Click and drag to move, legal moves only, promotion dialog.
+- [ ] 1.4 `chal-pgn` reader: open a PGN file, list its games.
+- [ ] 1.5 Move list with variations and comments; step through with keys.
+- [ ] 1.6 PGN writer with round-trip tests.
+
+**M2: Database**
+- [ ] 2.1 `chal-db` schema, migrations, open and create a database file.
+- [ ] 2.2 Streaming PGN import with progress and error log.
+- [ ] 2.3 Game list with sorting and filters (player, colour, result, date,
+  ECO, time control).
+- [ ] 2.4 Position index and "find this position".
+- [ ] 2.5 Masters database: import a large PGN in the background.
+
+**M3: Engine**
+- [ ] 3.1 `chal-engine` UCI parser and process runner with tests against a fake
+  engine script.
+- [ ] 3.2 Auto-detect Stockfish; pick a file manually.
+- [ ] 3.3 One-click download from official releases, verified with `uci`.
+- [ ] 3.4 Live analysis panel: eval bar, MultiPV lines, depth.
+
+**M4: Game review**
+- [ ] 4.1 Analyse a whole game in the background; store in `analyses`.
+- [ ] 4.2 Win-percentage model, classification, accuracy.
+- [ ] 4.3 Explanation engine: move facts and material/hanging-piece rules.
+- [ ] 4.4 Explanations for mistakes: refutation and best move.
+- [ ] 4.5 Tactic tags (fork, pin, skewer, discovered attack, back rank).
+- [ ] 4.6 Review screen: move list with icons, explanation panel, eval graph.
+
+**M5: Sync**
+- [ ] 5.1 Lichess client with recorded fixtures.
+- [ ] 5.2 Chess.com client with recorded fixtures.
+- [ ] 5.3 Accounts in Settings, "Sync now", incremental state, de-duplication.
+
+**M6: Reports**
+- [ ] 6.1 Opening stats tree with My games vs Masters comparison.
+- [ ] 6.2 Error report across a selection of games.
+- [ ] 6.3 Style profile.
+
+**M7: Blunderbook interop**
+- [ ] 7.1 Annotated PGN export of a selection.
+- [ ] 7.2 Annotated PGN import that merges comments.
+
+**M8: Release**
+- [ ] 8.1 App icon, About box, licenses screen for dependencies.
+- [ ] 8.2 macOS `.app` (Apple Silicon) and Windows build artifacts from CI.
+- [ ] 8.3 v1.0 release notes.
+
+## Coding conventions
+
+- Rust stable, edition 2024. Workspace lints in the root `Cargo.toml`.
+- Before every commit: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`
+  and `cargo test` all pass.
+- Library crates: no `unwrap`/`expect` outside tests; errors are typed with
+  `thiserror` (Proposal). The app crate may use `anyhow` (Proposal).
+- Logging with `tracing` (Proposal); no `println!` in library code.
+- Generated Slint code is included inside a `mod ui` with lint exceptions; do
+  not relax lints anywhere else without a comment explaining why.
+- Tests: unit tests next to the code; PGN and API fixtures in
+  `crates/<crate>/tests/fixtures/`. Tests never touch the network or a real
+  Stockfish (use a scripted fake engine).
+- Every new dependency must have a GPLv3-compatible license. Check before
+  adding it. Slint is used under its GPLv3 option.
+- Every source file starts with `// SPDX-License-Identifier: GPL-3.0-or-later`
+  (Proposal: "or later" rather than "only").
+- Keep functions small and names plain. Prefer clear code over comments;
+  comment the why, not the what.
+- Commit messages: imperative mood, one slice per PR, PR description says
+  what a user would see before and after.
+
+## Building and running
+
+```
+cargo run --bin chal          # debug build and run
+cargo test                    # all tests
+cargo clippy --all-targets -- -D warnings
+cargo fmt
+```
+
+Linux needs fontconfig, xkbcommon and X11 or Wayland development libraries for
+Slint's default backend. macOS and Windows need nothing beyond Rust.
+
+## Status
+
+- 2026-12-13: M0.1 done (starter window with placeholder board).
