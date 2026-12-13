@@ -1,30 +1,10 @@
-// Placeholder UI for the starter. The real board (piece images, drag and
-// drop, arrows, highlights) arrives in milestone M1; see CLAUDE.md.
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Main window. Layout and bindings only; logic lives in Rust (see CLAUDE.md).
 
-// An 8x8 board. `pieces` holds 64 strings in FEN order: a8, b8, ... h8,
-// then rank 7, down to h1. An empty string is an empty square.
-component Board inherits Rectangle {
-    in property <[string]> pieces;
-    property <length> square: min(self.width, self.height) / 8;
+import { Button } from "std-widgets.slint";
+import { Board, SquareData } from "board.slint";
 
-    for index in 64: Rectangle {
-        property <int> file: mod(index, 8);
-        property <int> rank-from-top: floor(index / 8);
-        x: self.file * root.square;
-        y: self.rank-from-top * root.square;
-        width: root.square;
-        height: root.square;
-        background: mod(self.file + self.rank-from-top, 2) == 0 ? #f0d9b5 : #b58863;
-
-        Text {
-            text: root.pieces[index];
-            font-size: root.square * 0.7;
-            color: #1a1a1a;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-    }
-}
+export { SquareData }
 
 export component MainWindow inherits Window {
     title: "Chal";
@@ -34,38 +14,58 @@ export component MainWindow inherits Window {
     min-height: 480px;
     background: #2b2b2b;
 
-    in property <[string]> pieces;
+    in property <[SquareData]> squares;
+    in-out property <bool> flipped;
 
-    HorizontalLayout {
-        padding: 16px;
-        spacing: 16px;
-
-        // Keeps the board square and as large as the window allows.
-        board-area := Rectangle {
-            horizontal-stretch: 1;
-            Board {
-                x: (parent.width - self.width) / 2;
-                y: 0;
-                width: min(parent.width, parent.height);
-                height: self.width;
-                pieces: root.pieces;
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == "f" || event.text == "F") {
+                root.flipped = !root.flipped;
+                return accept;
             }
+            reject
         }
 
-        VerticalLayout {
-            width: 300px;
-            spacing: 8px;
-            alignment: start;
-            Text {
-                text: "Chal";
-                font-size: 28px;
-                font-weight: 700;
-                color: #f0f0f0;
+        HorizontalLayout {
+            padding: 16px;
+            spacing: 16px;
+
+            // Keeps the board square and as large as the window allows.
+            Rectangle {
+                horizontal-stretch: 1;
+                Board {
+                    x: (parent.width - self.width) / 2;
+                    y: 0;
+                    width: min(parent.width, parent.height);
+                    height: self.width;
+                    squares: root.squares;
+                    flipped: root.flipped;
+                }
             }
-            Text {
-                text: "Starter build. Moves, engine lines and the game review will live in this panel.";
-                wrap: word-wrap;
-                color: #c0c0c0;
+
+            VerticalLayout {
+                width: 300px;
+                spacing: 8px;
+                alignment: start;
+                Text {
+                    text: "Chal";
+                    font-size: 28px;
+                    font-weight: 700;
+                    color: #f0f0f0;
+                }
+                Text {
+                    text: "Moves, engine lines and the game review will live in this panel.";
+                    wrap: word-wrap;
+                    color: #c0c0c0;
+                }
+                Button {
+                    text: "Flip board (F)";
+                    clicked => {
+                        root.flipped = !root.flipped;
+                        keys.focus();
+                    }
+                }
             }
         }
     }
