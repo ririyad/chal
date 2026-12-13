@@ -2,9 +2,9 @@
 // Main window. Layout and bindings only; logic lives in Rust (see CLAUDE.md).
 
 import { Button, ListView } from "std-widgets.slint";
-import { Board, PieceImage, SquareData } from "board.slint";
+import { Board, PieceImage, PieceSprite, SquareData } from "board.slint";
 
-export { SquareData }
+export { PieceSprite, SquareData }
 
 // One clickable piece of the move list: a move, or a move number (node -1).
 export struct MoveToken {
@@ -109,6 +109,7 @@ export component MainWindow inherits Window {
     background: #2b2b2b;
 
     in property <[SquareData]> squares;
+    in property <[PieceSprite]> pieces;
     in property <string> status;
     // "w" or "b" while a promotion choice is open, otherwise empty.
     in property <string> promotion-colour;
@@ -213,6 +214,7 @@ export component MainWindow inherits Window {
                     width: min(parent.width - 20px, parent.height);
                     height: self.width;
                     squares: root.squares;
+                    pieces: root.pieces;
                     flipped: root.flipped;
                     pressed(index) => {
                         keys.focus();
