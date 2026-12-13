@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds installers for every release: an MSI and an NSIS .exe for Windows,
+# an .app (zipped) and a .dmg for macOS on Apple Silicon (not signed or
+# notarized), and a .deb and an AppImage for Linux.
+#
+# Push a tag such as v0.1.0 (or publish a GitHub release with one) and the
+# installers are attached to that release. Pull requests that touch this
+# file or the packaging settings build them too, as workflow artifacts, so
+# the packaging is checked before a release needs it.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - crates/chal-app/Cargo.toml
+      - crates/chal-app/icons/**
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  # linuxdeploy is itself an AppImage; runners have no FUSE.
+  APPIMAGE_EXTRACT_AND_RUN: "1"
+
+jobs:
+  package:
+    name: Package (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            formats: wix,nsis
+          - name: macOS
+            os: macos-latest
+            formats: app,dmg
+          - name: Linux
+            os: ubuntu-22.04
+            formats: deb,appimage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libwayland-dev libgtk-3-dev libfuse2
+      - name: Install cargo-packager
+        run: cargo install cargo-packager --locked
+      - name: Build installers
+        working-directory: crates/chal-app
+        run: cargo packager --release --formats ${{ matrix.formats }} --out-dir ../../dist
+      - name: Zip the macOS app
+        if: runner.os == 'macOS'
+        working-directory: dist
+        run: ditto -c -k --keepParent Chal.app Chal-macos-arm64.app.zip
+      - name: List installers
+        shell: bash
+        run: ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chal-${{ matrix.name }}
+          path: |
+            dist/*.msi
+            dist/*-setup.exe
+            dist/*.dmg
+            dist/*.app.zip
+            dist/*.deb
+            dist/*.AppImage
+          if-no-files-found: error
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.msi
+            dist/*-setup.exe
+            dist/*.dmg
+            dist/*.app.zip
+            dist/*.deb
+            dist/*.AppImage
