@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! What the user is doing on the board: the selected piece, a move waiting
-//! for a promotion choice, and the last move played. Chess rules come from
-//! `chal-core`; this module only tracks clicks and drags.
+//! What the user is doing on the board: the game being shown, the move the
+//! board is at, the selected piece and a move waiting for a promotion choice.
+//! Chess rules come from `chal-core`; this module only tracks clicks, drags
+//! and stepping through the game.
 
-use chal_core::{BoardView, Color, MoveInput, Position, Role, Square, square_at};
+use chal_core::{BoardView, Color, Game, MoveInput, NodeId, Position, Role, Square, square_at};
 
 /// One square as the UI draws it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -19,18 +20,80 @@ pub struct SquareState {
     pub last_move: bool,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct BoardState {
-    position: Position,
+    game: Game,
+    /// The move the board shows the position after.
+    current: NodeId,
     selected: Option<Square>,
     /// The press that started this click landed on the already selected
     /// square, so releasing there deselects it.
     pressed_selected: bool,
     pending_promotion: Option<(Square, Square)>,
-    last_move: Option<(Square, Square)>,
+}
+
+impl Default for BoardState {
+    fn default() -> Self {
+        Self::with_game(Game::default())
+    }
 }
 
 impl BoardState {
+    pub fn with_game(game: Game) -> Self {
+        Self {
+            game,
+            current: Game::ROOT,
+            selected: None,
+            pressed_selected: false,
+            pending_promotion: None,
+        }
+    }
+
+    pub fn game(&self) -> &Game {
+        &self.game
+    }
+
+    pub fn current(&self) -> NodeId {
+        self.current
+    }
+
+    /// Shows the position after `node`; ignores ids from another game.
+    pub fn go_to(&mut self, node: NodeId) {
+        if node.0 < self.game.len() {
+            self.current = node;
+            self.clear_selection();
+        }
+    }
+
+    pub fn step_forward(&mut self) {
+        if let Some(next) = self.game.next(self.current) {
+            self.go_to(next);
+        }
+    }
+
+    pub fn step_back(&mut self) {
+        if let Some(previous) = self.game.previous(self.current) {
+            self.go_to(previous);
+        }
+    }
+
+    pub fn go_to_start(&mut self) {
+        self.go_to(Game::ROOT);
+    }
+
+    pub fn go_to_end(&mut self) {
+        self.go_to(self.game.line_end(self.current));
+    }
+
+    fn position(&self) -> &Position {
+        &self.game.node(self.current).position
+    }
+
+    fn clear_selection(&mut self) {
+        self.selected = None;
+        self.pending_promotion = None;
+    }
+
     /// The user pressed on the square at a `BoardView` index.
     pub fn press(&mut self, index: usize) {
         let Some(square) = square_at(index) else {
@@ -41,7 +104,7 @@ impl BoardState {
         }
         self.pressed_selected = self.selected == Some(square);
         if let Some(from) = self.selected
-            && self.position.legal_targets(from).contains(&square)
+            && self.position().legal_targets(from).contains(&square)
         {
             self.try_move(from, square);
         } else if self.is_movable(square) {
@@ -61,7 +124,7 @@ impl BoardState {
             if self.pressed_selected {
                 self.selected = None;
             }
-        } else if self.position.legal_targets(from).contains(&square) {
+        } else if self.position().legal_targets(from).contains(&square) {
             self.try_move(from, square);
         }
     }
@@ -79,7 +142,8 @@ impl BoardState {
 
     /// The colour of the pawn waiting for a promotion choice, if any.
     pub fn promotion_pending(&self) -> Option<Color> {
-        self.pending_promotion.map(|_| self.position.side_to_move())
+        self.pending_promotion
+            .map(|_| self.position().side_to_move())
     }
 
     pub fn reset(&mut self) {
@@ -88,15 +152,15 @@ impl BoardState {
 
     /// A one-line status such as "White to move" or "Checkmate".
     pub fn status(&self) -> String {
-        let side = match self.position.side_to_move() {
+        let side = match self.position().side_to_move() {
             Color::White => "White",
             Color::Black => "Black",
         };
-        if self.position.is_checkmate() {
+        if self.position().is_checkmate() {
             format!("Checkmate. {side} is mated.")
-        } else if self.position.is_stalemate() {
+        } else if self.position().is_stalemate() {
             "Stalemate.".to_owned()
-        } else if self.position.is_check() {
+        } else if self.position().is_check() {
             format!("{side} to move, in check.")
         } else {
             format!("{side} to move.")
@@ -107,9 +171,15 @@ impl BoardState {
     pub fn squares(&self) -> Vec<SquareState> {
         let targets = self
             .selected
-            .map(|from| self.position.legal_targets(from))
+            .map(|from| self.position().legal_targets(from))
             .unwrap_or_default();
-        BoardView::new(&self.position)
+        let last_move = self
+            .game
+            .node(self.current)
+            .played
+            .as_ref()
+            .map(|played| (played.input.from, played.input.to));
+        BoardView::new(self.position())
             .squares
             .iter()
             .enumerate()
@@ -121,8 +191,7 @@ impl BoardState {
                     movable: square.is_some_and(|sq| self.is_movable(sq)),
                     selected: square.is_some() && square == self.selected,
                     target: square.is_some_and(|sq| targets.contains(&sq)),
-                    last_move: self
-                        .last_move
+                    last_move: last_move
                         .is_some_and(|(from, to)| Some(from) == square || Some(to) == square),
                 }
             })
@@ -130,11 +199,11 @@ impl BoardState {
     }
 
     fn is_movable(&self, square: Square) -> bool {
-        !self.position.legal_targets(square).is_empty()
+        !self.position().legal_targets(square).is_empty()
     }
 
     fn try_move(&mut self, from: Square, to: Square) {
-        if self.position.needs_promotion(from, to) {
+        if self.position().needs_promotion(from, to) {
             self.pending_promotion = Some((from, to));
         } else {
             self.play(from, to, None);
@@ -150,9 +219,8 @@ impl BoardState {
         };
         // try_move only offers legal targets, so a failure here means the
         // position changed underneath us; ignoring the input is the safe answer.
-        if let Ok(next) = self.position.play(input) {
-            self.position = next;
-            self.last_move = Some((from, to));
+        if let Ok(node) = self.game.play(self.current, input) {
+            self.current = node;
         }
     }
 }
@@ -180,10 +248,7 @@ mod tests {
     }
 
     fn from_fen(fen: &str) -> BoardState {
-        BoardState {
-            position: Position::from_fen(fen).unwrap(),
-            ..BoardState::default()
-        }
+        BoardState::with_game(Game::new(Position::from_fen(fen).unwrap()))
     }
 
     #[test]
@@ -268,6 +333,39 @@ mod tests {
         state.promote(None);
         assert_eq!(state.promotion_pending(), None);
         assert_eq!(piece_on(&state, Square::A7), "wP");
+    }
+
+    #[test]
+    fn moves_on_the_board_extend_the_game_and_step_back() {
+        let mut state = BoardState::default();
+        state.press(idx(Square::E2));
+        state.press(idx(Square::E4));
+        state.press(idx(Square::E7));
+        state.press(idx(Square::E5));
+        state.step_back();
+        assert_eq!(piece_on(&state, Square::E5), "");
+        assert_eq!(state.status(), "Black to move.");
+        // A different move here becomes a variation, not a replacement.
+        state.press(idx(Square::C7));
+        state.press(idx(Square::C5));
+        let e4 = state.game().next(Game::ROOT).unwrap();
+        assert_eq!(state.game().node(e4).children.len(), 2);
+        state.go_to_start();
+        assert_eq!(piece_on(&state, Square::E2), "wP");
+        state.go_to_end();
+        assert_eq!(piece_on(&state, Square::E5), "bP"); // main line end
+        state.step_forward(); // already at the end
+        assert_eq!(piece_on(&state, Square::E5), "bP");
+    }
+
+    #[test]
+    fn stepping_clears_the_selection() {
+        let mut state = BoardState::default();
+        state.press(idx(Square::E2));
+        state.press(idx(Square::E4));
+        state.press(idx(Square::E7));
+        state.step_back();
+        assert!(state.squares().iter().all(|sq| !sq.selected));
     }
 
     #[test]

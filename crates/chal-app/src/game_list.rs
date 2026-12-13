@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Opens a PGN file on a worker thread and fills the game list.
 
+use std::cell::RefCell;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use chal_pgn::{GameError, GameSummary, read_summaries};
+use chal_pgn::{GameError, GameSummary, read_game_at, read_summaries};
 use slint::{ComponentHandle, Model, ModelRc, VecModel, Weak};
 
 use crate::ui::{GameRow, MainWindow};
@@ -16,6 +17,11 @@ use crate::ui::{GameRow, MainWindow};
 const BATCH: usize = 500;
 /// Skipped games listed by reason under the game list; the rest are counted.
 const ERRORS_SHOWN: usize = 3;
+
+thread_local! {
+    /// The PGN file whose games are listed, so a clicked row can be loaded.
+    static OPEN_FILE: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+}
 
 /// Asks for a PGN file, then lists its games.
 pub fn choose_and_open(window: &MainWindow) {
@@ -30,12 +36,43 @@ pub fn choose_and_open(window: &MainWindow) {
 
 /// Lists the games of the PGN file at `path` in the background.
 pub fn open(window: &MainWindow, path: PathBuf) {
+    OPEN_FILE.with(|file| *file.borrow_mut() = Some(path.clone()));
+    window.set_selected_game(0);
     let rows = Rc::new(VecModel::<GameRow>::default());
     window.set_games(ModelRc::from(Rc::clone(&rows)));
     window.set_games_status(format!("Reading {}…", file_name(&path)).into());
 
     let weak = window.as_weak();
     std::thread::spawn(move || read_in_background(&path, &weak));
+}
+
+/// Loads game `number` of the open file onto the board, in the background.
+pub fn load_game(window: &MainWindow, number: usize) {
+    let Some(path) = OPEN_FILE.with(|file| file.borrow().clone()) else {
+        return;
+    };
+    let weak = window.as_weak();
+    std::thread::spawn(move || {
+        let loaded = File::open(&path).and_then(|file| read_game_at(BufReader::new(file), number));
+        let _ = weak.upgrade_in_event_loop(move |window| match loaded {
+            Ok(Some(Ok(game))) => {
+                let title = game_title(&game);
+                crate::show_game(&window, game, title);
+            }
+            Ok(Some(Err(err))) => window.set_game_title(format!("Could not load {err}.").into()),
+            Ok(None) => {
+                window.set_game_title(format!("Game {number} is no longer in the file.").into())
+            }
+            Err(err) => window.set_game_title(format!("Could not read the file: {err}").into()),
+        });
+    });
+}
+
+/// "Rashed – Friend, 1-0" for the heading above the move list.
+fn game_title(game: &chal_core::Game) -> String {
+    let name = |tag| game.tag(tag).filter(|v| known(v)).unwrap_or("?");
+    let result = game.tag("Result").filter(|v| known(v)).unwrap_or("*");
+    format!("{} – {}, {result}", name("White"), name("Black"))
 }
 
 fn read_in_background(path: &Path, weak: &Weak<MainWindow>) {
