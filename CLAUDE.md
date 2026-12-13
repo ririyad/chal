@@ -238,7 +238,7 @@ lands.
 - [ ] 2.5 Masters database: import a large PGN in the background.
 
 **M3: Engine**
-- [ ] 3.1 `chal-engine` UCI parser and process runner with tests against a fake
+- [x] 3.1 `chal-engine` UCI parser and process runner with tests against a fake
   engine script.
 - [ ] 3.2 Auto-detect Stockfish; pick a file manually.
 - [ ] 3.3 One-click download from official releases, verified with `uci`.
@@ -324,3 +324,6 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
 - 2026-12-13: M1.6 done (`write_game` with variations, comments, NAGs and
   `[%eval]`/`[%clk]`, which are now parsed into `MoveNode` fields;
   round-trip tests over the fixtures).
+- 2026-12-14: M3.1 done (`chal-engine`: UCI line parser, `Engine` process
+  runner with handshake, options, go/stop/analyse; tests drive a fake engine
+  binary, `chal-fake-engine`).
