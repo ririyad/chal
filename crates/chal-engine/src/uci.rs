@@ -10,6 +10,20 @@ pub enum Score {
     Mate(i32),
 }
 
+impl Score {
+    /// The same score from White's point of view, given who was to move.
+    pub fn to_white_eval(self, side_to_move: chal_core::Color) -> chal_core::Eval {
+        let sign = match side_to_move {
+            chal_core::Color::White => 1,
+            chal_core::Color::Black => -1,
+        };
+        match self {
+            Score::Centipawns(cp) => chal_core::Eval::Centipawns(sign * cp),
+            Score::Mate(moves) => chal_core::Eval::Mate(sign * moves),
+        }
+    }
+}
+
 /// Whether a score is exact or only a bound from an aborted search.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Bound {
@@ -173,6 +187,17 @@ mod tests {
             panic!("not info");
         };
         assert_eq!(info.depth, Some(3));
+    }
+
+    #[test]
+    fn scores_turn_to_whites_view() {
+        use chal_core::{Color, Eval};
+        assert_eq!(
+            Score::Centipawns(35).to_white_eval(Color::Black),
+            Eval::Centipawns(-35)
+        );
+        assert_eq!(Score::Mate(-2).to_white_eval(Color::Black), Eval::Mate(2));
+        assert_eq!(Score::Mate(3).to_white_eval(Color::White), Eval::Mate(3));
     }
 
     #[test]

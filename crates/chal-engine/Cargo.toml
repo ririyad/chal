@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+chal-core = { path = "../chal-core" }
 thiserror = "2"
 
 # A scripted stand-in for Stockfish, used by this crate's tests (CLAUDE.md:

@@ -242,7 +242,7 @@ lands.
   engine script.
 - [x] 3.2 Auto-detect Stockfish; pick a file manually.
 - [ ] 3.3 One-click download from official releases, verified with `uci`.
-- [ ] 3.4 Live analysis panel: eval bar, MultiPV lines, depth.
+- [x] 3.4 Live analysis panel: eval bar, MultiPV lines, depth.
 
 **M4: Game review**
 - [ ] 4.1 Analyse a whole game in the background; store in `analyses`.
@@ -330,3 +330,6 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
 - 2026-12-14: M3.2 done (Stockfish auto-detect in PATH, install folders and
   Chal's data folder, verified by `id name`; Choose… picks a file; the choice
   is saved in `settings.toml` in the config folder).
+- 2026-12-14: M3.4 done (Analyse/Space toggles live analysis: worker thread
+  runs Stockfish with MultiPV 3 on the board position, eval bar, eval, depth
+  and three SAN lines, updated every 150 ms; follows every position change).

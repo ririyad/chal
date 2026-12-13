@@ -20,6 +20,21 @@ pub enum Eval {
     Mate(i32),
 }
 
+impl Eval {
+    /// White's winning chances from 0 to 100, using Lichess's model:
+    /// `50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`. A mate is 0 or 100.
+    pub fn white_win_percent(self) -> f64 {
+        match self {
+            Eval::Mate(moves) if moves > 0 => 100.0,
+            Eval::Mate(0) => 50.0,
+            Eval::Mate(_) => 0.0,
+            Eval::Centipawns(cp) => {
+                50.0 + 50.0 * (2.0 / (1.0 + (-0.003_682_08 * f64::from(cp)).exp()) - 1.0)
+            }
+        }
+    }
+}
+
 /// Index of a node in a [`Game`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct NodeId(pub usize);
@@ -258,6 +273,17 @@ mod tests {
         let new = game.play(e4, d5).unwrap();
         assert_eq!(game.node(e4).children.len(), 3);
         assert_eq!(game.node(new).played.as_ref().unwrap().san, "d5");
+    }
+
+    #[test]
+    fn win_percent_follows_the_lichess_curve() {
+        assert!((Eval::Centipawns(0).white_win_percent() - 50.0).abs() < 1e-9);
+        let pawn_up = Eval::Centipawns(100).white_win_percent();
+        assert!((pawn_up - 59.1).abs() < 0.1, "{pawn_up}");
+        let pawn_down = Eval::Centipawns(-100).white_win_percent();
+        assert!((pawn_up + pawn_down - 100.0).abs() < 1e-9);
+        assert_eq!(Eval::Mate(3).white_win_percent(), 100.0);
+        assert_eq!(Eval::Mate(-1).white_win_percent(), 0.0);
     }
 
     #[test]

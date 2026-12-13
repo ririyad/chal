@@ -1,0 +1,324 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Live analysis: a worker thread keeps Stockfish searching whatever
+//! position the board shows and sends the top lines to the window a few
+//! times a second.
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::time::{Duration, Instant};
+
+use chal_core::{Color, Eval, Position};
+use chal_engine::{Engine, EngineError, EngineLine, Info, Limit};
+use slint::{ComponentHandle, ModelRc, VecModel, Weak};
+
+use crate::ui::{AnalysisLine, MainWindow};
+
+const MULTIPV: u32 = 3;
+/// How often new engine output reaches the window.
+const UPDATE_EVERY: Duration = Duration::from_millis(150);
+/// Moves of each engine line to show.
+const LINE_MOVES: usize = 10;
+
+enum Command {
+    Analyse(String),
+    Stop,
+}
+
+struct Worker {
+    commands: Sender<Command>,
+    last_fen: Option<String>,
+}
+
+thread_local! {
+    static WORKER: RefCell<Option<Worker>> = const { RefCell::new(None) };
+}
+
+pub fn is_running() -> bool {
+    WORKER.with(|worker| worker.borrow().is_some())
+}
+
+/// Starts analysing `fen` with the engine at `path`.
+pub fn start(window: &MainWindow, path: PathBuf, fen: String) {
+    stop(window);
+    let (commands, receiver) = mpsc::channel();
+    let weak = window.as_weak();
+    std::thread::spawn(move || {
+        if let Err(err) = run(&path, &receiver, &weak) {
+            let _ = weak.upgrade_in_event_loop(move |window| {
+                WORKER.with(|worker| worker.borrow_mut().take());
+                window.set_analysing(false);
+                window.set_analysis_depth(format!("Analysis stopped: {err}").into());
+            });
+        }
+    });
+    WORKER.with(|worker| {
+        *worker.borrow_mut() = Some(Worker {
+            commands,
+            last_fen: None,
+        });
+    });
+    window.set_analysing(true);
+    position_changed(window, &fen);
+}
+
+pub fn stop(window: &MainWindow) {
+    if let Some(worker) = WORKER.with(|worker| worker.borrow_mut().take()) {
+        let _ = worker.commands.send(Command::Stop);
+    }
+    window.set_analysing(false);
+    window.set_analysis_lines(ModelRc::default());
+    window.set_analysis_depth("".into());
+}
+
+/// Tells a running analysis that the board now shows `fen`.
+pub fn position_changed(window: &MainWindow, fen: &str) {
+    WORKER.with(|worker| {
+        let mut worker = worker.borrow_mut();
+        let Some(worker) = worker.as_mut() else {
+            return;
+        };
+        if worker.last_fen.as_deref() == Some(fen) {
+            return;
+        }
+        worker.last_fen = Some(fen.to_owned());
+        let _ = worker.commands.send(Command::Analyse(fen.to_owned()));
+        window.set_analysis_lines(ModelRc::default());
+        window.set_analysis_depth("Thinking…".into());
+    });
+}
+
+/// The search of one position.
+struct Search {
+    position: Position,
+    lines: BTreeMap<u32, Info>,
+    changed: bool,
+}
+
+fn run(
+    path: &std::path::Path,
+    commands: &Receiver<Command>,
+    weak: &Weak<MainWindow>,
+) -> Result<(), EngineError> {
+    let mut engine = Engine::start(path)?;
+    engine.set_option("MultiPV", &MULTIPV.to_string())?;
+    engine.is_ready()?;
+    let mut search: Option<Search> = None;
+    loop {
+        let command = if search.is_some() {
+            commands.try_recv()
+        } else {
+            commands.recv().map_err(|_| TryRecvError::Disconnected)
+        };
+        match command {
+            Ok(Command::Analyse(fen)) => {
+                if search.take().is_some() {
+                    finish_search(&mut engine)?;
+                }
+                // Positions come from the board, so they are legal; skip
+                // anything else rather than confuse the engine.
+                let Ok(position) = Position::from_fen(&fen) else {
+                    continue;
+                };
+                engine.go(&fen, Limit::default())?;
+                search = Some(Search {
+                    position,
+                    lines: BTreeMap::new(),
+                    changed: false,
+                });
+            }
+            Ok(Command::Stop) | Err(TryRecvError::Disconnected) => {
+                if search.is_some() {
+                    finish_search(&mut engine)?;
+                }
+                return Ok(());
+            }
+            Err(TryRecvError::Empty) => {}
+        }
+        if let Some(search) = search.as_mut() {
+            read_for(&engine, search, UPDATE_EVERY)?;
+            if std::mem::take(&mut search.changed) {
+                send_snapshot(weak, search);
+            }
+        }
+    }
+}
+
+fn read_for(engine: &Engine, search: &mut Search, time: Duration) -> Result<(), EngineError> {
+    let deadline = Instant::now() + time;
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match engine.next_line(left)? {
+            Some(EngineLine::Info(info)) if info.score.is_some() && !info.pv.is_empty() => {
+                search.lines.insert(info.multipv.unwrap_or(1), info);
+                search.changed = true;
+            }
+            Some(_) => {}
+            None => return Ok(()),
+        }
+    }
+}
+
+/// Stops the search and waits for its `bestmove`, so the next search's
+/// output is not mixed up with this one's.
+fn finish_search(engine: &mut Engine) -> Result<(), EngineError> {
+    engine.stop()?;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while let Some(line) = engine.next_line(deadline.saturating_duration_since(Instant::now()))? {
+        if matches!(line, EngineLine::BestMove(_)) {
+            return Ok(());
+        }
+    }
+    Err(EngineError::Timeout("stop"))
+}
+
+/// What the window shows for one moment of a search.
+#[derive(Debug, PartialEq)]
+struct Snapshot {
+    eval_text: String,
+    white_percent: f32,
+    depth: String,
+    lines: Vec<(String, String)>,
+}
+
+fn snapshot(search: &Search) -> Option<Snapshot> {
+    let side = search.position.side_to_move();
+    let best = search.lines.values().next()?;
+    let eval = best.score?.to_white_eval(side);
+    let lines = search
+        .lines
+        .values()
+        .filter_map(|info| {
+            let eval = info.score?.to_white_eval(side);
+            Some((eval_text(eval), line_text(&search.position, &info.pv)))
+        })
+        .collect();
+    let depth = best.depth.map(|d| format!("Depth {d}")).unwrap_or_default();
+    // A percentage fits an f32 without meaningful loss.
+    #[allow(clippy::cast_possible_truncation)]
+    let white_percent = eval.white_win_percent() as f32;
+    Some(Snapshot {
+        eval_text: eval_text(eval),
+        white_percent,
+        depth,
+        lines,
+    })
+}
+
+fn send_snapshot(weak: &Weak<MainWindow>, search: &Search) {
+    let Some(snapshot) = snapshot(search) else {
+        return;
+    };
+    let _ = weak.upgrade_in_event_loop(move |window| {
+        // Output from a search the user has already stopped is dropped.
+        if !is_running() {
+            return;
+        }
+        let lines: Vec<AnalysisLine> = snapshot
+            .lines
+            .into_iter()
+            .map(|(score, moves)| AnalysisLine {
+                score: score.into(),
+                moves: moves.into(),
+            })
+            .collect();
+        window.set_analysis_lines(ModelRc::from(Rc::new(VecModel::from(lines))));
+        window.set_eval_text(snapshot.eval_text.into());
+        window.set_eval_percent(snapshot.white_percent);
+        window.set_analysis_depth(snapshot.depth.into());
+    });
+}
+
+/// "+0.35", "-1.20", "#3" or "#-2", from White's side.
+fn eval_text(eval: Eval) -> String {
+    match eval {
+        Eval::Mate(moves) => format!("#{moves}"),
+        Eval::Centipawns(cp) => {
+            let sign = if cp < 0 { '-' } else { '+' };
+            let cp = cp.unsigned_abs();
+            format!("{sign}{}.{:02}", cp / 100, cp % 100)
+        }
+    }
+}
+
+/// "12. Nf3 Nc6 13. Bb5" for an engine line from `position`.
+fn line_text(position: &Position, pv: &[String]) -> String {
+    let take = pv.len().min(LINE_MOVES);
+    let sans = position.uci_line_to_san(&pv[..take]);
+    let mut number = position.fullmove_number();
+    let mut white = position.side_to_move() == Color::White;
+    let mut words = Vec::with_capacity(sans.len() * 2);
+    for (i, san) in sans.into_iter().enumerate() {
+        if white {
+            words.push(format!("{number}."));
+        } else if i == 0 {
+            words.push(format!("{number}..."));
+        }
+        words.push(san);
+        if !white {
+            number += 1;
+        }
+        white = !white;
+    }
+    words.join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chal_engine::Score;
+
+    fn info(multipv: u32, score: Score, pv: &[&str]) -> Info {
+        Info {
+            depth: Some(20),
+            multipv: Some(multipv),
+            score: Some(score),
+            pv: pv.iter().map(|m| (*m).to_owned()).collect(),
+            ..Info::default()
+        }
+    }
+
+    #[test]
+    fn formats_evals() {
+        assert_eq!(eval_text(Eval::Centipawns(35)), "+0.35");
+        assert_eq!(eval_text(Eval::Centipawns(-120)), "-1.20");
+        assert_eq!(eval_text(Eval::Centipawns(0)), "+0.00");
+        assert_eq!(eval_text(Eval::Mate(-2)), "#-2");
+    }
+
+    #[test]
+    fn numbers_lines_from_either_side() {
+        let start = Position::start();
+        let pv = ["e2e4", "e7e5", "g1f3"].map(String::from);
+        assert_eq!(line_text(&start, &pv), "1. e4 e5 2. Nf3");
+        let black = Position::from_fen("4k3/8/8/8/8/8/4P3/4K3 b - - 0 12").unwrap();
+        let pv = ["e8d7", "e2e4", "d7e6"].map(String::from);
+        assert_eq!(line_text(&black, &pv), "12... Kd7 13. e4 Ke6");
+    }
+
+    #[test]
+    fn snapshot_shows_lines_from_whites_side() {
+        let position = Position::from_fen("4k3/8/8/8/8/8/4P3/4K3 b - - 0 1").unwrap();
+        let mut lines = BTreeMap::new();
+        lines.insert(2, info(2, Score::Centipawns(-300), &["e8e7"]));
+        lines.insert(1, info(1, Score::Centipawns(-250), &["e8d7"]));
+        let search = Search {
+            position,
+            lines,
+            changed: true,
+        };
+        let shot = snapshot(&search).unwrap();
+        assert_eq!(shot.eval_text, "+2.50");
+        assert_eq!(shot.depth, "Depth 20");
+        assert_eq!(
+            shot.lines,
+            [
+                ("+2.50".to_owned(), "1... Kd7".to_owned()),
+                ("+3.00".to_owned(), "1... Ke7".to_owned())
+            ]
+        );
+        assert!(shot.white_percent > 70.0);
+    }
+}
