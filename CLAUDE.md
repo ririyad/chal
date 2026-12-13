@@ -356,7 +356,7 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   long-lived sprites matched to each new position; a dragged piece drops
   in place, captured pieces vanish and reappear when stepping back, and
   flipping stays instant. Owner's request.
-- 2026-12-14: Release workflow (part of M8.2, plus Linux): each `v*` tag
+- 2026-12-14: Release workflow (part of M8.2, plus Linux): each published release
   gets Windows `.msi` and `-setup.exe`, macOS `.dmg` and zipped `.app` (not
   notarized) and Linux `.deb` and `.AppImage`, built by cargo-packager.
   Version 0.2.0 is the first release.
