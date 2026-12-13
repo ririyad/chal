@@ -15,6 +15,16 @@ export struct SquareData {
     last-move: bool,
 }
 
+// A piece drawn on its own layer, so that it can slide between squares.
+export struct PieceSprite {
+    code: string,
+    // FEN-order index, like SquareData's.
+    square: int,
+    visible: bool,
+    // Slides to its square instead of jumping there.
+    moving: bool,
+}
+
 export global BoardColors {
     out property <color> light: #f0d9b5;
     out property <color> dark: #b58863;
@@ -43,6 +53,7 @@ export component PieceImage inherits Image {
 
 export component Board inherits Rectangle {
     in property <[SquareData]> squares;
+    in property <[PieceSprite]> pieces;
     // When true, Black is at the bottom.
     in property <bool> flipped;
     // Indexes are FEN-order model indexes; -1 means off the board.
@@ -95,14 +106,6 @@ export component Board inherits Rectangle {
             background: BoardColors.target.with-alpha(0.35);
         }
 
-        PieceImage {
-            width: parent.width;
-            height: parent.height;
-            code: data.piece;
-            // The dragged piece is drawn under the pointer instead.
-            opacity: root.drag-index == model-index && root.drag-moved ? 0.25 : 1;
-        }
-
         // A capture target gets a ring around the piece.
         if data.target && data.piece != "": Rectangle {
             border-radius: self.width / 2;
@@ -129,7 +132,27 @@ export component Board inherits Rectangle {
         }
     }
 
+    for sprite in root.pieces: PieceImage {
+        // Screen position of the sprite's square, honouring the flip.
+        property <int> screen-index: root.flipped ? 63 - sprite.square : sprite.square;
+        x: mod(self.screen-index, 8) * root.square;
+        y: floor(self.screen-index / 8) * root.square;
+        width: root.square;
+        height: root.square;
+        visible: sprite.visible;
+        code: sprite.code;
+        // A moving piece passes over the others, as a knight jumps.
+        z: sprite.moving ? 2 : 1;
+        // The dragged piece is drawn under the pointer instead.
+        opacity: root.drag-index == sprite.square && root.drag-moved ? 0.25 : 1;
+        animate x, y {
+            duration: sprite.moving ? 160ms : 0ms;
+            easing: ease-out;
+        }
+    }
+
     if root.drag-index >= 0 && root.drag-moved: PieceImage {
+        z: 3;
         x: touch.mouse-x - root.square / 2;
         y: touch.mouse-y - root.square / 2;
         width: root.square;

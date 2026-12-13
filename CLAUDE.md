@@ -351,3 +351,8 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   add the opponent's best answer and why it hurts (wins material, mates in
   N), a missed mate, and the engine's better move and why (mates, wins
   material, stops the mate, keeps pieces protected, attacks a piece)).
+- 2026-12-14: Pieces slide between squares (160 ms, ease-out) when a move
+  is clicked, stepped through or reviewed, as on chess.com: pieces are
+  long-lived sprites matched to each new position; a dragged piece drops
+  in place, captured pieces vanish and reappear when stepping back, and
+  flipping stays instant. Owner's request.

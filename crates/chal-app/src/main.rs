@@ -6,6 +6,7 @@ mod board_state;
 mod engine_setup;
 mod game_list;
 mod move_list;
+mod pieces;
 mod review;
 mod settings;
 
@@ -23,12 +24,18 @@ mod ui {
     slint::include_modules!();
 }
 
-use ui::{MainWindow, MoveLine, MoveToken, SquareData};
+use ui::{MainWindow, MoveLine, MoveToken, PieceSprite, SquareData};
 
 thread_local! {
     // The board lives on the UI thread. Worker threads reach it through
     // `slint::invoke_from_event_loop`, which runs their closures here.
     static STATE: RefCell<BoardState> = RefCell::new(BoardState::default());
+    // The board's piece sprites; kept so each piece keeps its identity and
+    // can slide. Shared with the window's `pieces` property.
+    static SPRITES: Rc<VecModel<PieceSprite>> = Rc::new(VecModel::default());
+    // False for the next redraw after a drag: the piece is already there.
+    static ANIMATE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    static SETTLE: slint::Timer = slint::Timer::default();
 }
 
 /// Runs `update` on the board state, then redraws the board and move list.
@@ -44,6 +51,7 @@ pub fn update_board(window: &MainWindow, update: impl FnOnce(&mut BoardState)) {
 
 fn main() -> Result<(), slint::PlatformError> {
     let window = MainWindow::new()?;
+    window.set_pieces(SPRITES.with(|sprites| ModelRc::from(Rc::clone(sprites))));
     update_board(&window, |_| {});
 
     on(
@@ -59,7 +67,11 @@ fn main() -> Result<(), slint::PlatformError> {
         &window,
         MainWindow::on_square_released,
         |state, index: i32| {
+            let before = state.current();
             state.release(usize::try_from(index).ok());
+            if state.current() != before {
+                ANIMATE.with(|animate| animate.set(false));
+            }
         },
     );
     on(
@@ -196,6 +208,7 @@ fn refresh(window: &MainWindow, state: &BoardState) {
             last_move: sq.last_move,
         })
         .collect();
+    update_sprites(&squares);
     window.set_squares(ModelRc::from(Rc::new(VecModel::from(squares))));
     window.set_status(state.status().into());
     let colour = match state.promotion_pending() {
@@ -225,6 +238,66 @@ fn explanation(state: &BoardState) -> String {
         Color::Black => "...",
     };
     format!("{}{dots} {}: {text}", before.fullmove_number(), played.san)
+}
+
+/// Moves the piece sprites to the new position, sliding moved pieces.
+fn update_sprites(squares: &[SquareData]) {
+    use slint::Model;
+
+    let board: Vec<String> = squares.iter().map(|sq| sq.piece.to_string()).collect();
+    let animate = ANIMATE.with(|animate| animate.replace(true));
+    SPRITES.with(|model| {
+        let old: Vec<pieces::Sprite> = model.iter().map(from_ui_sprite).collect();
+        let new = pieces::place(&old, &board, animate);
+        for (slot, sprite) in new.iter().enumerate() {
+            let sprite = to_ui_sprite(sprite);
+            if slot < model.row_count() {
+                if model.row_data(slot).as_ref() != Some(&sprite) {
+                    model.set_row_data(slot, sprite);
+                }
+            } else {
+                model.push(sprite);
+            }
+        }
+    });
+    // Once the slide is over, clear the flags so that flipping the board
+    // later does not slide those pieces again.
+    SETTLE.with(|timer| {
+        timer.start(
+            slint::TimerMode::SingleShot,
+            std::time::Duration::from_millis(250),
+            || {
+                SPRITES.with(|model| {
+                    for slot in 0..model.row_count() {
+                        if let Some(mut sprite) = model.row_data(slot)
+                            && sprite.moving
+                        {
+                            sprite.moving = false;
+                            model.set_row_data(slot, sprite);
+                        }
+                    }
+                });
+            },
+        );
+    });
+}
+
+fn from_ui_sprite(sprite: PieceSprite) -> pieces::Sprite {
+    pieces::Sprite {
+        code: sprite.code.into(),
+        square: usize::try_from(sprite.square).unwrap_or_default(),
+        visible: sprite.visible,
+        moving: sprite.moving,
+    }
+}
+
+fn to_ui_sprite(sprite: &pieces::Sprite) -> PieceSprite {
+    PieceSprite {
+        code: sprite.code.as_str().into(),
+        square: i32::try_from(sprite.square).unwrap_or_default(),
+        visible: sprite.visible,
+        moving: sprite.moving,
+    }
 }
 
 fn move_lines(state: &BoardState) -> ModelRc<MoveLine> {
