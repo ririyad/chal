@@ -248,7 +248,7 @@ lands.
 - [x] 4.1 Analyse a whole game in the background; store in `analyses`.
   (Stored in the game's move nodes for now; the `analyses` table follows
   with M2, which the owner moved after M4.)
-- [ ] 4.2 Win-percentage model, classification, accuracy.
+- [x] 4.2 Win-percentage model, classification, accuracy.
 - [ ] 4.3 Explanation engine: move facts and material/hanging-piece rules.
 - [ ] 4.4 Explanations for mistakes: refutation and best move.
 - [ ] 4.5 Tactic tags (fork, pin, skewer, discovered attack, back rank).
@@ -339,3 +339,6 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   an `Evaluator` trait; Review game runs it on a worker thread at depth 18 or
   1 s per position, shows progress, can be cancelled, and writes evals into
   the move list).
+- 2026-12-14: M4.2 done (`judge_moves`: Best/Good/Inaccuracy/Mistake/Blunder
+  by the mover's win-% drop, per-move accuracy and per-colour summary; the
+  move list colours judged moves and the review shows accuracy and counts).
