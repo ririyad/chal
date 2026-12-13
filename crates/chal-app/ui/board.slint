@@ -1,21 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The chess board: squares, pieces, coordinates and check highlight.
-// Layout and bindings only; the position comes from Rust (chal-core).
+// The chess board: squares, pieces, coordinates, highlights, and pointer
+// input. Layout and bindings only; Rust (chal-core) decides what is legal.
 
 // One square, in FEN order (a8 first, h1 last) whatever the orientation.
 export struct SquareData {
     // "w" or "b" then the piece letter, such as "wK"; empty for no piece.
     piece: string,
     in-check: bool,
+    // A piece of the side to move that has a legal move.
+    movable: bool,
+    selected: bool,
+    // A legal destination of the selected piece.
+    target: bool,
+    last-move: bool,
 }
 
 export global BoardColors {
     out property <color> light: #f0d9b5;
     out property <color> dark: #b58863;
     out property <color> check: #e0402f;
+    out property <color> highlight: #cdd26a;
+    out property <color> target: #14551e;
 }
 
-component PieceImage inherits Image {
+export component PieceImage inherits Image {
     in property <string> code;
     source: code == "wK" ? @image-url("pieces/wK.svg")
         : code == "wQ" ? @image-url("pieces/wQ.svg")
@@ -37,7 +45,22 @@ export component Board inherits Rectangle {
     in property <[SquareData]> squares;
     // When true, Black is at the bottom.
     in property <bool> flipped;
+    // Indexes are FEN-order model indexes; -1 means off the board.
+    callback pressed(int);
+    callback released(int);
+
     property <length> square: min(self.width, self.height) / 8;
+    // Model index of the piece being dragged, or -1.
+    property <int> drag-index: -1;
+    property <bool> drag-moved: abs(touch.mouse-x - touch.pressed-x) > 4px || abs(touch.mouse-y - touch.pressed-y) > 4px;
+
+    function index-at(x: length, y: length) -> int {
+        if (x < 0 || y < 0 || x >= root.square * 8 || y >= root.square * 8) {
+            return -1;
+        }
+        let screen-index = floor(y / root.square) * 8 + floor(x / root.square);
+        return root.flipped ? 63 - screen-index : screen-index;
+    }
 
     // `index` counts screen positions: top-left first, bottom-right last.
     for index in 64: Rectangle {
@@ -57,15 +80,34 @@ export component Board inherits Rectangle {
         height: root.square;
         background: self.light ? BoardColors.light : BoardColors.dark;
 
+        if data.selected || data.last-move: Rectangle {
+            background: BoardColors.highlight.with-alpha(data.selected ? 0.75 : 0.5);
+        }
+
         if data.in-check: Rectangle {
-            border-radius: self.width / 2;
             background: @radial-gradient(circle, BoardColors.check 0%, BoardColors.check.transparentize(100%) 75%);
+        }
+
+        if data.target && data.piece == "": Rectangle {
+            width: parent.width * 0.3;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: BoardColors.target.with-alpha(0.35);
         }
 
         PieceImage {
             width: parent.width;
             height: parent.height;
             code: data.piece;
+            // The dragged piece is drawn under the pointer instead.
+            opacity: root.drag-index == model-index && root.drag-moved ? 0.25 : 1;
+        }
+
+        // A capture target gets a ring around the piece.
+        if data.target && data.piece != "": Rectangle {
+            border-radius: self.width / 2;
+            border-width: parent.width * 0.08;
+            border-color: BoardColors.target.with-alpha(0.35);
         }
 
         // Rank numbers down the left edge, file letters along the bottom.
@@ -84,6 +126,33 @@ export component Board inherits Rectangle {
             font-size: root.square * 0.17;
             font-weight: 700;
             color: ink;
+        }
+    }
+
+    if root.drag-index >= 0 && root.drag-moved: PieceImage {
+        x: touch.mouse-x - root.square / 2;
+        y: touch.mouse-y - root.square / 2;
+        width: root.square;
+        height: root.square;
+        code: root.squares[root.drag-index].piece;
+    }
+
+    touch := TouchArea {
+        width: root.square * 8;
+        height: root.square * 8;
+        mouse-cursor: root.drag-index >= 0 ? MouseCursor.grabbing : MouseCursor.default;
+        pointer-event(event) => {
+            if (event.button != PointerEventButton.left) {
+                return;
+            }
+            if (event.kind == PointerEventKind.down) {
+                let index = root.index-at(self.mouse-x, self.mouse-y);
+                root.drag-index = index >= 0 && root.squares[index].movable ? index : -1;
+                root.pressed(index);
+            } else if (event.kind == PointerEventKind.up) {
+                root.drag-index = -1;
+                root.released(root.index-at(self.mouse-x, self.mouse-y));
+            }
         }
     }
 }
