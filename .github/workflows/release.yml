@@ -58,7 +58,17 @@ jobs:
         run: cargo install cargo-packager --locked
       - name: Build installers
         working-directory: crates/chal-app
-        run: cargo packager --release --formats ${{ matrix.formats }} --out-dir ../../dist
+        shell: bash
+        run: |
+          packager() {
+            cargo packager --release --formats ${{ matrix.formats }} --out-dir ../../dist
+          }
+          packager && exit 0
+          # cargo-packager caches the AppImage AppRun as mode 0744, which
+          # appimagetool refuses. Make it executable for everyone and retry.
+          [ "$RUNNER_OS" = Linux ] || exit 1
+          chmod 755 ~/.cache/.cargo-packager/AppImage/AppRun-*
+          packager
       - name: Zip the macOS app
         if: runner.os == 'macOS'
         working-directory: dist
