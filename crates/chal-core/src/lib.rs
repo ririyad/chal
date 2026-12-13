@@ -7,6 +7,6 @@
 mod board_view;
 mod position;
 
-pub use board_view::{BoardView, PieceView, SquareView};
-pub use position::{Position, PositionError};
-pub use shakmaty::{Color, Role};
+pub use board_view::{BoardView, PieceView, SquareView, display_index, square_at};
+pub use position::{MoveError, MoveInput, Position, PositionError};
+pub use shakmaty::{Color, Role, Square};

@@ -2,9 +2,54 @@
 // Main window. Layout and bindings only; logic lives in Rust (see CLAUDE.md).
 
 import { Button } from "std-widgets.slint";
-import { Board, SquareData } from "board.slint";
+import { Board, PieceImage, SquareData } from "board.slint";
 
 export { SquareData }
+
+// Asks which piece a pawn promotes to. `colour` is "w" or "b".
+component PromotionPicker inherits Rectangle {
+    in property <string> colour;
+    callback chosen(string);
+
+    background: #000000a0;
+    // Swallows clicks so the board underneath cannot be used meanwhile.
+    TouchArea { }
+
+    Rectangle {
+        width: min(parent.width, 360px);
+        height: self.width / 4 + 56px;
+        background: #3a3a3a;
+        border-radius: 8px;
+
+        VerticalLayout {
+            padding: 8px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 4px;
+                vertical-stretch: 1;
+                for letter in ["Q", "R", "B", "N"]: Rectangle {
+                    background: area.has-hover ? #f0d9b5 : #b58863;
+                    border-radius: 4px;
+                    PieceImage {
+                        code: root.colour + letter;
+                    }
+                    area := TouchArea {
+                        clicked => {
+                            root.chosen(letter);
+                        }
+                    }
+                }
+            }
+            Button {
+                text: "Cancel";
+                vertical-stretch: 0;
+                clicked => {
+                    root.chosen("");
+                }
+            }
+        }
+    }
+}
 
 export component MainWindow inherits Window {
     title: "Chal";
@@ -15,13 +60,26 @@ export component MainWindow inherits Window {
     background: #2b2b2b;
 
     in property <[SquareData]> squares;
+    in property <string> status;
+    // "w" or "b" while a promotion choice is open, otherwise empty.
+    in property <string> promotion-colour;
     in-out property <bool> flipped;
+
+    callback square-pressed(int);
+    callback square-released(int);
+    // "Q", "R", "B" or "N", or empty to cancel.
+    callback promotion-chosen(string);
+    callback reset();
 
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(event) => {
             if (event.text == "f" || event.text == "F") {
                 root.flipped = !root.flipped;
+                return accept;
+            }
+            if (event.text == Key.Escape && root.promotion-colour != "") {
+                root.promotion-chosen("");
                 return accept;
             }
             reject
@@ -34,13 +92,30 @@ export component MainWindow inherits Window {
             // Keeps the board square and as large as the window allows.
             Rectangle {
                 horizontal-stretch: 1;
-                Board {
+                board := Board {
                     x: (parent.width - self.width) / 2;
                     y: 0;
                     width: min(parent.width, parent.height);
                     height: self.width;
                     squares: root.squares;
                     flipped: root.flipped;
+                    pressed(index) => {
+                        keys.focus();
+                        root.square-pressed(index);
+                    }
+                    released(index) => {
+                        root.square-released(index);
+                    }
+                }
+                if root.promotion-colour != "": PromotionPicker {
+                    x: board.x;
+                    y: board.y;
+                    width: board.width;
+                    height: board.height;
+                    colour: root.promotion-colour;
+                    chosen(letter) => {
+                        root.promotion-chosen(letter);
+                    }
                 }
             }
 
@@ -55,14 +130,27 @@ export component MainWindow inherits Window {
                     color: #f0f0f0;
                 }
                 Text {
-                    text: "Moves, engine lines and the game review will live in this panel.";
+                    text: root.status;
                     wrap: word-wrap;
-                    color: #c0c0c0;
+                    font-size: 16px;
+                    color: #e0e0e0;
+                }
+                Text {
+                    text: "Click or drag a piece to move it. Moves, engine lines and the game review will live in this panel.";
+                    wrap: word-wrap;
+                    color: #a0a0a0;
                 }
                 Button {
                     text: "Flip board (F)";
                     clicked => {
                         root.flipped = !root.flipped;
+                        keys.focus();
+                    }
+                }
+                Button {
+                    text: "New board";
+                    clicked => {
+                        root.reset();
                         keys.focus();
                     }
                 }

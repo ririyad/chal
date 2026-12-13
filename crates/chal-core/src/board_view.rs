@@ -62,12 +62,23 @@ impl BoardView {
     }
 }
 
+/// The square at a [`BoardView`] index (0 is a8, 63 is h1).
+pub fn square_at(index: usize) -> Option<Square> {
+    let index = u32::try_from(index).ok().filter(|&i| i < 64)?;
+    let file = File::new(index % 8);
+    let rank = Rank::new(7 - index / 8);
+    Some(Square::from_coords(file, rank))
+}
+
+/// The [`BoardView`] index of a square: the inverse of [`square_at`].
+pub fn display_index(square: Square) -> usize {
+    let file = usize::from(square.file());
+    let rank = usize::from(square.rank());
+    (7 - rank) * 8 + file
+}
+
 fn display_order() -> impl Iterator<Item = Square> {
-    Rank::ALL.into_iter().rev().flat_map(|rank| {
-        File::ALL
-            .into_iter()
-            .map(move |file| Square::from_coords(file, rank))
-    })
+    (0..64).filter_map(square_at)
 }
 
 /// Names in shakmaty's square order (a1, b1, ... h8), kept static so the
@@ -109,6 +120,16 @@ mod tests {
     fn square_names_match_shakmaty() {
         for square in Square::ALL {
             assert_eq!(SQUARE_NAMES[usize::from(square)], square.to_string());
+        }
+    }
+
+    #[test]
+    fn display_index_and_square_at_are_inverse() {
+        assert_eq!(square_at(0), Some(Square::A8));
+        assert_eq!(square_at(63), Some(Square::H1));
+        assert_eq!(square_at(64), None);
+        for index in 0..64 {
+            assert_eq!(display_index(square_at(index).unwrap()), index);
         }
     }
 
