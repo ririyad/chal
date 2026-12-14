@@ -87,10 +87,23 @@ jobs:
             dist/*.deb
             dist/*.AppImage
           if-no-files-found: error
+      - name: Take the release notes from CHANGELOG.md
+        if: github.event_name == 'release'
+        shell: bash
+        run: |
+          # The section whose heading starts with this version, without the
+          # heading itself.
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            /^## / { inside = index($0, "## " v " ") == 1 || $0 == "## " v; next }
+            inside
+          ' CHANGELOG.md > dist/RELEASE_NOTES.md
+          cat dist/RELEASE_NOTES.md
       - name: Attach to the release
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
+          body_path: dist/RELEASE_NOTES.md
           files: |
             dist/*.msi
             dist/*-setup.exe
