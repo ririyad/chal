@@ -6,9 +6,14 @@
 //! date by applying the numbered migrations in `migrations/` that it has not
 //! seen yet. SQLite's `user_version` records how many have been applied.
 
+mod import;
+
 use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
+
+pub use chal_pgn::GameError;
+pub use import::{ImportProgress, ImportReport, content_hash};
 
 /// The schema, one SQL file per step. Never edit a released step: add a new
 /// file instead, so existing databases can be brought forward.

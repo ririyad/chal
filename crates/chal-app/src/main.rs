@@ -117,6 +117,13 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     let weak = window.as_weak();
+    window.on_import_pgn(move || {
+        if let Some(window) = weak.upgrade() {
+            databases::import_clicked(&window);
+        }
+    });
+
+    let weak = window.as_weak();
     window.on_open_pgn(move || {
         if let Some(window) = weak.upgrade() {
             game_list::choose_and_open(&window);

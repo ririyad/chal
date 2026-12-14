@@ -231,7 +231,7 @@ lands.
 
 **M2: Database**
 - [x] 2.1 `chal-db` schema, migrations, open and create a database file.
-- [ ] 2.2 Streaming PGN import with progress and error log.
+- [x] 2.2 Streaming PGN import with progress and error log.
 - [ ] 2.3 Game list with sorting and filters (player, colour, result, date,
   ECO, time control).
 - [ ] 2.4 Position index and "find this position".
@@ -378,3 +378,10 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   from a newer Chal is refused. The app opens or creates My games and
   Masters in the data folder's `databases/` at startup and shows their game
   counts).
+- 2026-12-14: M2.2 done (`Database::import_pgn` streams games in 500-game
+  transactions, de-duplicates by an FNV-1a content hash of players, date,
+  start position and main-line moves, stores tags and the full annotated
+  PGN, reports progress by bytes read and can be stopped. Import PGN… in
+  the app imports into My games on a worker thread with a percentage and
+  a Stop button; skipped games go to `import-errors.log` beside the
+  databases).
