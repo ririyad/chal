@@ -29,6 +29,10 @@ Chal gets its own look and a Settings page: a new icon and a blue board, engine 
 - **About Chal and licences…** (in Settings) shows the version, the GPL licence, the source link and credits.
 - A searchable **Licenses** page lists all 500 libraries built into Chal, with their licence texts.
 
+### Fixes
+
+- On macOS, the file picker for Import PGN, Open PGN and the engine's Choose… now drops down from the top of Chal's window as a sheet. It used to open as a loose, half-drawn window over the board.
+
 ### Building from source
 
 - Chal now requires Rust 1.97 or newer. An older Rust stops with one clear message instead of a wall of errors; update with `rustup update stable`.
