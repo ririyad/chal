@@ -18,13 +18,17 @@ use std::rc::Rc;
 
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
 
+use crate::settings::Settings;
 use crate::ui::{GraphMark, MainWindow};
 
-/// CLAUDE.md's default: depth 18 or one second per move, whichever is first.
-const LIMIT: Limit = Limit {
-    depth: Some(18),
-    movetime: Some(Duration::from_secs(1)),
-};
+/// The review's search per position from Settings: a depth or a time,
+/// whichever comes first (by default depth 18 or one second).
+fn limit(settings: &Settings) -> Limit {
+    Limit {
+        depth: Some(settings.review_depth),
+        movetime: Some(Duration::from_millis(u64::from(settings.review_ms))),
+    }
+}
 
 /// What the eval graph and explanation panel need from a finished review.
 struct Reviewed {
@@ -145,12 +149,14 @@ pub fn toggle(window: &MainWindow) {
     window.set_review_status("Starting the engine…".into());
 
     let weak = window.as_weak();
+    let settings = Settings::load();
     std::thread::spawn(move || {
         let result = Engine::start(&path)
             .map_err(ReviewError::from)
             .and_then(|mut engine| {
+                crate::analysis::apply_options(&mut engine, &settings)?;
                 engine.new_game()?;
-                let review = review_game(&mut engine, &game, LIMIT, |done, total| {
+                let review = review_game(&mut engine, &game, limit(&settings), |done, total| {
                     show_progress(&weak, run.id, done, total);
                     !run.cancel.load(Ordering::Relaxed)
                 })?;

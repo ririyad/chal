@@ -454,3 +454,10 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   and Linux with their licence texts, searchable. The list is
   `licenses/third-party.toml`, written by
   `scripts/third_party_licenses.py`; CI fails when it is out of date).
+- 2026-12-14: Settings page (part of M7 polish): a Settings tab beside
+  Game and Database with the engine (status, Choose…, Download), threads
+  (default half the cores), hash (default 128 MB), lines in live analysis
+  (default 3), and the review's depth (default 18) and time per move
+  (default 1 s), saved in `settings.toml` (clamped when read) and applied
+  at once (a running analysis restarts). About moved into Settings, and the
+  Game page uses the dark buttons too.

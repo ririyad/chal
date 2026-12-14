@@ -20,6 +20,7 @@ mod players;
 mod reports;
 mod review;
 mod settings;
+mod settings_page;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -176,6 +177,13 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     window.on_open_about(about::open);
+    settings_page::show(&window);
+    let weak = window.as_weak();
+    window.on_settings_changed(move || {
+        if let Some(window) = weak.upgrade() {
+            settings_page::changed(&window);
+        }
+    });
     let weak = window.as_weak();
     window.on_open_error_report(move || {
         if let Some(window) = weak.upgrade() {
