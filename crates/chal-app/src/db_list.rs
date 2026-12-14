@@ -5,7 +5,7 @@
 use std::cell::Cell;
 
 use chal_core::Color;
-use chal_db::{Database, GameFilter, GameListing, GameResult, SortBy, Speed};
+use chal_db::{Database, GameFilter, GameListing, GameResult, INDEXED_PLIES, SortBy, Speed};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::databases;
@@ -18,6 +18,16 @@ const LIMIT: usize = 1000;
 thread_local! {
     /// Counts searches, so a slow one that finishes late is dropped.
     static SEARCH: Cell<u64> = const { Cell::new(0) };
+    /// The position chosen with "Find the board position", kept while the
+    /// board moves on so the list stays put.
+    static POSITION: Cell<Option<u64>> = const { Cell::new(None) };
+}
+
+/// Starts or stops listing only games that reach the board's position.
+pub fn position_toggled(window: &MainWindow) {
+    let chosen = window.get_filter_position_on().then(crate::current_zobrist);
+    POSITION.with(|position| position.set(chosen));
+    refresh(window);
 }
 
 /// Switches the game list to `source`: "file" or a database name.
@@ -48,6 +58,7 @@ pub fn refresh(window: &MainWindow) {
     };
     let filter = filter_from(window);
     let filtered = filter != GameFilter::default();
+    let position = filter.position.is_some();
     let sort = sort_from(window.get_filter_sort());
     let search = SEARCH.with(|count| {
         count.set(count.get() + 1);
@@ -63,8 +74,13 @@ pub fn refresh(window: &MainWindow) {
             }
             match found {
                 Ok((games, total)) => {
-                    window
-                        .set_games_status(status_text(&name, games.len(), total, filtered).into());
+                    let mut status = status_text(&name, games.len(), total, filtered);
+                    if position {
+                        status.push_str(&format!(
+                            " Position search covers the first {INDEXED_PLIES} plies of each game."
+                        ));
+                    }
+                    window.set_games_status(status.into());
                     let rows: Vec<GameRow> = games.iter().map(game_row).collect();
                     window.set_games(ModelRc::new(VecModel::from(rows)));
                 }
@@ -120,6 +136,7 @@ fn filter_from(window: &MainWindow) -> GameFilter {
             .ok()
             .and_then(|index| index.checked_sub(1))
             .and_then(|index| Speed::ALL.get(index).copied()),
+        position: POSITION.with(Cell::get),
     }
 }
 

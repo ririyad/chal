@@ -148,6 +148,12 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let weak = window.as_weak();
+    window.on_position_toggled(move || {
+        if let Some(window) = weak.upgrade() {
+            db_list::position_toggled(&window);
+        }
+    });
+    let weak = window.as_weak();
     window.on_filter_changed(move || {
         if let Some(window) = weak.upgrade() {
             db_list::refresh(&window);
@@ -220,6 +226,11 @@ pub fn show_game(window: &MainWindow, game: Game, title: String) {
     review::cancel(window);
     update_board(window, |state| *state = BoardState::with_game(game));
     window.set_game_title(title.into());
+}
+
+/// The Zobrist hash of the position on the board.
+pub fn current_zobrist() -> u64 {
+    STATE.with(|state| state.borrow().position().zobrist())
 }
 
 /// A copy of the game on the board, for background work.

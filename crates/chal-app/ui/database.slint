@@ -39,7 +39,9 @@ export component GameFilters inherits VerticalLayout {
     in-out property <string> date-to;
     in-out property <int> speed;
     in-out property <int> sort;
+    in-out property <bool> position-on;
     callback changed();
+    callback position-toggled();
     spacing: 6px;
     HorizontalLayout {
         spacing: 6px;
@@ -101,5 +103,11 @@ export component GameFilters inherits VerticalLayout {
             horizontal-stretch: 1;
             selected => { root.changed(); }
         }
+    }
+    Button {
+        text: root.position-on ? "Showing games with the chosen position ✕" : "Find the board position";
+        checkable: true;
+        checked <=> root.position-on;
+        clicked => { root.position-toggled(); }
     }
 }
