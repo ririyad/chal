@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Chal's game databases: one SQLite file per database, like ChessBase's
+//! separate databases.
+//!
+//! Opening a file creates it when it is missing and brings its schema up to
+//! date by applying the numbered migrations in `migrations/` that it has not
+//! seen yet. SQLite's `user_version` records how many have been applied.
+
+use std::path::{Path, PathBuf};
+
+use rusqlite::Connection;
+
+/// The schema, one SQL file per step. Never edit a released step: add a new
+/// file instead, so existing databases can be brought forward.
+const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_initial.sql")];
+
+#[derive(Debug, thiserror::Error)]
+pub enum DbError {
+    #[error("database error: {0}")]
+    Sqlite(#[from] rusqlite::Error),
+    #[error("could not create the database folder: {0}")]
+    Io(#[from] std::io::Error),
+    #[error(
+        "this database was made by a newer Chal (schema {found}, this version knows up to {known})"
+    )]
+    TooNew { found: u32, known: u32 },
+}
+
+pub type Result<T> = std::result::Result<T, DbError>;
+
+/// An open database file.
+#[derive(Debug)]
+pub struct Database {
+    conn: Connection,
+    path: Option<PathBuf>,
+}
+
+impl Database {
+    /// Opens the database at `path`, creating the file and its folder if
+    /// needed, and applies any pending migrations.
+    pub fn open(path: &Path) -> Result<Self> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let conn = Connection::open(path)?;
+        // WAL lets the game list read while an import writes.
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        Self::prepare(conn, Some(path.to_path_buf()))
+    }
+
+    /// A database that lives only in memory, for tests and scratch work.
+    pub fn open_in_memory() -> Result<Self> {
+        Self::prepare(Connection::open_in_memory()?, None)
+    }
+
+    fn prepare(mut conn: Connection, path: Option<PathBuf>) -> Result<Self> {
+        conn.pragma_update(None, "foreign_keys", true)?;
+        migrate(&mut conn)?;
+        Ok(Self { conn, path })
+    }
+
+    /// The file this database lives in, or `None` for an in-memory one.
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
+    /// How many migrations have been applied.
+    pub fn schema_version(&self) -> Result<u32> {
+        user_version(&self.conn)
+    }
+
+    pub fn game_count(&self) -> Result<u64> {
+        let count: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM games", [], |row| row.get(0))?;
+        Ok(u64::try_from(count).unwrap_or(0))
+    }
+}
+
+/// The newest schema this build knows.
+pub fn latest_schema_version() -> u32 {
+    u32::try_from(MIGRATIONS.len()).unwrap_or(u32::MAX)
+}
+
+fn user_version(conn: &Connection) -> Result<u32> {
+    Ok(conn.pragma_query_value(None, "user_version", |row| row.get(0))?)
+}
+
+fn migrate(conn: &mut Connection) -> Result<()> {
+    let found = user_version(conn)?;
+    let known = latest_schema_version();
+    if found > known {
+        return Err(DbError::TooNew { found, known });
+    }
+    for (step, sql) in MIGRATIONS.iter().enumerate().skip(found as usize) {
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(
+            None,
+            "user_version",
+            i64::try_from(step + 1).unwrap_or(i64::MAX),
+        )?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tables(db: &Database) -> Vec<String> {
+        let mut statement = db
+            .conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+            .unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(|name| name.unwrap())
+            .collect()
+    }
+
+    fn insert_game(db: &Database, hash: &str) -> rusqlite::Result<usize> {
+        db.conn.execute(
+            "INSERT INTO games (source, pgn, imported_at, content_hash) VALUES ('pgn', '*', 0, ?1)",
+            [hash],
+        )
+    }
+
+    #[test]
+    fn creates_a_new_file_with_the_full_schema() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("nested").join("my-games.chal.sqlite");
+        let db = Database::open(&path).unwrap();
+        assert!(path.exists());
+        assert_eq!(db.path(), Some(path.as_path()));
+        assert_eq!(db.schema_version().unwrap(), latest_schema_version());
+        assert_eq!(
+            tables(&db),
+            ["analyses", "games", "positions", "sync_state"]
+        );
+        assert_eq!(db.game_count().unwrap(), 0);
+    }
+
+    #[test]
+    fn reopening_keeps_the_games() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db.chal.sqlite");
+        insert_game(&Database::open(&path).unwrap(), "a").unwrap();
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.game_count().unwrap(), 1);
+        assert_eq!(db.schema_version().unwrap(), latest_schema_version());
+    }
+
+    #[test]
+    fn refuses_a_database_from_a_newer_chal() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db.chal.sqlite");
+        let conn = Connection::open(&path).unwrap();
+        conn.pragma_update(None, "user_version", 99).unwrap();
+        drop(conn);
+        let error = Database::open(&path).unwrap_err();
+        assert!(
+            matches!(error, DbError::TooNew { found: 99, .. }),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn content_hash_keeps_games_unique() {
+        let db = Database::open_in_memory().unwrap();
+        insert_game(&db, "same").unwrap();
+        assert!(insert_game(&db, "same").is_err());
+        assert_eq!(db.game_count().unwrap(), 1);
+    }
+
+    #[test]
+    fn deleting_a_game_removes_its_positions() {
+        let db = Database::open_in_memory().unwrap();
+        insert_game(&db, "a").unwrap();
+        db.conn
+            .execute(
+                "INSERT INTO positions (zobrist, game_id, ply) VALUES (42, 1, 0)",
+                [],
+            )
+            .unwrap();
+        db.conn.execute("DELETE FROM games", []).unwrap();
+        let left: i64 = db
+            .conn
+            .query_row("SELECT COUNT(*) FROM positions", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, 0);
+    }
+}

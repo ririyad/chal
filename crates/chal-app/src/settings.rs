@@ -56,6 +56,11 @@ pub fn engines_dir() -> Option<PathBuf> {
     project_dirs().map(|dirs| dirs.data_dir().join("engines"))
 }
 
+/// Where Chal keeps its game databases.
+pub fn databases_dir() -> Option<PathBuf> {
+    project_dirs().map(|dirs| dirs.data_dir().join("databases"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

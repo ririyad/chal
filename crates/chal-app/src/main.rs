@@ -3,6 +3,7 @@
 
 mod analysis;
 mod board_state;
+mod databases;
 mod engine_setup;
 mod game_list;
 mod move_list;
@@ -146,6 +147,7 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     engine_setup::detect_at_startup(&window);
+    databases::open_defaults(&window);
 
     // `chal some.pgn` opens that file straight away.
     if let Some(path) = std::env::args_os().nth(1) {

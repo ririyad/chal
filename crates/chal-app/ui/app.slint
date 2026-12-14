@@ -107,6 +107,7 @@ export component MainWindow inherits Window {
     in property <string> game-title;
     // Which engine Chal uses, or why there is none.
     in property <string> engine-status;
+    in property <string> database-status;
     in property <bool> analysing;
     // White's winning chances, 0 to 100, for the eval bar.
     in property <float> eval-percent: 50;
@@ -284,6 +285,11 @@ export component MainWindow inherits Window {
                             keys.focus();
                         }
                     }
+                }
+                Text {
+                    text: "Databases: " + root.database-status;
+                    color: #a0a0a0;
+                    wrap: word-wrap;
                 }
                 HorizontalLayout {
                     spacing: 8px;
