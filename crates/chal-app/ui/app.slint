@@ -3,6 +3,7 @@
 
 import { Button, ListView } from "std-widgets.slint";
 import { Board, PieceImage, PieceSprite, SquareData } from "board.slint";
+import { GameFilters, SourcePicker } from "database.slint";
 import { EvalGraph, ExplanationPanel, GraphMark, ReviewMarks } from "review.slint";
 
 export { GraphMark, PieceSprite, SquareData }
@@ -111,6 +112,19 @@ export component MainWindow inherits Window {
     in property <string> import-status;
     in property <bool> importing;
     callback import-pgn();
+    // Where the game list comes from: "file", "My games" or "Masters".
+    in property <string> list-source: "file";
+    in property <bool> has-file;
+    callback source-chosen(string);
+    in-out property <string> filter-player;
+    in-out property <int> filter-colour;
+    in-out property <int> filter-result;
+    in-out property <string> filter-eco;
+    in-out property <string> filter-date-from;
+    in-out property <string> filter-date-to;
+    in-out property <int> filter-speed;
+    in-out property <int> filter-sort;
+    callback filter-changed();
     in property <bool> analysing;
     // White's winning chances, 0 to 100, for the eval bar.
     in property <float> eval-percent: 50;
@@ -369,6 +383,25 @@ export component MainWindow inherits Window {
                         overflow: elide;
                         horizontal-stretch: 1;
                     }
+                }
+                SourcePicker {
+                    source: root.list-source;
+                    has-file: root.has-file;
+                    chosen(source) => {
+                        root.source-chosen(source);
+                        keys.focus();
+                    }
+                }
+                if root.list-source != "file": GameFilters {
+                    player <=> root.filter-player;
+                    colour <=> root.filter-colour;
+                    result <=> root.filter-result;
+                    eco <=> root.filter-eco;
+                    date-from <=> root.filter-date-from;
+                    date-to <=> root.filter-date-to;
+                    speed <=> root.filter-speed;
+                    sort <=> root.filter-sort;
+                    changed => { root.filter-changed(); }
                 }
                 Text {
                     text: root.games-status != "" ? root.games-status : "Open a PGN file to list its games.";

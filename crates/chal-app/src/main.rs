@@ -4,6 +4,7 @@
 mod analysis;
 mod board_state;
 mod databases;
+mod db_list;
 mod engine_setup;
 mod game_list;
 mod move_list;
@@ -131,8 +132,25 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     let weak = window.as_weak();
     window.on_game_chosen(move |number| {
-        if let (Some(window), Ok(number)) = (weak.upgrade(), usize::try_from(number)) {
+        let Some(window) = weak.upgrade() else {
+            return;
+        };
+        if window.get_list_source() != "file" {
+            db_list::load_game(&window, i64::from(number));
+        } else if let Ok(number) = usize::try_from(number) {
             game_list::load_game(&window, number);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_source_chosen(move |source| {
+        if let Some(window) = weak.upgrade() {
+            db_list::choose(&window, &source);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_filter_changed(move || {
+        if let Some(window) = weak.upgrade() {
+            db_list::refresh(&window);
         }
     });
     let weak = window.as_weak();
@@ -157,8 +175,10 @@ fn main() -> Result<(), slint::PlatformError> {
     databases::open_defaults(&window);
 
     // `chal some.pgn` opens that file straight away.
-    if let Some(path) = std::env::args_os().nth(1) {
-        game_list::open(&window, path.into());
+    // Otherwise the list starts on My games.
+    match std::env::args_os().nth(1) {
+        Some(path) => game_list::open(&window, path.into()),
+        None => db_list::choose(&window, "My games"),
     }
 
     window.run()

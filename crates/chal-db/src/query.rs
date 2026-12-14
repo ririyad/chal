@@ -1,0 +1,403 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Listing a database's games with filters and a sort order.
+
+use chal_core::Color;
+use rusqlite::types::Value;
+use rusqlite::{Row, params_from_iter};
+
+use crate::{Database, Result};
+
+/// How fast a game was played, from its `TimeControl` tag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Speed {
+    Bullet,
+    Blitz,
+    Rapid,
+    Classical,
+    Correspondence,
+}
+
+impl Speed {
+    pub const ALL: [Speed; 5] = [
+        Speed::Bullet,
+        Speed::Blitz,
+        Speed::Rapid,
+        Speed::Classical,
+        Speed::Correspondence,
+    ];
+
+    /// Reads tags like `300+3` (seconds plus increment) or `1/259200`
+    /// (correspondence). Lichess's rule: base plus 40 times the increment.
+    /// Must match `migrations/0002_speed.sql`.
+    pub fn from_time_control(tc: &str) -> Option<Speed> {
+        if tc.contains('/') {
+            return Some(Speed::Correspondence);
+        }
+        let (base, increment) = tc.split_once('+').unwrap_or((tc, "0"));
+        let base: u64 = base.parse().ok()?;
+        let increment: u64 = increment.parse().ok()?;
+        let estimate = base + 40 * increment;
+        Some(match estimate {
+            0..180 => Speed::Bullet,
+            180..480 => Speed::Blitz,
+            480..1500 => Speed::Rapid,
+            _ => Speed::Classical,
+        })
+    }
+
+    /// The name stored in the `speed` column.
+    pub fn name(self) -> &'static str {
+        match self {
+            Speed::Bullet => "bullet",
+            Speed::Blitz => "blitz",
+            Speed::Rapid => "rapid",
+            Speed::Classical => "classical",
+            Speed::Correspondence => "correspondence",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GameResult {
+    WhiteWins,
+    BlackWins,
+    Draw,
+}
+
+impl GameResult {
+    fn tag(self) -> &'static str {
+        match self {
+            GameResult::WhiteWins => "1-0",
+            GameResult::BlackWins => "0-1",
+            GameResult::Draw => "1/2-1/2",
+        }
+    }
+}
+
+/// Which games to list. Empty text and `None` mean "any".
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GameFilter {
+    /// Part of a player's name, in any case.
+    pub player: String,
+    /// The colour `player` had. Ignored without a player.
+    pub colour: Option<Color>,
+    pub result: Option<GameResult>,
+    /// Earliest date, as PGN writes it: `2024`, `2024.03` or `2024.03.15`.
+    pub date_from: String,
+    /// Latest date, same forms; `2024` includes the whole year.
+    pub date_to: String,
+    /// ECO code or its start, like `B` or `B90`.
+    pub eco: String,
+    pub speed: Option<Speed>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SortBy {
+    #[default]
+    Newest,
+    Oldest,
+    White,
+    Black,
+    /// Highest average rating first.
+    Rating,
+    Eco,
+    /// The order games were imported.
+    Imported,
+}
+
+impl SortBy {
+    fn order(self) -> &'static str {
+        match self {
+            SortBy::Newest => "date DESC, id DESC",
+            SortBy::Oldest => "date ASC, id ASC",
+            SortBy::White => "white COLLATE NOCASE, date DESC",
+            SortBy::Black => "black COLLATE NOCASE, date DESC",
+            SortBy::Rating => "(coalesce(white_elo, 0) + coalesce(black_elo, 0)) DESC, id",
+            SortBy::Eco => "eco, date DESC",
+            SortBy::Imported => "id",
+        }
+    }
+}
+
+/// One row of the game list.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GameListing {
+    pub id: i64,
+    pub white: String,
+    pub black: String,
+    pub white_elo: Option<u32>,
+    pub black_elo: Option<u32>,
+    pub result: String,
+    pub date: String,
+    pub event: String,
+    pub eco: String,
+    pub time_control: String,
+    pub ply_count: u32,
+}
+
+impl GameListing {
+    fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
+        Ok(Self {
+            id: row.get(0)?,
+            white: row.get(1)?,
+            black: row.get(2)?,
+            white_elo: row.get(3)?,
+            black_elo: row.get(4)?,
+            result: row.get(5)?,
+            date: row.get(6)?,
+            event: row.get(7)?,
+            eco: row.get(8)?,
+            time_control: row.get(9)?,
+            ply_count: row.get(10)?,
+        })
+    }
+}
+
+impl Database {
+    /// The first `limit` games matching `filter` in `sort` order, and how
+    /// many match in all.
+    pub fn find_games(
+        &self,
+        filter: &GameFilter,
+        sort: SortBy,
+        limit: usize,
+    ) -> Result<(Vec<GameListing>, u64)> {
+        let (clause, values) = where_clause(filter);
+        let total: i64 = self.conn.query_row(
+            &format!("SELECT COUNT(*) FROM games{clause}"),
+            params_from_iter(values.iter()),
+            |row| row.get(0),
+        )?;
+        let sql = format!(
+            "SELECT id, white, black, white_elo, black_elo, result, date, event, eco,
+                    time_control, ply_count
+             FROM games{clause} ORDER BY {} LIMIT {}",
+            sort.order(),
+            i64::try_from(limit).unwrap_or(i64::MAX),
+        );
+        let mut statement = self.conn.prepare(&sql)?;
+        let rows = statement
+            .query_map(params_from_iter(values.iter()), GameListing::from_row)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok((rows, u64::try_from(total).unwrap_or(0)))
+    }
+
+    /// The stored PGN of game `id`.
+    pub fn game_pgn(&self, id: i64) -> Result<Option<String>> {
+        let mut statement = self.conn.prepare("SELECT pgn FROM games WHERE id = ?1")?;
+        let mut rows = statement.query([id])?;
+        Ok(match rows.next()? {
+            Some(row) => Some(row.get(0)?),
+            None => None,
+        })
+    }
+}
+
+/// Builds ` WHERE ...` (or nothing) with `?` placeholders and their values.
+fn where_clause(filter: &GameFilter) -> (String, Vec<Value>) {
+    let mut terms: Vec<&str> = Vec::new();
+    let mut values: Vec<Value> = Vec::new();
+    let mut text = |value: String| values.push(Value::Text(value));
+
+    let player = filter.player.trim();
+    if !player.is_empty() {
+        let pattern = format!("%{}%", escape_like(player));
+        match filter.colour {
+            Some(Color::White) => terms.push("white LIKE ? ESCAPE '\\'"),
+            Some(Color::Black) => terms.push("black LIKE ? ESCAPE '\\'"),
+            None => {
+                terms.push("(white LIKE ? ESCAPE '\\' OR black LIKE ? ESCAPE '\\')");
+                text(pattern.clone());
+            }
+        }
+        text(pattern);
+    }
+    if let Some(result) = filter.result {
+        terms.push("result = ?");
+        text(result.tag().to_owned());
+    }
+    let from = filter.date_from.trim();
+    if !from.is_empty() {
+        terms.push("date >= ?");
+        text(from.to_owned());
+    }
+    let to = filter.date_to.trim();
+    if !to.is_empty() {
+        // Compare only as much of the date as was given, so "2024" keeps
+        // every game of 2024.
+        terms.push("substr(date, 1, ?) <= ?");
+        values.push(Value::Integer(i64::try_from(to.len()).unwrap_or(i64::MAX)));
+        values.push(Value::Text(to.to_owned()));
+    }
+    let eco = filter.eco.trim();
+    if !eco.is_empty() {
+        terms.push("eco LIKE ? ESCAPE '\\'");
+        values.push(Value::Text(format!(
+            "{}%",
+            escape_like(&eco.to_uppercase())
+        )));
+    }
+    if let Some(speed) = filter.speed {
+        terms.push("speed = ?");
+        values.push(Value::Text(speed.name().to_owned()));
+    }
+    if terms.is_empty() {
+        (String::new(), values)
+    } else {
+        (format!(" WHERE {}", terms.join(" AND ")), values)
+    }
+}
+
+fn escape_like(text: &str) -> String {
+    text.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ops::ControlFlow;
+
+    use super::*;
+
+    fn game(white: &str, black: &str, result: &str, date: &str, eco: &str, tc: &str) -> String {
+        format!(
+            "[White \"{white}\"]\n[Black \"{black}\"]\n[Result \"{result}\"]\n[Date \"{date}\"]\n\
+             [ECO \"{eco}\"]\n[TimeControl \"{tc}\"]\n[WhiteElo \"1500\"]\n\n1. e4 {result}\n\n"
+        )
+    }
+
+    fn database() -> Database {
+        let pgn = [
+            game("Rashed", "Friend", "1-0", "2024.03.15", "C20", "300+3"),
+            game("Friend", "Rashed", "0-1", "2024.11.02", "B90", "60+0"),
+            game(
+                "Carlsen",
+                "Rashed",
+                "1/2-1/2",
+                "2025.01.10",
+                "B12",
+                "900+10",
+            ),
+            game("Carlsen", "Nakamura", "1-0", "2023.07.01", "D37", "5400+30"),
+        ]
+        .concat();
+        let mut db = Database::open_in_memory().unwrap();
+        db.import_pgn(pgn.as_bytes(), |_| ControlFlow::Continue(()))
+            .unwrap();
+        db
+    }
+
+    fn whites(db: &Database, filter: &GameFilter, sort: SortBy) -> (Vec<String>, u64) {
+        let (rows, total) = db.find_games(filter, sort, 100).unwrap();
+        (
+            rows.into_iter()
+                .map(|row| format!("{}-{}", row.white, row.black))
+                .collect(),
+            total,
+        )
+    }
+
+    fn filter(edit: impl FnOnce(&mut GameFilter)) -> GameFilter {
+        let mut filter = GameFilter::default();
+        edit(&mut filter);
+        filter
+    }
+
+    #[test]
+    fn reads_speeds_like_lichess() {
+        assert_eq!(Speed::from_time_control("60+0"), Some(Speed::Bullet));
+        assert_eq!(Speed::from_time_control("180+2"), Some(Speed::Blitz));
+        assert_eq!(Speed::from_time_control("600+0"), Some(Speed::Rapid));
+        assert_eq!(Speed::from_time_control("1800"), Some(Speed::Classical));
+        assert_eq!(
+            Speed::from_time_control("1/86400"),
+            Some(Speed::Correspondence)
+        );
+        assert_eq!(Speed::from_time_control("-"), None);
+        assert_eq!(Speed::from_time_control(""), None);
+    }
+
+    #[test]
+    fn lists_newest_first_by_default() {
+        let db = database();
+        let (rows, total) = whites(&db, &GameFilter::default(), SortBy::default());
+        assert_eq!(total, 4);
+        assert_eq!(
+            rows,
+            [
+                "Carlsen-Rashed",
+                "Friend-Rashed",
+                "Rashed-Friend",
+                "Carlsen-Nakamura"
+            ]
+        );
+    }
+
+    #[test]
+    fn filters_by_player_and_colour() {
+        let db = database();
+        let any = filter(|f| f.player = "rashed".into());
+        assert_eq!(whites(&db, &any, SortBy::Oldest).1, 3);
+        let black = filter(|f| {
+            f.player = "rashed".into();
+            f.colour = Some(Color::Black);
+        });
+        assert_eq!(
+            whites(&db, &black, SortBy::Oldest).0,
+            ["Friend-Rashed", "Carlsen-Rashed"]
+        );
+    }
+
+    #[test]
+    fn filters_by_result_date_eco_and_speed() {
+        let db = database();
+        let draws = filter(|f| f.result = Some(GameResult::Draw));
+        assert_eq!(whites(&db, &draws, SortBy::Newest).0, ["Carlsen-Rashed"]);
+        let year = filter(|f| {
+            f.date_from = "2024".into();
+            f.date_to = "2024".into();
+        });
+        assert_eq!(
+            whites(&db, &year, SortBy::Oldest).0,
+            ["Rashed-Friend", "Friend-Rashed"]
+        );
+        let sicilian = filter(|f| f.eco = "b".into());
+        assert_eq!(
+            whites(&db, &sicilian, SortBy::Eco).0,
+            ["Carlsen-Rashed", "Friend-Rashed"]
+        );
+        let bullet = filter(|f| f.speed = Some(Speed::Bullet));
+        assert_eq!(whites(&db, &bullet, SortBy::Newest).0, ["Friend-Rashed"]);
+    }
+
+    #[test]
+    fn like_wildcards_in_names_match_literally() {
+        let db = database();
+        let percent = filter(|f| f.player = "%".into());
+        assert_eq!(whites(&db, &percent, SortBy::Newest).1, 0);
+    }
+
+    #[test]
+    fn limits_rows_but_counts_all() {
+        let db = database();
+        let (rows, total) = db
+            .find_games(&GameFilter::default(), SortBy::White, 2)
+            .unwrap();
+        assert_eq!((rows.len(), total), (2, 4));
+        assert_eq!(rows[0].white, "Carlsen");
+        assert_eq!(rows[0].white_elo, Some(1500));
+    }
+
+    #[test]
+    fn returns_the_stored_pgn() {
+        let db = database();
+        assert!(
+            db.game_pgn(1)
+                .unwrap()
+                .unwrap()
+                .contains("[White \"Rashed\"]")
+        );
+        assert_eq!(db.game_pgn(99).unwrap(), None);
+    }
+}

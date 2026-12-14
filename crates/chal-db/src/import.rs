@@ -13,7 +13,7 @@ use chal_core::Game;
 use chal_pgn::{GameError, read_games, write_game};
 use rusqlite::{Connection, params};
 
-use crate::{Database, Result};
+use crate::{Database, Result, Speed};
 
 /// Games written per transaction. Large enough that SQLite's per-commit
 /// cost disappears, small enough that progress shows often.
@@ -99,8 +99,8 @@ pub(crate) fn insert_game(
     let changed = conn.execute(
         "INSERT OR IGNORE INTO games (source, source_id, white, black, white_elo, black_elo,
              result, date, event, site, round, eco, opening, time_control, termination,
-             ply_count, pgn, imported_at, content_hash)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
+             ply_count, pgn, imported_at, content_hash, speed)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)",
         params![
             source,
             source_id,
@@ -121,6 +121,7 @@ pub(crate) fn insert_game(
             write_game(game),
             unix_now(),
             content_hash(game),
+            Speed::from_time_control(tag("TimeControl")).map_or("", Speed::name),
         ],
     )?;
     Ok(changed > 0)
