@@ -1,8 +1,10 @@
 # Changelog
- Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
+
+Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
 ## 0.2.0 (2026-12-14)
- The first preview build of Chal, a free and open-source chess database and analysis app. It opens PGN files, analyses positions with Stockfish and reviews whole games with plain-English explanations of every move.
+
+The first preview build of Chal, a free and open-source chess database and analysis app. It opens PGN files, analyses positions with Stockfish and reviews whole games with plain-English explanations of every move.
 
 ### Board
 
@@ -36,7 +38,9 @@
 | Windows | `.msi` or `-setup.exe` |
 | macOS (Apple Silicon) | `.dmg` or `.app.zip` |
 | Linux | `.deb` or `.AppImage` |
- The macOS build is not signed or notarized. On first launch, right-click Chal and choose Open, or run `xattr -cr /Applications/Chal.app`. Windows may show a SmartScreen warning for the same reason: choose More info, then Run anyway.
+
+The macOS build is not signed or notarized. On first launch, right-click Chal and choose Open, or run `xattr -cr /Applications/Chal.app`. Windows may show a SmartScreen warning for the same reason: choose More info, then Run anyway.
 
 ### Not in this release yet
- The game database, Lichess and Chess.com sync, reports (errors, style, openings), one-click Stockfish download and Blunderbook export are planned for later releases.
+
+The game database, Lichess and Chess.com sync, reports (errors, style, openings), one-click Stockfish download and Blunderbook export are planned for later releases.
