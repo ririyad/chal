@@ -108,6 +108,10 @@ export component MainWindow inherits Window {
     in property <string> game-title;
     // Which engine Chal uses, or why there is none.
     in property <string> engine-status;
+    // No working engine yet: offer to download one.
+    in property <bool> engine-missing;
+    in property <bool> engine-downloading;
+    callback download-engine();
     in property <string> database-status;
     in property <string> import-status;
     in property <bool> importing;
@@ -336,6 +340,15 @@ export component MainWindow inherits Window {
                         wrap: word-wrap;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
+                    }
+                    if root.engine-missing || root.engine-downloading: Button {
+                        text: root.engine-downloading ? "Downloading…" : "Download Stockfish";
+                        enabled: !root.engine-downloading;
+                        horizontal-stretch: 0;
+                        clicked => {
+                            root.download-engine();
+                            keys.focus();
+                        }
                     }
                     Button {
                         text: "Choose…";

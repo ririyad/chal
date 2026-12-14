@@ -229,7 +229,7 @@ lands.
 - [x] 3.1 `chal-engine` UCI parser and process runner with tests against a fake
   engine script.
 - [x] 3.2 Auto-detect Stockfish; pick a file manually.
-- [ ] 3.3 One-click download from official releases, verified with `uci`.
+- [x] 3.3 One-click download from official releases, verified with `uci`.
 - [x] 3.4 Live analysis panel: eval bar, MultiPV lines, depth.
 
 **M4: Game review**
@@ -393,3 +393,12 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
 - 2026-12-14: Blunderbook interop removed from the plan at the owner's
   request (he is planning it as a separate app); the old M7 is gone and
   Release is now M7.
+- 2026-12-14: M3.3 done (`chal-engine::download_stockfish` fetches the
+  pinned official release (`STOCKFISH_RELEASE`, now `sf_19`) universal build
+  for the OS and architecture (macOS, Windows and Linux on x86-64 and arm64)
+  with `ureq` (rustls with ring, the OS's certificates), unpacks only the
+  engine and its `Copying.txt` from the `.zip` or `.tar.gz` into
+  `engines/stockfish-sf_19/` in the data folder, and verifies it with `uci`.
+  When no engine is found, a Download Stockfish button shows progress in MB,
+  then names the version and source and saves the path. Updating the pin
+  from Settings is still to do).

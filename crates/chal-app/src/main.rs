@@ -160,6 +160,12 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let weak = window.as_weak();
+    window.on_download_engine(move || {
+        if let Some(window) = weak.upgrade() {
+            engine_setup::download(&window);
+        }
+    });
+    let weak = window.as_weak();
     window.on_choose_engine(move || {
         if let Some(window) = weak.upgrade() {
             engine_setup::choose_file(&window);
