@@ -25,12 +25,23 @@ export struct PieceSprite {
     moving: bool,
 }
 
+// An engine arrow as a path in board units (a square is 1 by 1), drawn
+// for White at the bottom (`path`) or Black (`flipped-path`).
+export struct BoardArrow {
+    path: string,
+    flipped-path: string,
+    // The engine's best move; the others are drawn fainter.
+    best: bool,
+}
+
 export global BoardColors {
     out property <color> light: #f0d9b5;
     out property <color> dark: #b58863;
     out property <color> check: #e0402f;
     out property <color> highlight: #cdd26a;
     out property <color> target: #14551e;
+    out property <color> best-arrow: #15781b;
+    out property <color> other-arrow: #003088;
 }
 
 export component PieceImage inherits Image {
@@ -54,6 +65,7 @@ export component PieceImage inherits Image {
 export component Board inherits Rectangle {
     in property <[SquareData]> squares;
     in property <[PieceSprite]> pieces;
+    in property <[BoardArrow]> arrows;
     // When true, Black is at the bottom.
     in property <bool> flipped;
     // Indexes are FEN-order model indexes; -1 means off the board.
@@ -149,6 +161,20 @@ export component Board inherits Rectangle {
             duration: sprite.moving ? 160ms : 0ms;
             easing: ease-out;
         }
+    }
+
+    for arrow in root.arrows: Path {
+        z: 2.5;
+        x: 0;
+        y: 0;
+        width: root.square * 8;
+        height: root.square * 8;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 8;
+        viewbox-height: 8;
+        commands: root.flipped ? arrow.flipped-path : arrow.path;
+        fill: arrow.best ? BoardColors.best-arrow.with-alpha(0.8) : BoardColors.other-arrow.with-alpha(0.45);
     }
 
     if root.drag-index >= 0 && root.drag-moved: PieceImage {

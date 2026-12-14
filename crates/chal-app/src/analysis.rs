@@ -71,6 +71,7 @@ pub fn stop(window: &MainWindow) {
     }
     window.set_analysing(false);
     window.set_analysis_lines(ModelRc::default());
+    window.set_engine_arrows(ModelRc::default());
     window.set_analysis_depth("".into());
 }
 
@@ -87,6 +88,7 @@ pub fn position_changed(window: &MainWindow, fen: &str) {
         worker.last_fen = Some(fen.to_owned());
         let _ = worker.commands.send(Command::Analyse(fen.to_owned()));
         window.set_analysis_lines(ModelRc::default());
+        window.set_engine_arrows(ModelRc::default());
         window.set_analysis_depth("Thinking…".into());
     });
 }
@@ -198,6 +200,8 @@ struct Snapshot {
     white_percent: f32,
     depth: String,
     lines: Vec<(String, String)>,
+    /// Each line's first move in UCI, best first.
+    first_moves: Vec<String>,
 }
 
 fn snapshot(search: &Search) -> Option<Snapshot> {
@@ -212,6 +216,11 @@ fn snapshot(search: &Search) -> Option<Snapshot> {
             Some((eval_text(eval), line_text(&search.position, &info.pv)))
         })
         .collect();
+    let first_moves = search
+        .lines
+        .values()
+        .filter_map(|info| info.pv.first().cloned())
+        .collect();
     let depth = best.depth.map(|d| format!("Depth {d}")).unwrap_or_default();
     // A percentage fits an f32 without meaningful loss.
     #[allow(clippy::cast_possible_truncation)]
@@ -221,6 +230,7 @@ fn snapshot(search: &Search) -> Option<Snapshot> {
         white_percent,
         depth,
         lines,
+        first_moves,
     })
 }
 
@@ -242,6 +252,9 @@ fn send_snapshot(weak: &Weak<MainWindow>, search: &Search) {
             })
             .collect();
         window.set_analysis_lines(ModelRc::from(Rc::new(VecModel::from(lines))));
+        let first: Vec<&str> = snapshot.first_moves.iter().map(String::as_str).collect();
+        let arrows = crate::arrows::arrows(&first);
+        window.set_engine_arrows(ModelRc::from(Rc::new(VecModel::from(arrows))));
         window.set_eval_text(snapshot.eval_text.into());
         window.set_eval_percent(snapshot.white_percent);
         window.set_analysis_depth(snapshot.depth.into());

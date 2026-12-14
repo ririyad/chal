@@ -2,7 +2,7 @@
 // Main window. Layout and bindings only; logic lives in Rust (see CLAUDE.md).
 
 import { Button, ListView } from "std-widgets.slint";
-import { Board, PieceImage, PieceSprite, SquareData } from "board.slint";
+import { Board, BoardArrow, PieceImage, PieceSprite, SquareData } from "board.slint";
 import { GameFilters, GameRow, GameRowView, OpeningRow, OpeningRowView, PanelButton, ProgressBar, SortHeader, SourcePicker } from "database.slint";
 import { EvalGraph, ExplanationPanel, GraphMark, ReviewMarks } from "review.slint";
 import { ReportCount, ReportEntry, ReportWindow, StyleRow } from "report.slint";
@@ -10,7 +10,7 @@ import { MoveRow, MoveToken, NavButton, PlayerBar, PlayerInfo } from "game.slint
 import { AboutWindow, LicenseRow } from "about.slint";
 import { SettingsPage } from "settings.slint";
 
-export { AboutWindow, GameRow, GraphMark, LicenseRow, MoveToken, OpeningRow, PieceSprite, PlayerInfo, ReportCount, ReportEntry, ReportWindow, SquareData, StyleRow }
+export { AboutWindow, BoardArrow, GameRow, GraphMark, LicenseRow, MoveToken, OpeningRow, PieceSprite, PlayerInfo, ReportCount, ReportEntry, ReportWindow, SquareData, StyleRow }
 
 // One row of the move list: either tokens or a comment.
 export struct MoveLine {
@@ -81,6 +81,7 @@ export component MainWindow inherits Window {
 
     in property <[SquareData]> squares;
     in property <[PieceSprite]> pieces;
+    in property <[BoardArrow]> engine-arrows;
     in property <string> status;
     // The players for the bars above and below the board.
     in property <PlayerInfo> white-player: { name: "White" };
@@ -307,6 +308,7 @@ export component MainWindow inherits Window {
                     height: self.width;
                     squares: root.squares;
                     pieces: root.pieces;
+                    arrows: root.engine-arrows;
                     flipped: root.flipped;
                     pressed(index) => {
                         keys.focus();
