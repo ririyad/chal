@@ -21,7 +21,7 @@ serde = { version = "1", features = ["derive"] }
 toml = "1"
 chal-pgn = { path = "../chal-pgn" }
 rfd = "0.18"
-slint = "1.19"
+slint = { version = "1.19", features = ["raw-window-handle-06"] }
 
 [dev-dependencies]
 tempfile = "3"

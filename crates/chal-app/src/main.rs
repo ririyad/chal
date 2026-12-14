@@ -12,7 +12,7 @@ mod board_state;
 mod databases;
 mod db_list;
 mod engine_setup;
-
+mod file_picker;
 mod game_list;
 mod move_list;
 mod openings;

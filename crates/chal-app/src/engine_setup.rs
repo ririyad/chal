@@ -10,6 +10,7 @@ use chal_engine::{
 };
 use slint::{ComponentHandle, Weak};
 
+use crate::file_picker;
 use crate::settings::{Settings, engines_dir};
 use crate::ui::MainWindow;
 
@@ -151,12 +152,11 @@ fn update_text(tag: &str, current: Option<&str>) -> (String, bool) {
 
 /// Asks for an engine file, then checks it in the background.
 pub fn choose_file(window: &MainWindow) {
-    let Some(path) = rfd::FileDialog::new()
-        .set_title("Choose Stockfish")
-        .pick_file()
-    else {
-        return;
-    };
+    let dialog = rfd::AsyncFileDialog::new().set_title("Choose Stockfish");
+    file_picker::pick_file(window, dialog, check_in_background);
+}
+
+fn check_in_background(window: &MainWindow, path: PathBuf) {
     window.set_engine_status(format!("Checking {}…", file_name(&path)).into());
     let weak = window.as_weak();
     std::thread::spawn(move || check_chosen(&weak, path));

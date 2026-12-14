@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use chal_db::{Database, DbError, ImportProgress, ImportReport};
 use slint::ComponentHandle;
 
+use crate::file_picker;
 use crate::settings::databases_dir;
 use crate::ui::MainWindow;
 
@@ -110,13 +111,9 @@ pub fn import_clicked(window: &MainWindow) {
         );
         return;
     };
-    let file = rfd::FileDialog::new()
-        .add_filter("PGN files", &["pgn"])
-        .add_filter("All files", &["*"])
-        .pick_file();
-    if let Some(source) = file {
+    file_picker::pick_file(window, file_picker::pgn_dialog(), move |window, source| {
         start_import(window, target, source);
-    }
+    });
 }
 
 fn start_import(window: &MainWindow, (name, db_path): (&'static str, PathBuf), source: PathBuf) {
