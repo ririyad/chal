@@ -32,7 +32,7 @@ The macOS build is not signed or notarized. On first launch, right-click Chal an
 
 ### Not in this release yet
 
-Lichess and Chess.com sync, reports (errors, style, openings), one-click Stockfish download and Blunderbook export are planned for later releases.
+Lichess and Chess.com sync, reports (errors, style, openings), and one-click Stockfish download are planned for later releases.
 
 ## 0.2.0 (2026-12-14)
 
@@ -75,4 +75,4 @@ The macOS build is not signed or notarized. On first launch, right-click Chal an
 
 ### Not in this release yet
 
-The game database, Lichess and Chess.com sync, reports (errors, style, openings), one-click Stockfish download and Blunderbook export are planned for later releases.
+The game database, Lichess and Chess.com sync, reports (errors, style, openings), and one-click Stockfish download are planned for later releases.

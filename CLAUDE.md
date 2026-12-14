@@ -26,16 +26,14 @@ Milestones), one branch and one pull request per slice.
 5. Name: **Chal**.
 6. Stockfish is **not bundled**. Chal finds an installed Stockfish
    (auto-detect) or downloads one on a single click from the user.
-7. Chal is a **separate app from Blunderbook** (the owner's blunder-log app).
-   The two share data through **annotated PGN export and import**.
-8. v1 scope:
+7. v1 scope:
    - Personal game database.
    - **Lichess and Chess.com sync** of the user's own games.
    - Own games and a master database, both through **PGN import**.
    - **Error/blunder report**, **style profile**, **opening stats**.
    - **Line-by-line explanation of every move** of a game, like Chess.com's
      game review, but with **no animated character**.
-9. The owner works on Chal about 10 hours a week and builds it mostly with
+8. The owner works on Chal about 10 hours a week and builds it mostly with
    Claude Code from this file, so slices must be small and self-contained.
 
 ## Out of scope for v1 (Proposal)
@@ -183,16 +181,6 @@ classification icon and the engine line. No animated character.
   index: moves played, games, score, average opponent rating, and the user's
   own results in that line compared with the Masters database.
 
-### Blunderbook interop
-
-- Export: annotated PGN with comments, NAGs (`?!`, `?`, `??`, `!`, `!!`),
-  `[%eval ...]` per move and the explanation text as a comment.
-- Import: read annotated PGN back; match games by content hash and merge
-  comments rather than duplicating games.
-- (Proposal, to confirm against Blunderbook's actual format) a custom tag such
-  as `[ChalClassification "..."]` is **not** used; only standard PGN features,
-  so that any PGN tool can read the files.
-
 ### chal-app (Slint UI)
 
 - Main screens: Database (game list with filters and search), Game (board,
@@ -264,14 +252,10 @@ lands.
 - [ ] 6.2 Error report across a selection of games.
 - [ ] 6.3 Style profile.
 
-**M7: Blunderbook interop**
-- [ ] 7.1 Annotated PGN export of a selection.
-- [ ] 7.2 Annotated PGN import that merges comments.
-
-**M8: Release**
-- [ ] 8.1 App icon, About box, licenses screen for dependencies.
-- [ ] 8.2 macOS `.app` (Apple Silicon) and Windows build artifacts from CI.
-- [ ] 8.3 v1.0 release notes.
+**M7: Release**
+- [ ] 7.1 App icon, About box, licenses screen for dependencies.
+- [ ] 7.2 macOS `.app` (Apple Silicon) and Windows build artifacts from CI.
+- [ ] 7.3 v1.0 release notes.
 
 ## Coding conventions
 
@@ -358,7 +342,7 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   long-lived sprites matched to each new position; a dragged piece drops
   in place, captured pieces vanish and reappear when stepping back, and
   flipping stays instant. Owner's request.
-- 2026-12-14: Release workflow (part of M8.2, plus Linux): each published release
+- 2026-12-14: Release workflow (part of M7.2, plus Linux): each published release
   gets Windows `.msi` and `-setup.exe`, macOS `.dmg` and zipped `.app` (not
   notarized) and Linux `.deb` and `.AppImage`, built by cargo-packager.
   Version 0.2.0 is the first release.
@@ -406,3 +390,6 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   --example import_bench -- 300000` measured about 6,200 games/s on a
   Linux container, so 1 million games take about 3 minutes; 200,000 games
   imported in the app in under a minute).
+- 2026-12-14: Blunderbook interop removed from the plan at the owner's
+  request (he is planning it as a separate app); the old M7 is gone and
+  Release is now M7.
