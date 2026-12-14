@@ -14,9 +14,9 @@ use chal_core::{Color, Eval, Position};
 use chal_engine::{Engine, EngineError, EngineLine, Info, Limit};
 use slint::{ComponentHandle, ModelRc, VecModel, Weak};
 
+use crate::settings::Settings;
 use crate::ui::{AnalysisLine, MainWindow};
 
-const MULTIPV: u32 = 3;
 /// How often new engine output reaches the window.
 const UPDATE_EVERY: Duration = Duration::from_millis(150);
 /// Moves of each engine line to show.
@@ -45,8 +45,9 @@ pub fn start(window: &MainWindow, path: PathBuf, fen: String) {
     stop(window);
     let (commands, receiver) = mpsc::channel();
     let weak = window.as_weak();
+    let settings = Settings::load();
     std::thread::spawn(move || {
-        if let Err(err) = run(&path, &receiver, &weak) {
+        if let Err(err) = run(&path, &settings, &receiver, &weak) {
             let _ = weak.upgrade_in_event_loop(move |window| {
                 WORKER.with(|worker| worker.borrow_mut().take());
                 window.set_analysing(false);
@@ -99,11 +100,13 @@ struct Search {
 
 fn run(
     path: &std::path::Path,
+    settings: &Settings,
     commands: &Receiver<Command>,
     weak: &Weak<MainWindow>,
 ) -> Result<(), EngineError> {
     let mut engine = Engine::start(path)?;
-    engine.set_option("MultiPV", &MULTIPV.to_string())?;
+    apply_options(&mut engine, settings)?;
+    engine.set_option("MultiPV", &settings.lines.to_string())?;
     engine.is_ready()?;
     let mut search: Option<Search> = None;
     loop {
@@ -143,6 +146,20 @@ fn run(
                 send_snapshot(weak, search);
             }
         }
+    }
+}
+
+/// Sets the engine's threads and hash from Settings; reviews use it too.
+pub fn apply_options(engine: &mut Engine, settings: &Settings) -> Result<(), EngineError> {
+    engine.set_option("Threads", &settings.threads.to_string())?;
+    engine.set_option("Hash", &settings.hash_mb.to_string())
+}
+
+/// Restarts a running analysis so new Settings take effect.
+pub fn restart(window: &MainWindow, path: PathBuf) {
+    let fen = WORKER.with(|worker| worker.borrow().as_ref().and_then(|w| w.last_fen.clone()));
+    if let Some(fen) = fen {
+        start(window, path, fen);
     }
 }
 

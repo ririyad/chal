@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The Settings page of the side panel: the engine and game review.
+
+import { ComboBox, SpinBox } from "std-widgets.slint";
+import { PanelButton } from "database.slint";
+
+component Heading inherits Text {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f0f0f0;
+}
+
+component Hint inherits Text {
+    color: #a0a0a0;
+    wrap: word-wrap;
+}
+
+// A label on the left and its control on the right.
+component Field inherits HorizontalLayout {
+    in property <string> label;
+    spacing: 8px;
+    Text {
+        text: root.label;
+        color: #e0e0e0;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    HorizontalLayout {
+        width: 140px;
+        @children
+    }
+}
+
+export component SettingsPage inherits VerticalLayout {
+    in property <string> engine-status;
+    in property <bool> engine-missing;
+    in property <bool> engine-downloading;
+    in property <int> max-threads;
+    in property <[string]> hash-sizes;
+    in property <[string]> review-times;
+    in-out property <int> threads;
+    in-out property <int> hash;
+    in-out property <int> lines;
+    in-out property <int> depth;
+    in-out property <int> time;
+    callback changed();
+    callback choose-engine();
+    callback download-engine();
+    callback open-about();
+    spacing: 10px;
+    alignment: start;
+
+    Heading { text: "Engine"; }
+    HorizontalLayout {
+        spacing: 8px;
+        Hint {
+            text: root.engine-status;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if root.engine-missing || root.engine-downloading: PanelButton {
+            text: root.engine-downloading ? "Downloading…" : "Download Stockfish";
+            enabled: !root.engine-downloading;
+            clicked => { root.download-engine(); }
+        }
+        PanelButton {
+            text: "Choose…";
+            clicked => { root.choose-engine(); }
+        }
+    }
+    Field {
+        label: "Threads (of " + root.max-threads + ")";
+        SpinBox {
+            minimum: 1;
+            maximum: root.max-threads;
+            value <=> root.threads;
+            edited => { root.changed(); }
+        }
+    }
+    Field {
+        label: "Hash table";
+        ComboBox {
+            model: root.hash-sizes;
+            min-width: 60px;
+            horizontal-stretch: 1;
+            current-index <=> root.hash;
+            selected => { root.changed(); }
+        }
+    }
+    Field {
+        label: "Lines in live analysis";
+        SpinBox {
+            minimum: 1;
+            maximum: 5;
+            value <=> root.lines;
+            edited => { root.changed(); }
+        }
+    }
+    Hint {
+        text: "More threads and a bigger hash table make Stockfish stronger but use more of the computer.";
+    }
+
+    Rectangle { height: 6px; }
+    Heading { text: "Game review"; }
+    Field {
+        label: "Depth per move";
+        SpinBox {
+            minimum: 8;
+            maximum: 30;
+            value <=> root.depth;
+            edited => { root.changed(); }
+        }
+    }
+    Field {
+        label: "Time per move";
+        ComboBox {
+            model: root.review-times;
+            min-width: 60px;
+            horizontal-stretch: 1;
+            current-index <=> root.time;
+            selected => { root.changed(); }
+        }
+    }
+    Hint {
+        text: "Each position is searched to this depth or for this time, whichever comes first. Deeper reviews are more accurate and take longer.";
+    }
+
+    Rectangle { height: 6px; }
+    HorizontalLayout {
+        alignment: start;
+        PanelButton {
+            text: "About Chal and licences…";
+            clicked => { root.open-about(); }
+        }
+    }
+}

@@ -6,11 +6,54 @@ use std::path::{Path, PathBuf};
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     /// The Stockfish the user chose or Chal found; checked again at startup.
     pub engine_path: Option<PathBuf>,
+    /// Engine threads for live analysis and reviews.
+    pub threads: u32,
+    /// Engine hash table size in MB.
+    pub hash_mb: u32,
+    /// Lines shown in live analysis (MultiPV).
+    pub lines: u32,
+    /// A review searches each position to this depth…
+    pub review_depth: u32,
+    /// …or for this many milliseconds, whichever comes first.
+    pub review_ms: u32,
+}
+
+/// Hash sizes offered in Settings, in MB.
+pub const HASH_SIZES: [u32; 8] = [16, 32, 64, 128, 256, 512, 1024, 2048];
+/// Review times offered in Settings, in milliseconds.
+pub const REVIEW_TIMES: [u32; 6] = [500, 1000, 2000, 3000, 5000, 10_000];
+pub const MAX_LINES: u32 = 5;
+pub const REVIEW_DEPTHS: std::ops::RangeInclusive<u32> = 8..=30;
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            engine_path: None,
+            threads: default_threads(),
+            hash_mb: 128,
+            lines: 3,
+            review_depth: 18,
+            review_ms: 1000,
+        }
+    }
+}
+
+/// The computer's logical cores, as Stockfish's Threads option counts them.
+pub fn cores() -> u32 {
+    std::thread::available_parallelism()
+        .ok()
+        .and_then(|n| u32::try_from(n.get()).ok())
+        .unwrap_or(1)
+}
+
+/// Half the cores, so analysis leaves room for the rest of the computer.
+fn default_threads() -> u32 {
+    (cores() / 2).max(1)
 }
 
 impl Settings {
@@ -30,8 +73,21 @@ impl Settings {
     fn load_from(path: &Path) -> Self {
         std::fs::read_to_string(path)
             .ok()
-            .and_then(|text| toml::from_str(&text).ok())
+            .and_then(|text| toml::from_str::<Self>(&text).ok())
             .unwrap_or_default()
+            .clamped()
+    }
+
+    /// Brings hand-edited values back into the ranges Settings offers.
+    pub fn clamped(mut self) -> Self {
+        self.threads = self.threads.clamp(1, cores());
+        self.hash_mb = nearest(&HASH_SIZES, self.hash_mb);
+        self.lines = self.lines.clamp(1, MAX_LINES);
+        self.review_depth = self
+            .review_depth
+            .clamp(*REVIEW_DEPTHS.start(), *REVIEW_DEPTHS.end());
+        self.review_ms = nearest(&REVIEW_TIMES, self.review_ms);
+        self
     }
 
     fn save_to(&self, path: &Path) -> std::io::Result<()> {
@@ -41,6 +97,15 @@ impl Settings {
         let text = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
         std::fs::write(path, text)
     }
+}
+
+/// The offered value closest to `value`.
+fn nearest(offered: &[u32], value: u32) -> u32 {
+    offered
+        .iter()
+        .copied()
+        .min_by_key(|&option| option.abs_diff(value))
+        .unwrap_or(value)
 }
 
 fn project_dirs() -> Option<ProjectDirs> {
@@ -71,6 +136,11 @@ mod tests {
         let path = dir.path().join("nested").join("settings.toml");
         let settings = Settings {
             engine_path: Some(PathBuf::from("/opt/homebrew/bin/stockfish")),
+            threads: 1,
+            hash_mb: 256,
+            lines: 2,
+            review_depth: 22,
+            review_ms: 3000,
         };
         settings.save_to(&path).unwrap();
         assert_eq!(Settings::load_from(&path), settings);
@@ -83,5 +153,38 @@ mod tests {
         assert_eq!(Settings::load_from(&path), Settings::default());
         std::fs::write(&path, "engine_path = [not toml").unwrap();
         assert_eq!(Settings::load_from(&path), Settings::default());
+    }
+
+    #[test]
+    fn older_files_keep_the_engine_and_get_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.toml");
+        std::fs::write(&path, "engine_path = \"/usr/bin/stockfish\"\n").unwrap();
+        let settings = Settings::load_from(&path);
+        assert_eq!(
+            settings.engine_path,
+            Some(PathBuf::from("/usr/bin/stockfish"))
+        );
+        assert_eq!(settings.review_depth, 18);
+        assert_eq!(settings.review_ms, 1000);
+        assert_eq!(settings.lines, 3);
+    }
+
+    #[test]
+    fn hand_edited_values_are_clamped() {
+        let settings = Settings {
+            engine_path: None,
+            threads: 0,
+            hash_mb: 100,
+            lines: 9,
+            review_depth: 99,
+            review_ms: 1,
+        }
+        .clamped();
+        assert_eq!(settings.threads, 1);
+        assert_eq!(settings.hash_mb, 128);
+        assert_eq!(settings.lines, MAX_LINES);
+        assert_eq!(settings.review_depth, 30);
+        assert_eq!(settings.review_ms, 500);
     }
 }

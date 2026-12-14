@@ -143,6 +143,7 @@ fn use_engine_noting(weak: &Weak<MainWindow>, engine: FoundEngine, note: &str) {
     }
     let settings = Settings {
         engine_path: Some(engine.path),
+        ..Settings::load()
     };
     let saved = settings.save();
     let status = match saved {
