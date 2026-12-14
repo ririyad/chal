@@ -17,8 +17,13 @@ use thiserror::Error;
 
 use crate::{FoundEngine, VerifyError, verify};
 
-/// The Stockfish release Chal downloads.
+/// The Stockfish release Chal downloads unless the user picks a newer one
+/// (see [`latest_stockfish_release`]).
 pub const STOCKFISH_RELEASE: &str = "sf_19";
+
+/// The GitHub API's answer for Stockfish's latest release.
+const LATEST_URL: &str =
+    "https://api.github.com/repos/official-stockfish/Stockfish/releases/latest";
 
 /// Where the release files live; `{release}` and `{file}` are filled in.
 const RELEASE_URL: &str = "https://github.com/official-stockfish/Stockfish/releases/download";
@@ -67,8 +72,9 @@ impl StockfishAsset {
         Self::for_platform(std::env::consts::OS, std::env::consts::ARCH)
     }
 
-    pub fn url(&self) -> String {
-        format!("{RELEASE_URL}/{STOCKFISH_RELEASE}/{}", self.archive)
+    /// Where this asset of `release` (a tag such as `sf_19`) is downloaded.
+    pub fn url(&self, release: &str) -> String {
+        format!("{RELEASE_URL}/{release}/{}", self.archive)
     }
 }
 
@@ -84,6 +90,8 @@ pub enum DownloadError {
     MissingBinary(String),
     #[error("the downloaded engine does not work: {0}")]
     Verify(#[from] VerifyError),
+    #[error("GitHub's answer about the latest Stockfish was not understood")]
+    BadRelease,
 }
 
 impl From<ureq::Error> for DownloadError {
@@ -92,13 +100,58 @@ impl From<ureq::Error> for DownloadError {
     }
 }
 
-/// Downloads, unpacks and verifies Stockfish into `engines_dir`, replacing
-/// an earlier download of the same release. `progress` gets the bytes
-/// received so far and the total when the server says it.
+/// Asks GitHub for the tag of Stockfish's latest release, such as `sf_19`.
+pub fn latest_stockfish_release() -> Result<String, DownloadError> {
+    let mut response = agent()
+        .get(LATEST_URL)
+        .header("Accept", "application/vnd.github+json")
+        .call()?;
+    let text = response
+        .body_mut()
+        .with_config()
+        .limit(1024 * 1024)
+        .read_to_string()?;
+    release_tag(&text).ok_or(DownloadError::BadRelease)
+}
+
+#[derive(serde::Deserialize)]
+struct Release {
+    tag_name: String,
+}
+
+/// The tag in a GitHub release answer, if it looks like a Stockfish
+/// release (`sf_` and a version), since it ends up in a URL and a folder.
+fn release_tag(json: &str) -> Option<String> {
+    let release: Release = serde_json::from_str(json).ok()?;
+    release_version(&release.tag_name).map(|_| release.tag_name)
+}
+
+/// The version numbers of a release tag: `sf_17.1` gives `[17, 1]`.
+pub fn release_version(tag: &str) -> Option<Vec<u32>> {
+    let numbers = tag.strip_prefix("sf_")?;
+    numbers.split('.').map(|part| part.parse().ok()).collect()
+}
+
+/// The version numbers in an engine's `id name`, such as "Stockfish 17.1"
+/// or "Stockfish 18 by the Stockfish developers"; `None` for development
+/// builds, whose names carry a date instead.
+pub fn engine_version(name: &str) -> Option<Vec<u32>> {
+    let version = name.strip_prefix("Stockfish ")?.split_whitespace().next()?;
+    version.split('.').map(|part| part.parse().ok()).collect()
+}
+
+/// Downloads, unpacks and verifies Stockfish `release` (a tag such as
+/// `sf_19`) into `engines_dir`, replacing an earlier download of the same
+/// release. `progress` gets the bytes received so far and the total when
+/// the server says it.
 pub fn download_stockfish(
     engines_dir: &Path,
+    release: &str,
     mut progress: impl FnMut(u64, Option<u64>),
 ) -> Result<FoundEngine, DownloadError> {
+    if release_version(release).is_none() {
+        return Err(DownloadError::BadRelease);
+    }
     let asset = StockfishAsset::for_this_computer().ok_or_else(|| {
         DownloadError::NoAssetForPlatform(format!(
             "{} {}",
@@ -106,10 +159,10 @@ pub fn download_stockfish(
             std::env::consts::ARCH
         ))
     })?;
-    let folder = engines_dir.join(format!("stockfish-{STOCKFISH_RELEASE}"));
+    let folder = engines_dir.join(format!("stockfish-{release}"));
     std::fs::create_dir_all(&folder)?;
     let archive = folder.join(format!("{}.part", asset.archive));
-    fetch(&asset.url(), &archive, &mut progress)?;
+    fetch(&asset.url(release), &archive, &mut progress)?;
     let unpacked = unpack(&archive, &asset, &folder);
     // The archive is only needed until the engine is out of it.
     let _ = std::fs::remove_file(&archive);
@@ -285,13 +338,38 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_latest_release_tag() {
+        let json = r#"{"url":"x","tag_name":"sf_17.1","name":"Stockfish 17.1","assets":[]}"#;
+        assert_eq!(release_tag(json).as_deref(), Some("sf_17.1"));
+        assert_eq!(release_tag(r#"{"tag_name":"../evil"}"#), None);
+        assert_eq!(release_tag(r#"{"tag_name":"stockfish-dev"}"#), None);
+        assert_eq!(release_tag("not json"), None);
+    }
+
+    #[test]
+    fn compares_release_and_engine_versions() {
+        assert_eq!(release_version("sf_19"), Some(vec![19]));
+        assert_eq!(release_version("sf_17.1"), Some(vec![17, 1]));
+        assert_eq!(release_version("sf_"), None);
+        assert_eq!(engine_version("Stockfish 17.1"), Some(vec![17, 1]));
+        assert_eq!(
+            engine_version("Stockfish 16 by the Stockfish developers"),
+            Some(vec![16])
+        );
+        assert_eq!(engine_version("Stockfish dev-20240101-abcdef"), None);
+        assert_eq!(engine_version("Komodo 14"), None);
+        assert!(release_version("sf_19") > engine_version("Stockfish 17.1"));
+        assert!(release_version("sf_17.1") > engine_version("Stockfish 17"));
+    }
+
+    #[test]
     fn picks_the_universal_build_for_each_platform() {
         let mac = StockfishAsset::for_platform("macos", "aarch64").unwrap();
         assert_eq!(mac.archive, "stockfish-macos-universal.tar.gz");
         let windows = StockfishAsset::for_platform("windows", "x86_64").unwrap();
         assert_eq!(windows.binary, "stockfish-windows-x86-64-universal.exe");
         assert_eq!(
-            windows.url(),
+            windows.url(STOCKFISH_RELEASE),
             "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-windows-x86-64-universal.zip"
         );
         assert!(StockfishAsset::for_platform("linux", "aarch64").is_some());

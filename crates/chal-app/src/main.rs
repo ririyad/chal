@@ -179,6 +179,12 @@ fn main() -> Result<(), slint::PlatformError> {
     window.on_open_about(about::open);
     settings_page::show(&window);
     let weak = window.as_weak();
+    window.on_check_stockfish_update(move || {
+        if let Some(window) = weak.upgrade() {
+            engine_setup::check_for_update(&window);
+        }
+    });
+    let weak = window.as_weak();
     window.on_settings_changed(move || {
         if let Some(window) = weak.upgrade() {
             settings_page::changed(&window);

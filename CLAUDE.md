@@ -109,8 +109,9 @@ depends on Slint.
 - **Download** (only when the user clicks): fetch the latest release from the
   official Stockfish GitHub releases, pick the asset for the OS, architecture
   and CPU features, unpack into Chal's data folder, then run the same `uci`
-  check. Show the version and source to the user. (Proposal: pin to a release
-  the user can update from Settings rather than always taking the latest.)
+  check. Show the version and source to the user. Chal pins a release
+  (`STOCKFISH_RELEASE`); Settings can check GitHub for a newer one and
+  download it.
 - **Run**: one engine process per analysis job, driven over stdin/stdout on a
   worker thread. Own small UCI parser (Proposal) for `id`, `uciok`,
   `readyok`, `info` (depth, score cp/mate, multipv, pv, nodes, nps) and
@@ -461,3 +462,8 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   (default 1 s), saved in `settings.toml` (clamped when read) and applied
   at once (a running analysis restarts). About moved into Settings, and the
   Game page uses the dark buttons too.
+- 2026-12-14: Stockfish updates from Settings ("Check for a newer
+  Stockfish" asks the GitHub API for the latest release tag, compares it
+  with the engine's `id name` version and offers "Download sf_N";
+  `download_stockfish` now takes the release tag). This completes M3.3's
+  "updating the pin from Settings".
