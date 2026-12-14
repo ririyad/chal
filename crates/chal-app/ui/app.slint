@@ -3,8 +3,9 @@
 
 import { Button, ListView } from "std-widgets.slint";
 import { Board, PieceImage, PieceSprite, SquareData } from "board.slint";
+import { EvalGraph, ExplanationPanel, GraphMark, ReviewMarks } from "review.slint";
 
-export { PieceSprite, SquareData }
+export { GraphMark, PieceSprite, SquareData }
 
 // One clickable piece of the move list: a move, or a move number (node -1).
 export struct MoveToken {
@@ -18,23 +19,6 @@ export struct MoveToken {
 }
 
 // Colours and marks for reviewed moves, shared by the move list.
-export global ReviewMarks {
-    public pure function colour(class: string) -> color {
-        return class == "blunder" ? #e5534b
-            : class == "mistake" ? #e8913a
-            : class == "inaccuracy" ? #e3c454
-            : class == "best" ? #7fb069
-            : transparent;
-    }
-    public pure function symbol(class: string) -> string {
-        return class == "blunder" ? "??"
-            : class == "mistake" ? "?"
-            : class == "inaccuracy" ? "?!"
-            : class == "best" ? "★"
-            : "";
-    }
-}
-
 // One row of the move list: either tokens or a comment.
 export struct MoveLine {
     indent: int,
@@ -132,6 +116,15 @@ export component MainWindow inherits Window {
     in property <bool> reviewing;
     in property <string> review-status;
     in property <string> explanation;
+    // The current move's judgement ("blunder", "best", ...) and the
+    // engine's line after it, once the game is reviewed.
+    in property <string> explanation-class;
+    in property <string> engine-line;
+    // The review's eval graph: White's winning chances at each position of
+    // the reviewed line; empty when there is no review.
+    in property <[float]> graph-wins;
+    in property <int> graph-current: -1;
+    in property <[GraphMark]> graph-marks;
 
     callback square-pressed(int);
     callback square-released(int);
@@ -144,6 +137,8 @@ export component MainWindow inherits Window {
     callback toggle-analysis();
     callback review-game();
     callback move-clicked(int);
+    // A position of the reviewed line, by index, was clicked on the graph.
+    callback graph-clicked(int);
     // "back", "forward", "start" or "end".
     callback navigate(string);
 
@@ -208,10 +203,12 @@ export component MainWindow inherits Window {
                         animate height, y { duration: 200ms; }
                     }
                 }
+                // Room under the board for the eval graph after a review.
+                property <length> graph-room: root.graph-wins.length > 1 ? 72px : 0;
                 board := Board {
                     x: (parent.width - self.width) / 2 + 10px;
                     y: 0;
-                    width: min(parent.width - 20px, parent.height);
+                    width: min(parent.width - 20px, parent.height - graph-room);
                     height: self.width;
                     squares: root.squares;
                     pieces: root.pieces;
@@ -222,6 +219,19 @@ export component MainWindow inherits Window {
                     }
                     released(index) => {
                         root.square-released(index);
+                    }
+                }
+                if root.graph-wins.length > 1: EvalGraph {
+                    x: board.x;
+                    y: board.y + board.height + 8px;
+                    width: board.width;
+                    height: graph-room - 8px;
+                    wins: root.graph-wins;
+                    current: root.graph-current;
+                    marks: root.graph-marks;
+                    clicked(index) => {
+                        root.graph-clicked(index);
+                        keys.focus();
                     }
                 }
                 if root.promotion-colour != "": PromotionPicker {
@@ -439,10 +449,10 @@ export component MainWindow inherits Window {
                         }
                     }
                 }
-                if root.explanation != "": Text {
+                if root.explanation != "": ExplanationPanel {
+                    class: root.explanation-class;
                     text: root.explanation;
-                    color: #d8d8d8;
-                    wrap: word-wrap;
+                    engine-line: root.engine-line;
                 }
                 HorizontalLayout {
                     spacing: 4px;

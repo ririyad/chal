@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The game review's eval graph and explanation panel. Layout and bindings
+// only; Rust builds the graph's path and picks the texts.
+
+// A judged move drawn on the graph, by its index in the reviewed line.
+export struct GraphMark {
+    index: int,
+    class: string,
+}
+
+export global ReviewMarks {
+    public pure function colour(class: string) -> color {
+        return class == "blunder" ? #e5534b
+            : class == "mistake" ? #e8913a
+            : class == "inaccuracy" ? #e3c454
+            : class == "best" ? #7fb069
+            : transparent;
+    }
+    public pure function symbol(class: string) -> string {
+        return class == "blunder" ? "??"
+            : class == "mistake" ? "?"
+            : class == "inaccuracy" ? "?!"
+            : class == "best" ? "★"
+            : "";
+    }
+    public pure function label(class: string) -> string {
+        return class == "blunder" ? "Blunder"
+            : class == "mistake" ? "Mistake"
+            : class == "inaccuracy" ? "Inaccuracy"
+            : class == "best" ? "Best move"
+            : class == "good" ? "Good move"
+            : "";
+    }
+}
+
+// White's winning chances over the reviewed line: White's share is the
+// light area from the bottom. Click to jump to a move.
+export component EvalGraph inherits Rectangle {
+    // White's winning chances, 0 to 100, at each position of the line.
+    in property <[float]> wins;
+    property <int> points: root.wins.length;
+    // Index of the shown position in the line, or -1.
+    in property <int> current;
+    in property <[GraphMark]> marks;
+    callback clicked(int);
+
+    property <length> step: root.points > 1 ? root.width / (root.points - 1) : 0;
+    background: #3a3a3a;
+    border-radius: 3px;
+    clip: true;
+
+    // One column per position, centred on its point. (A Path would keep
+    // its aspect ratio and not stretch to the graph's width.)
+    for win[index] in root.wins: Rectangle {
+        x: max(0, (index - 0.5) * root.step);
+        width: min(root.width, (index + 0.5) * root.step) - self.x;
+        height: root.height * clamp(win, 0, 100) / 100;
+        y: root.height - self.height;
+        background: #e6e6e6;
+    }
+    // The 50% line.
+    Rectangle {
+        y: root.height / 2;
+        height: 1px;
+        background: #8a8a8a.with-alpha(0.6);
+    }
+    for mark in root.marks: Rectangle {
+        x: mark.index * root.step - 3px;
+        y: root.height - 9px;
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: ReviewMarks.colour(mark.class);
+    }
+    if root.current >= 0: Rectangle {
+        x: root.current * root.step - 1px;
+        width: 2px;
+        background: #5a9fd4;
+    }
+    TouchArea {
+        clicked => {
+            if (root.points > 0) {
+                root.clicked(clamp(round(self.mouse-x / max(root.step, 1px)), 0, root.points - 1));
+            }
+        }
+    }
+}
+
+// The current move's judgement, explanation and engine line.
+export component ExplanationPanel inherits Rectangle {
+    in property <string> class;
+    in property <string> text;
+    in property <string> engine-line;
+    background: #333333;
+    border-radius: 4px;
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 4px;
+        if root.class != "": Text {
+            text: ReviewMarks.symbol(root.class) + " " + ReviewMarks.label(root.class);
+            color: root.class == "good" ? #c8c8c8 : ReviewMarks.colour(root.class);
+            font-weight: 700;
+        }
+        Text {
+            text: root.text;
+            color: #e0e0e0;
+            wrap: word-wrap;
+        }
+        if root.engine-line != "": Text {
+            text: root.engine-line;
+            color: #9a9a9a;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+    }
+}
