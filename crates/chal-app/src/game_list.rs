@@ -39,6 +39,7 @@ pub fn open(window: &MainWindow, path: PathBuf) {
     OPEN_FILE.with(|file| *file.borrow_mut() = Some(path.clone()));
     window.set_has_file(true);
     window.set_list_source("file".into());
+    window.set_panel("database".into());
     window.set_selected_game(0);
     let rows = Rc::new(VecModel::<GameRow>::default());
     window.set_games(ModelRc::from(Rc::clone(&rows)));
@@ -65,8 +66,7 @@ pub fn load_game(window: &MainWindow, number: usize) {
         let loaded = File::open(&path).and_then(|file| read_game_at(BufReader::new(file), number));
         let _ = weak.upgrade_in_event_loop(move |window| match loaded {
             Ok(Some(Ok(game))) => {
-                let title = game_title(&game);
-                crate::show_game(&window, game, title);
+                crate::show_game(&window, game);
             }
             Ok(Some(Err(err))) => window.set_game_title(format!("Could not load {err}.").into()),
             Ok(None) => {
@@ -75,13 +75,6 @@ pub fn load_game(window: &MainWindow, number: usize) {
             Err(err) => window.set_game_title(format!("Could not read the file: {err}").into()),
         });
     });
-}
-
-/// "Rashed – Friend, 1-0" for the heading above the move list.
-pub(crate) fn game_title(game: &chal_core::Game) -> String {
-    let name = |tag| game.tag(tag).filter(|v| known(v)).unwrap_or("?");
-    let result = game.tag("Result").filter(|v| known(v)).unwrap_or("*");
-    format!("{} – {}, {result}", name("White"), name("Black"))
 }
 
 fn read_in_background(path: &Path, weak: &Weak<MainWindow>) {

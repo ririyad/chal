@@ -11,6 +11,7 @@ mod game_list;
 mod move_list;
 mod openings;
 mod pieces;
+mod players;
 mod reports;
 mod review;
 mod settings;
@@ -109,7 +110,7 @@ fn main() -> Result<(), slint::PlatformError> {
             review::cancel(&window);
             review::forget_source();
             update_board(&window, BoardState::reset);
-            window.set_game_title(SharedString::new());
+            players::show(&window, &Game::default());
             window.set_selected_game(0);
         }
     });
@@ -244,12 +245,12 @@ fn on<A: 'static>(
     );
 }
 
-/// Shows a game loaded from a file, from its start position.
-pub fn show_game(window: &MainWindow, game: Game, title: String) {
+/// Shows a loaded game from its start position, with its players.
+pub fn show_game(window: &MainWindow, game: Game) {
     review::cancel(window);
     review::forget_source();
+    players::show(window, &game);
     update_board(window, |state| *state = BoardState::with_game(game));
-    window.set_game_title(title.into());
 }
 
 /// The Zobrist hash of the position on the board.
@@ -288,6 +289,7 @@ fn refresh(window: &MainWindow, state: &BoardState) {
     update_sprites(&squares);
     window.set_squares(ModelRc::from(Rc::new(VecModel::from(squares))));
     window.set_status(state.status().into());
+    window.set_white_to_move(state.position().side_to_move() == Color::White);
     let colour = match state.promotion_pending() {
         Some(Color::White) => "w",
         Some(Color::Black) => "b",
@@ -382,6 +384,7 @@ fn move_lines(state: &BoardState) -> ModelRc<MoveLine> {
     let current = state.current();
     let lines: Vec<MoveLine> = move_list::lines(state.game())
         .into_iter()
+        .map(column_main_line)
         .map(|line| {
             let tokens: Vec<MoveToken> = line
                 .tokens
@@ -414,6 +417,29 @@ fn move_lines(state: &BoardState) -> ModelRc<MoveLine> {
         })
         .collect();
     ModelRc::from(Rc::new(VecModel::from(lines)))
+}
+
+/// Main-line rows are shown as columns (number, White, Black), so a row
+/// that starts with Black's move gets "N." and an empty White cell.
+fn column_main_line(mut line: move_list::Line) -> move_list::Line {
+    if line.indent > 0 || !line.comment.is_empty() {
+        return line;
+    }
+    if let Some(number) = line.tokens.first_mut()
+        && number.node.is_none()
+        && let Some(n) = number.text.strip_suffix("...")
+    {
+        number.text = format!("{n}.");
+        line.tokens.insert(
+            1,
+            move_list::Token {
+                text: "…".to_owned(),
+                node: None,
+                eval: None,
+            },
+        );
+    }
+    line
 }
 
 fn promotion_role(letter: &str) -> Option<Role> {

@@ -433,3 +433,9 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   sacrifices (2+ material down after their next move, by a move judged
   best or good) and accuracy by phase, each with a plain-English reading.
   "Error report…" became "Reports…": one window with Errors and Style).
+- 2026-12-14: UI polish at the owner's request: no "Chal" heading; player
+  bars above and below the board (colour disc, name, rating, score from the
+  result, a marker for the side to move; they follow Flip); the side panel
+  has Game and Database pages (clicking a game opens the Game page); the
+  main line shows as numbered White/Black columns with shaded rows; solid
+  drawn navigation buttons; the engine line shows only the engine's name.

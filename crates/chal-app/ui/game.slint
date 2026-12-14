@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pieces of the game view: player bars beside the board, the move list's
+// rows and the navigation buttons. Layout and bindings only.
+
+import { ReviewMarks } from "review.slint";
+
+// A player as the bars show them.
+export struct PlayerInfo {
+    name: string,
+    // "1650", or empty when unknown.
+    rating: string,
+    // The player's points from the result: "1", "0", "½", or empty.
+    score: string,
+}
+
+// One clickable piece of the move list: a move, or a move number (node -1).
+export struct MoveToken {
+    text: string,
+    node: int,
+    current: bool,
+    // Evaluation after the move, like "+0.35"; empty when unknown.
+    eval: string,
+    // Review verdict: "best", "good", "inaccuracy", "mistake", "blunder" or "".
+    class: string,
+}
+
+// A player's name, rating and score, with a disc in their colour.
+export component PlayerBar inherits Rectangle {
+    in property <PlayerInfo> player;
+    in property <bool> white;
+    in property <bool> to-move;
+    height: 34px;
+    background: #333333;
+    border-radius: 4px;
+
+    // Marks whose turn it is.
+    Rectangle {
+        x: 0;
+        width: 3px;
+        background: root.to-move ? #5a9fd4 : transparent;
+        border-radius: 1px;
+    }
+    Rectangle {
+        x: 12px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: root.white ? #f4f4f4 : #121212;
+        border-width: 1px;
+        border-color: #8a8a8a;
+    }
+    HorizontalLayout {
+        x: 38px;
+        width: parent.width - 38px - 6px;
+        spacing: 8px;
+        Text {
+            text: root.player.name;
+            font-size: 15px;
+            font-weight: 600;
+            color: #f0f0f0;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 0;
+        }
+        if root.player.rating != "": Text {
+            text: "(" + root.player.rating + ")";
+            color: #a8a8a8;
+            vertical-alignment: center;
+            horizontal-stretch: 0;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        if root.player.score != "": Rectangle {
+            y: 5px;
+            width: 34px;
+            height: 24px;
+            border-radius: 4px;
+            background: root.player.score == "1" ? #5f8f4f : #4a4a4a;
+            Text {
+                text: root.player.score;
+                font-size: 15px;
+                font-weight: 700;
+                color: #f4f4f4;
+            }
+        }
+    }
+}
+
+// One move in the move list, coloured by its review verdict.
+component MoveCell inherits Rectangle {
+    in property <MoveToken> token;
+    callback clicked(int);
+    height: 24px;
+    border-radius: 3px;
+    background: root.token.current ? #5a7d9a : root.token.node >= 0 && area.has-hover ? #404040 : transparent;
+    area := TouchArea {
+        enabled: root.token.node >= 0;
+        clicked => { root.clicked(root.token.node); }
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 6px;
+        Text {
+            text: root.token.text + ReviewMarks.symbol(root.token.class);
+            font-size: 14px;
+            font-weight: root.token.node >= 0 ? 600 : 400;
+            vertical-alignment: center;
+            color: root.token.class != "" && root.token.class != "good" ? ReviewMarks.colour(root.token.class)
+                : root.token.node < 0 ? #808080 : #f0f0f0;
+            horizontal-stretch: 0;
+        }
+        Text {
+            text: root.token.eval;
+            font-size: 10px;
+            color: #8a8a8a;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+// A main-line row: move number, White's move, Black's move.
+export component MoveRow inherits Rectangle {
+    in property <[MoveToken]> tokens;
+    in property <bool> shaded;
+    callback clicked(int);
+    height: 26px;
+    background: root.shaded ? #313131 : transparent;
+    HorizontalLayout {
+        padding-left: 4px;
+        spacing: 2px;
+        for token[index] in root.tokens: Rectangle {
+            width: index == 0 ? 36px : (root.width - 44px) / 2;
+            if index == 0: Text {
+                x: 4px;
+                text: token.text;
+                color: #808080;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+            if index > 0: MoveCell {
+                y: 1px;
+                token: token;
+                clicked(node) => { root.clicked(node); }
+            }
+        }
+    }
+}
+
+// A solid button with a drawn arrow: "start", "back", "forward" or "end".
+export component NavButton inherits Rectangle {
+    in property <string> kind;
+    callback clicked();
+    height: 40px;
+    border-radius: 6px;
+    background: area.pressed ? #3c3c3c : area.has-hover ? #626262 : #4f4f4f;
+    border-width: 1px;
+    border-color: #5c5c5c;
+    area := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    Rectangle {
+        width: 16px;
+        height: 14px;
+        if root.kind == "start": Path {
+            viewbox-width: 16;
+            viewbox-height: 14;
+            fill: #f0f0f0;
+            commands: "M 0 0 L 2.5 0 L 2.5 14 L 0 14 Z M 16 0 L 16 14 L 4 7 Z";
+        }
+        if root.kind == "back": Path {
+            viewbox-width: 16;
+            viewbox-height: 14;
+            fill: #f0f0f0;
+            commands: "M 13 0 L 13 14 L 3 7 Z";
+        }
+        if root.kind == "forward": Path {
+            viewbox-width: 16;
+            viewbox-height: 14;
+            fill: #f0f0f0;
+            commands: "M 3 0 L 3 14 L 13 7 Z";
+        }
+        if root.kind == "end": Path {
+            viewbox-width: 16;
+            viewbox-height: 14;
+            fill: #f0f0f0;
+            commands: "M 0 0 L 12 7 L 0 14 Z M 13.5 0 L 16 0 L 16 14 L 13.5 14 Z";
+        }
+    }
+}

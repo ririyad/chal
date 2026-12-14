@@ -270,6 +270,7 @@ fn entry_clicked(main: &MainWindow, index: i32) {
     let Some((game_id, ply)) = entry else {
         return;
     };
+    main.set_panel("game".into());
     crate::db_list::load_game_from(main, DATABASE, game_id);
     let node = main_line_node(&crate::current_game(), ply);
     crate::update_board(main, |state| state.go_to(node));
