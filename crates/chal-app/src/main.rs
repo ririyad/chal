@@ -154,6 +154,23 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let weak = window.as_weak();
+    window.on_clear_filters(move || {
+        if let Some(window) = weak.upgrade() {
+            db_list::clear_filters(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_list_step(move |delta| {
+        weak.upgrade()
+            .map_or(-1, |window| db_list::list_step(&window, delta))
+    });
+    let weak = window.as_weak();
+    window.on_list_open(move || {
+        if let Some(window) = weak.upgrade() {
+            db_list::list_open(&window);
+        }
+    });
+    let weak = window.as_weak();
     window.on_open_error_report(move || {
         if let Some(window) = weak.upgrade() {
             reports::open(&window);

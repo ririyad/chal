@@ -139,6 +139,8 @@ pub struct GameListing {
     pub eco: String,
     pub time_control: String,
     pub ply_count: u32,
+    /// Whether the game has a saved review.
+    pub reviewed: bool,
 }
 
 impl GameListing {
@@ -155,6 +157,7 @@ impl GameListing {
             eco: row.get(8)?,
             time_control: row.get(9)?,
             ply_count: row.get(10)?,
+            reviewed: row.get(11)?,
         })
     }
 }
@@ -176,7 +179,8 @@ impl Database {
         )?;
         let sql = format!(
             "SELECT id, white, black, white_elo, black_elo, result, date, event, eco,
-                    time_control, ply_count
+                    time_control, ply_count,
+                    EXISTS (SELECT 1 FROM analyses WHERE analyses.game_id = games.id)
              FROM games{clause} ORDER BY {} LIMIT {}",
             sort.order(),
             i64::try_from(limit).unwrap_or(i64::MAX),

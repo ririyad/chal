@@ -56,12 +56,9 @@ pub fn open_defaults(window: &MainWindow) {
             }
         })
         .collect();
-    let mut status = describe(&opened);
-    if !problems.is_empty() {
-        status = [status, problems.join("; ")].join(". ");
-    }
-    window.set_database_status(status.into());
+    window.set_database_status(problems.join("; ").into());
     OPEN.with(|open| *open.borrow_mut() = opened);
+    refresh_status(window);
 }
 
 /// The file of the open database called `name`.
@@ -126,6 +123,7 @@ fn start_import(window: &MainWindow, (name, db_path): (&'static str, PathBuf), s
     let cancel = Arc::new(AtomicBool::new(false));
     IMPORT_CANCEL.with(|c| *c.borrow_mut() = Some(Arc::clone(&cancel)));
     window.set_importing(true);
+    window.set_import_progress(0.0);
     window.set_import_status(format!("Importing into {name}…").into());
     let weak = window.as_weak();
     std::thread::spawn(move || {
@@ -136,9 +134,11 @@ fn start_import(window: &MainWindow, (name, db_path): (&'static str, PathBuf), s
             &cancel,
             |progress, total| {
                 let text = progress_text(name, progress, total);
+                let fraction = progress_fraction(progress, total);
                 let _ = weak.upgrade_in_event_loop(move |window| {
                     if window.get_importing() {
                         window.set_import_status(text.into());
+                        window.set_import_progress(fraction);
                     }
                 });
             },
@@ -188,9 +188,31 @@ fn import_file(
     }
 }
 
+/// Shows each database's game count on its source button.
 fn refresh_status(window: &MainWindow) {
-    let status = OPEN.with(|open| describe(&open.borrow()));
-    window.set_database_status(status.into());
+    let count = |name: &str| {
+        OPEN.with(|open| {
+            open.borrow()
+                .iter()
+                .find(|entry| entry.name == name)
+                .map(|entry| count_text(entry.db.game_count().ok()))
+                .unwrap_or_default()
+        })
+    };
+    window.set_my_games_count(count("My games").into());
+    window.set_masters_count(count("Masters").into());
+}
+
+/// How far an import is, 0 to 1 by bytes read; full while the index is
+/// rebuilt; -1 when the file's size is unknown.
+fn progress_fraction(progress: ImportProgress, total: u64) -> f32 {
+    if progress.indexing {
+        1.0
+    } else if total == 0 {
+        -1.0
+    } else {
+        (progress.bytes.min(total) as f64 / total as f64) as f32
+    }
 }
 
 fn progress_text(name: &str, progress: ImportProgress, total: u64) -> String {
@@ -259,19 +281,20 @@ fn plural(count: usize, noun: &str) -> String {
     }
 }
 
-fn describe(open: &[OpenDatabase]) -> String {
-    open.iter()
-        .map(|entry| summary(entry.name, entry.db.game_count().ok()))
-        .collect::<Vec<_>>()
-        .join(" · ")
-}
-
-fn summary(name: &str, games: Option<u64>) -> String {
-    match games {
-        Some(1) => format!("{name} (1 game)"),
-        Some(count) => format!("{name} ({count} games)"),
-        None => format!("{name} (unreadable)"),
+/// "35,275", or "?" when the count cannot be read.
+fn count_text(games: Option<u64>) -> String {
+    let Some(games) = games else {
+        return "?".to_owned();
+    };
+    let digits = games.to_string();
+    let mut text = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            text.push(',');
+        }
+        text.push(digit);
     }
+    text
 }
 
 #[cfg(test)]
@@ -300,6 +323,19 @@ mod tests {
             "Stopped. Imported 120 games into My games (3 already there, 1 skipped). \
              Game 7: illegal move Ke9. Every skipped game is listed in /d/import-errors.log."
         );
+    }
+
+    #[test]
+    fn progress_fraction_follows_bytes() {
+        let at = |bytes, indexing| ImportProgress {
+            games: 1,
+            bytes,
+            indexing,
+        };
+        assert_eq!(progress_fraction(at(50, false), 200), 0.25);
+        assert_eq!(progress_fraction(at(500, false), 200), 1.0);
+        assert_eq!(progress_fraction(at(50, true), 200), 1.0);
+        assert_eq!(progress_fraction(at(50, false), 0), -1.0);
     }
 
     #[test]
@@ -337,8 +373,10 @@ mod tests {
 
     #[test]
     fn summaries_count_games() {
-        assert_eq!(summary("My games", Some(0)), "My games (0 games)");
-        assert_eq!(summary("Masters", Some(1)), "Masters (1 game)");
-        assert_eq!(summary("Masters", None), "Masters (unreadable)");
+        assert_eq!(count_text(Some(0)), "0");
+        assert_eq!(count_text(Some(999)), "999");
+        assert_eq!(count_text(Some(35_275)), "35,275");
+        assert_eq!(count_text(Some(1_234_567)), "1,234,567");
+        assert_eq!(count_text(None), "?");
     }
 }

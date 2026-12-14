@@ -439,3 +439,10 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   has Game and Database pages (clicking a game opens the Game page); the
   main line shows as numbered White/Black columns with shaded rows; solid
   drawn navigation buttons; the engine line shows only the engine's name.
+- 2026-12-14: Database page polish at the owner's request: dark source
+  buttons with game counts; filters fold away behind "Filters (N on)" with
+  Clear; game rows show colour discs, names and ratings on two lines, a
+  result badge and a Reviewed mark (no id number); sorting by clicking the
+  Players, Rating and Date headers; score bars (White/draw/Black) in the
+  opening tree; an import progress bar; Up/Down move through the list and
+  Enter opens the game.

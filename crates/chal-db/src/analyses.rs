@@ -145,6 +145,10 @@ mod tests {
         db.save_analyses(id, &rows).unwrap();
         assert!(db.is_reviewed(id).unwrap());
         assert_eq!(db.load_analyses(id).unwrap(), rows);
+        let (listed, _) = db
+            .find_games(&crate::GameFilter::default(), crate::SortBy::Newest, 10)
+            .unwrap();
+        assert!(listed[0].reviewed, "the game list marks reviewed games");
     }
 
     #[test]
