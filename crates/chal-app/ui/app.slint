@@ -179,6 +179,9 @@ export component MainWindow inherits Window {
     in-out property <int> setting-depth: 18;
     in-out property <int> setting-time;
     callback settings-changed();
+    in property <string> stockfish-update;
+    in property <string> update-status;
+    callback check-stockfish-update();
     callback move-clicked(int);
     // A position of the reviewed line, by index, was clicked on the graph.
     callback graph-clicked(int);
@@ -607,6 +610,9 @@ export component MainWindow inherits Window {
                     lines <=> root.setting-lines;
                     depth <=> root.setting-depth;
                     time <=> root.setting-time;
+                    stockfish-update: root.stockfish-update;
+                    update-status: root.update-status;
+                    check-update => { root.check-stockfish-update(); }
                     changed => { root.settings-changed(); }
                     choose-engine => { root.choose-engine(); }
                     download-engine => { root.download-engine(); }

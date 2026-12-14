@@ -43,6 +43,10 @@ export component SettingsPage inherits VerticalLayout {
     in-out property <int> lines;
     in-out property <int> depth;
     in-out property <int> time;
+    // A newer release to offer, such as "sf_20", and what the check found.
+    in property <string> stockfish-update;
+    in property <string> update-status;
+    callback check-update();
     callback changed();
     callback choose-engine();
     callback download-engine();
@@ -66,6 +70,25 @@ export component SettingsPage inherits VerticalLayout {
         PanelButton {
             text: "Choose…";
             clicked => { root.choose-engine(); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Hint {
+            text: root.update-status;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if root.stockfish-update != "": PanelButton {
+            text: "Download " + root.stockfish-update;
+            enabled: !root.engine-downloading;
+            checked: true;
+            clicked => { root.download-engine(); }
+        }
+        if root.stockfish-update == "": PanelButton {
+            text: "Check for a newer Stockfish";
+            enabled: !root.engine-downloading;
+            clicked => { root.check-update(); }
         }
     }
     Field {
