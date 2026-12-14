@@ -6,12 +6,18 @@ use chal_core::{Color, Role, Square};
 
 use crate::facts::{Castle, MoveFacts};
 use crate::mistakes::MistakeFacts;
+use crate::tactics::Tactic;
 
 /// One or two plain-English sentences: what the move did, then what it
 /// changed.
 pub fn explain(facts: &MoveFacts) -> String {
     let mut text = what_it_did(facts);
     text.push('.');
+    if let Some(tactic) = facts.tactics.first() {
+        text.push(' ');
+        text.push_str(&tactic_sentence(tactic));
+        text.push('.');
+    }
     if let Some(change) = what_it_changed(facts) {
         text.push(' ');
         text.push_str(&change);
@@ -55,6 +61,54 @@ pub fn explain_mistake(m: &MistakeFacts) -> String {
         .join(" ")
 }
 
+/// "This forks the king on e8 and the rook on a8", for the move played.
+fn tactic_sentence(tactic: &Tactic) -> String {
+    match tactic {
+        Tactic::BackRankMate => "It is a back-rank mate".to_owned(),
+        other => format!("This {}", tactic_phrase(other, false)),
+    }
+}
+
+/// The tactic as a verb phrase: "forks the king on e8 and ...", or with
+/// `participle`, "forking the king on e8 and ...".
+fn tactic_phrase(tactic: &Tactic, participle: bool) -> String {
+    let verb = |finite: &str, ing: &str| {
+        if participle {
+            ing.to_owned()
+        } else {
+            finite.to_owned()
+        }
+    };
+    let piece = |(role, sq): &(Role, Square)| format!("the {} on {sq}", name(*role));
+    match tactic {
+        Tactic::Fork { targets } => format!("{} {}", verb("forks", "forking"), pieces(targets)),
+        Tactic::Pin { pinned, behind } => format!(
+            "{} {} to {}",
+            verb("pins", "pinning"),
+            piece(pinned),
+            piece(behind)
+        ),
+        Tactic::Skewer { front, behind } => format!(
+            "{} {}, with {} behind it",
+            verb("skewers", "skewering"),
+            piece(front),
+            piece(behind)
+        ),
+        Tactic::Discovered { attacker, target } if target.0 == Role::King => format!(
+            "{} a check from {}",
+            verb("uncovers", "uncovering"),
+            piece(attacker)
+        ),
+        Tactic::Discovered { attacker, target } => format!(
+            "{} an attack by {} on {}",
+            verb("uncovers", "uncovering"),
+            piece(attacker),
+            piece(target)
+        ),
+        Tactic::BackRankMate => verb("mates on the back rank", "mating on the back rank"),
+    }
+}
+
 fn mate_in(moves: u32) -> String {
     if moves == 1 {
         "mate in one".to_owned()
@@ -67,6 +121,8 @@ fn mate_in(moves: u32) -> String {
 fn reply_reason(f: &MoveFacts) -> String {
     if let Some(taken) = f.captured {
         format!(", winning the {} on {}", name(taken), f.to)
+    } else if let Some(tactic) = f.tactics.first() {
+        format!(", {}", tactic_phrase(tactic, true))
     } else if let Some((role, sq)) = f.threatens.first() {
         let check = if f.check { " with check" } else { "" };
         format!(", attacking the {} on {sq}{check}", name(*role))
@@ -83,6 +139,8 @@ fn best_reason(f: &MoveFacts, m: &MistakeFacts) -> String {
         ", which is checkmate".to_owned()
     } else if let Some(taken) = f.captured {
         format!(", taking the {} on {}", name(taken), f.to)
+    } else if let Some(tactic) = f.tactics.first() {
+        format!(", {}", tactic_phrase(tactic, true))
     } else if m.opponent_mate.is_some() {
         ", which stops the mate".to_owned()
     } else if m.played_hangs && f.hanging.is_empty() {
@@ -135,7 +193,8 @@ fn what_it_did(f: &MoveFacts) -> String {
     } else {
         format!("Moves the {} to {}", name(f.piece), f.to)
     };
-    if !f.threatens.is_empty() {
+    // A tactic sentence names the targets instead.
+    if !f.threatens.is_empty() && f.tactics.is_empty() {
         text.push_str(" and attacks ");
         text.push_str(&pieces(&f.threatens));
     }
@@ -309,7 +368,8 @@ mod tests {
         );
         assert_eq!(
             explain("r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1", "Nc7+"),
-            "Moves the knight to c7 and attacks the rook on a8, with check."
+            "Moves the knight to c7, with check. \
+             This forks the king on e8 and the rook on a8."
         );
     }
 
@@ -368,6 +428,27 @@ mod tests {
             explain_mistake(&m),
             "This misses mate in one, starting with Bb5. \
              Now Black has mate in 2, starting with Qxh4."
+        );
+    }
+
+    #[test]
+    fn tactics() {
+        assert_eq!(
+            explain("4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1", "Bb5"),
+            "Develops the bishop to b5. This pins the knight on c6 to the king on e8."
+        );
+        assert_eq!(
+            explain("4r3/8/8/4k3/8/8/8/R5K1 w - - 0 1", "Re1+"),
+            "Moves the rook to e1, with check. \
+             This skewers the king on e5, with the rook on e8 behind it."
+        );
+        assert_eq!(
+            explain("3k4/8/8/8/3N4/8/8/3R2K1 w - - 0 1", "Nb5"),
+            "Moves the knight to b5, with check. This uncovers a check from the rook on d1."
+        );
+        assert_eq!(
+            explain("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "Ra8#"),
+            "Moves the rook to a8, giving checkmate. It is a back-rank mate."
         );
     }
 

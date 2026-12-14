@@ -7,6 +7,7 @@ mod classify;
 mod facts;
 mod mistakes;
 mod review;
+mod tactics;
 mod templates;
 
 use chal_core::{Game, NodeId, Position};
@@ -15,6 +16,7 @@ pub use classify::{Classification, MoveJudgement, Summary, judge_moves, move_acc
 pub use facts::{Castle, MoveFacts, move_facts};
 pub use mistakes::{MistakeFacts, mistake_facts};
 pub use review::{Evaluation, Evaluator, GameReview, PositionReview, ReviewError, review_game};
+pub use tactics::{Tactic, Target};
 
 /// One or two sentences on what `san` does in `before`, or `None` if the
 /// move is not legal there. Needs no engine.
