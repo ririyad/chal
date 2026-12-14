@@ -160,7 +160,7 @@ fn status_text(name: &str, shown: usize, total: u64, filtered: bool) -> String {
     } else if total == 0 && filtered {
         format!("{name}: no games match.")
     } else if total == 0 {
-        format!("{name} has no games yet. Use Import PGN… to add some.")
+        format!("{name} has no games yet. Import a PGN file to add some.")
     } else {
         format!("{name}: {total} {games}.")
     }
@@ -224,7 +224,7 @@ mod tests {
         );
         assert_eq!(
             status_text("My games", 0, 0, false),
-            "My games has no games yet. Use Import PGN… to add some."
+            "My games has no games yet. Import a PGN file to add some."
         );
     }
 

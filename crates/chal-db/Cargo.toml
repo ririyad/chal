@@ -13,6 +13,7 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 thiserror = "2"
 
 [dev-dependencies]
+shakmaty = "0.30"
 tempfile = "3"
 
 [lints]

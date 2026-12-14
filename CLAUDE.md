@@ -235,7 +235,7 @@ lands.
 - [x] 2.3 Game list with sorting and filters (player, colour, result, date,
   ECO, time control).
 - [x] 2.4 Position index and "find this position".
-- [ ] 2.5 Masters database: import a large PGN in the background.
+- [x] 2.5 Masters database: import a large PGN in the background.
 
 **M3: Engine**
 - [x] 3.1 `chal-engine` UCI parser and process runner with tests against a fake
@@ -398,3 +398,11 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   `GameFilter::position` finds games reaching a position by any move
   order. "Find the board position" above the game list keeps the board's
   position as a filter until clicked again).
+- 2026-12-14: M2.5 done (Import goes to the listed database, "Import into
+  Masters…" or "Import into My games…". Masters imports use
+  `import_pgn_bulk`, which drops the position index and rebuilds it once at
+  the end (restored on open if an import is cut short); WAL with
+  `synchronous=NORMAL` and a 64 MB cache. `cargo run --release -p chal-db
+  --example import_bench -- 300000` measured about 6,200 games/s on a
+  Linux container, so 1 million games take about 3 minutes; 200,000 games
+  imported in the app in under a minute).

@@ -31,6 +31,9 @@ pub struct ImportProgress {
     pub games: usize,
     /// Bytes of the source read so far, for a percentage of the file size.
     pub bytes: u64,
+    /// True once every game is in and a bulk import is rebuilding the
+    /// position index, which takes a while for a large database.
+    pub indexing: bool,
 }
 
 /// What an import did.
@@ -47,6 +50,33 @@ pub struct ImportReport {
 }
 
 impl Database {
+    /// Like [`Database::import_pgn`], for large files such as a master
+    /// collection: the position index is dropped while games go in and
+    /// rebuilt in one pass at the end, which is several times faster than
+    /// keeping it up to date game by game. If the import is interrupted,
+    /// the index is rebuilt the next time the database is opened.
+    pub fn import_pgn_bulk<R: Read>(
+        &mut self,
+        source: R,
+        mut progress: impl FnMut(ImportProgress) -> ControlFlow<()>,
+    ) -> Result<ImportReport> {
+        self.conn
+            .execute_batch("DROP INDEX IF EXISTS positions_zobrist")?;
+        let mut last = ImportProgress::default();
+        let imported = self.import_pgn(source, |now| {
+            last = now;
+            progress(now)
+        });
+        // The index must come back, so this phase cannot be stopped.
+        let _ = progress(ImportProgress {
+            indexing: true,
+            ..last
+        });
+        // Rebuild even after a failed import, so searches keep working.
+        crate::ensure_indexes(&self.conn)?;
+        imported
+    }
+
     /// Imports every game in `source` as source `pgn`. `progress` runs after
     /// each batch and can stop the import by returning `Break`.
     pub fn import_pgn<R: Read>(
@@ -81,6 +111,7 @@ impl Database {
             let now = ImportProgress {
                 games: read,
                 bytes: bytes.get(),
+                indexing: false,
             };
             if progress(now).is_break() {
                 report.cancelled = true;
@@ -299,6 +330,29 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM positions", [], |r| r.get(0))
             .unwrap();
         assert_eq!(count, INDEXED_PLIES as i64 + 1);
+    }
+
+    #[test]
+    fn a_bulk_import_ends_with_the_position_index_back() {
+        let mut db = Database::open_in_memory().unwrap();
+        let mut phases = Vec::new();
+        let report = db
+            .import_pgn_bulk(THREE.as_bytes(), |progress| {
+                phases.push(progress.indexing);
+                ControlFlow::Continue(())
+            })
+            .unwrap();
+        assert_eq!(report.added, 2);
+        assert_eq!(phases, [false, true]);
+        let indexes: i64 = db
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'positions_zobrist'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(indexes, 1);
     }
 
     #[test]
