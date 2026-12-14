@@ -35,13 +35,13 @@ export struct BoardArrow {
 }
 
 export global BoardColors {
-    out property <color> light: #f0d9b5;
-    out property <color> dark: #b58863;
+    out property <color> light: #dde7f1;
+    out property <color> dark: #6496cc;
     out property <color> check: #e0402f;
     out property <color> highlight: #cdd26a;
     out property <color> target: #14551e;
     out property <color> best-arrow: #15781b;
-    out property <color> other-arrow: #003088;
+    out property <color> other-arrow: #0c2a52;
 }
 
 export component PieceImage inherits Image {
@@ -174,7 +174,7 @@ export component Board inherits Rectangle {
         viewbox-width: 8;
         viewbox-height: 8;
         commands: root.flipped ? arrow.flipped-path : arrow.path;
-        fill: arrow.best ? BoardColors.best-arrow.with-alpha(0.8) : BoardColors.other-arrow.with-alpha(0.45);
+        fill: arrow.best ? BoardColors.best-arrow.with-alpha(0.8) : BoardColors.other-arrow.with-alpha(0.5);
     }
 
     if root.drag-index >= 0 && root.drag-moved: PieceImage {

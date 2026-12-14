@@ -471,3 +471,6 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   engine line is drawn on the board as an arrow (green for the best move,
   fainter blue for the others), following Flip. Arrow paths are built in
   `arrows.rs` in board units for both orientations.
+- 2026-12-14: Board colours match the app icon at the owner's request:
+  light squares #dde7f1, dark #6496cc (was Lichess brown); secondary
+  engine arrows are dark navy so they show on blue.
