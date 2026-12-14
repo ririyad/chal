@@ -311,7 +311,9 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
 
 - 2026-12-13: M0.1 done (starter window with placeholder board).
 - 2026-12-13: M0.2 done (CI: fmt on Linux; clippy, test and release build on
-  macOS and Windows).
+  macOS and Windows). Changed 2026-12-14 at the owner's request: every push
+  runs fmt, clippy and tests on Linux only; macOS and Windows are built only
+  when a release is published.
 - 2026-12-13: M1.1 done (`chal-core` with `Position` and `BoardView`; the
   starter board now reads from it).
 - 2026-12-13: M1.2 done (cburnett SVG pieces, coordinates, check highlight,

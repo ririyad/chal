@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Checks every push to main and every pull request: formatting, lints, tests
-# and a release build on the two primary platforms (see CLAUDE.md).
+# Checks every push to main and every pull request: formatting, lints and
+# tests on Linux. Release builds for macOS, Windows and Linux run only when
+# a GitHub release is published (see release.yml).
 name: CI
 
 on:
@@ -28,21 +29,22 @@ jobs:
       - run: cargo fmt --all --check
 
   check:
-    name: Clippy, test, build (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    # Linux only, to keep every push cheap. macOS and Windows are built
+    # when a release is published (release.yml).
+    name: Clippy and test (Linux)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libwayland-dev libgtk-3-dev
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --locked
-      - name: Release build
-        run: cargo build --release --locked --bin chal

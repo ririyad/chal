@@ -4,19 +4,14 @@
 # notarized), and a .deb and an AppImage for Linux.
 #
 # Publish a GitHub release with a tag such as v0.2.0 (Releases, Draft a new
-# release, create the tag on main) and the installers are attached to it. Pull requests that touch this
-# file or the packaging settings build them too, as workflow artifacts, so
-# the packaging is checked before a release needs it.
+# # release, create the tag on main) and the installers are attached to it.
+# To try the packaging without releasing, run this workflow by hand from the
+# Actions tab: the installers are then kept as workflow artifacts.
 name: Release
 
 on:
   release:
     types: [published]
-  pull_request:
-    paths:
-      - .github/workflows/release.yml
-      - crates/chal-app/Cargo.toml
-      - crates/chal-app/icons/**
   workflow_dispatch:
 
 permissions:
