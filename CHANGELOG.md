@@ -28,6 +28,10 @@ Chal now reports on your play: where you make mistakes, what your style looks li
 - The game list shows both players with colour discs and ratings, a result badge and a **Reviewed** mark. Sort by clicking the Players, Rating and Date headers. Filters fold away behind "Filters (N on)" with a Clear button. Source buttons show game counts, and imports show a progress bar.
 - On the Database page, Up and Down move through the list and Enter opens the game.
 
+### Fixes
+
+- On Windows, the installed app no longer opens an empty console window beside Chal.
+
 ### Downloads
 
 | System | File |

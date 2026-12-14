@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Chal: an open-source chess database and analysis app. See LICENSE.
 
+// Release builds are GUI apps on Windows, so no console window opens beside
+// Chal. Debug builds keep the console for logs.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod analysis;
 mod board_state;
 mod databases;
