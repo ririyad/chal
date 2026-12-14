@@ -9,6 +9,7 @@ mod mistakes;
 mod report;
 mod review;
 mod stored;
+mod style;
 mod tactics;
 mod templates;
 
@@ -20,6 +21,7 @@ pub use mistakes::{MistakeFacts, mistake_facts};
 pub use report::{ClockBand, Counts, DEFAULT_GAMES, ErrorEntry, ErrorReport, Phase, error_report};
 pub use review::{Evaluation, Evaluator, GameReview, PositionReview, ReviewError, review_game};
 pub use stored::{review_from_stored, stored_review};
+pub use style::{StyleMeasure, StyleStats, style_profile};
 pub use tactics::{Tactic, Target};
 
 /// One or two sentences on what `san` does in `before`, or `None` if the
