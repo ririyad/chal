@@ -48,3 +48,5 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --locked
+      - name: Licences list is up to date
+        run: python3 scripts/third_party_licenses.py --check

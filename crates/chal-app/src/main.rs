@@ -5,6 +5,7 @@
 // Chal. Debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod about;
 mod analysis;
 mod board_state;
 mod databases;
@@ -174,6 +175,7 @@ fn main() -> Result<(), slint::PlatformError> {
             db_list::list_open(&window);
         }
     });
+    window.on_open_about(about::open);
     let weak = window.as_weak();
     window.on_open_error_report(move || {
         if let Some(window) = weak.upgrade() {
