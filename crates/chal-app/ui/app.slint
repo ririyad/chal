@@ -5,8 +5,9 @@ import { Button, ListView } from "std-widgets.slint";
 import { Board, PieceImage, PieceSprite, SquareData } from "board.slint";
 import { GameFilters, SourcePicker } from "database.slint";
 import { EvalGraph, ExplanationPanel, GraphMark, ReviewMarks } from "review.slint";
+import { ReportCount, ReportEntry, ReportWindow } from "report.slint";
 
-export { GraphMark, PieceSprite, SquareData }
+export { GraphMark, PieceSprite, ReportCount, ReportEntry, ReportWindow, SquareData }
 
 // One clickable piece of the move list: a move, or a move number (node -1).
 export struct MoveToken {
@@ -169,6 +170,7 @@ export component MainWindow inherits Window {
     callback choose-engine();
     callback toggle-analysis();
     callback review-game();
+    callback open-error-report();
     callback move-clicked(int);
     // A position of the reviewed line, by index, was clicked on the graph.
     callback graph-clicked(int);
@@ -391,6 +393,14 @@ export component MainWindow inherits Window {
                         vertical-alignment: center;
                         wrap: word-wrap;
                         horizontal-stretch: 1;
+                    }
+                    Button {
+                        text: "Error report…";
+                        horizontal-stretch: 0;
+                        clicked => {
+                            root.open-error-report();
+                            keys.focus();
+                        }
                     }
                 }
                 for line in root.analysis-lines: HorizontalLayout {

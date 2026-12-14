@@ -84,9 +84,7 @@ pub fn forget_source() {
 fn save(game: &Game, review: &GameReview, engine_id: &str) -> Option<String> {
     let (name, id) = SOURCE.with(|source| source.borrow().clone())?;
     let result = crate::databases::with_database(&name, |db| {
-        let stored = db.game_pgn(id)?;
-        let stored = stored.and_then(|pgn| chal_pgn::read_games(pgn.as_bytes()).next());
-        let Some(Ok(Ok(stored))) = stored else {
+        let Some(stored) = db.game(id)? else {
             return Ok(false);
         };
         if main_line(&stored) != main_line(game) {

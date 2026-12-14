@@ -248,7 +248,7 @@ lands.
 
 **M6: Reports**
 - [x] 6.1 Opening stats tree with My games vs Masters comparison.
-- [ ] 6.2 Error report across a selection of games.
+- [x] 6.2 Error report across a selection of games.
 - [ ] 6.3 Style profile.
 
 **M7: Release**
@@ -415,3 +415,13 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   and Masters (all games), scored for the side to move with the opponents'
   mean rating; your moves first, then the masters'. Clicking a move plays
   it and the tree follows the board. It covers the indexed 30 plies).
+- 2026-12-14: M6.2 done (`chal-analysis::error_report` reads the newest
+  50 reviewed games matching a `GameFilter` (new `reviewed` flag) from
+  their saved reviews and lists each inaccuracy, mistake and blunder with
+  its phase (endgame at 26 or less of piece material, opening up to move
+  10), what went wrong (allowed or missed a mate or tactic, left a piece
+  hanging, or no simple tactic) and the clock when the PGN has one; counts
+  by phase, colour, clock band and tag. With a name in the Player box only
+  that player's moves count. "Error report…" opens a second window for My
+  games; clicking an entry opens that game on the board at the error.
+  `Database::game` reads a stored game).
