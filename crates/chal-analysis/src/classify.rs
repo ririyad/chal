@@ -23,6 +23,19 @@ pub enum Classification {
     Blunder,
 }
 
+impl Classification {
+    /// The lower-case name stored in the database and used by the UI.
+    pub fn name(self) -> &'static str {
+        match self {
+            Classification::Best => "best",
+            Classification::Good => "good",
+            Classification::Inaccuracy => "inaccuracy",
+            Classification::Mistake => "mistake",
+            Classification::Blunder => "blunder",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct MoveJudgement {
     pub node: NodeId,

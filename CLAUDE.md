@@ -234,8 +234,7 @@ lands.
 
 **M4: Game review**
 - [x] 4.1 Analyse a whole game in the background; store in `analyses`.
-  (Stored in the game's move nodes for now; the `analyses` table follows
-  with M2, which the owner moved after M4.)
+  (Reviews of database games are saved in `analyses` since M6 began.)
 - [x] 4.2 Win-percentage model, classification, accuracy.
 - [x] 4.3 Explanation engine: move facts and material/hanging-piece rules.
 - [x] 4.4 Explanations for mistakes: refutation and best move.
@@ -402,3 +401,9 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   When no engine is found, a Download Stockfish button shows progress in MB,
   then names the version and source and saves the path. Updating the pin
   from Settings is still to do).
+- 2026-12-14: Reviews saved (groundwork for M6). A finished review of a
+  game opened from a database is saved in its `analyses` rows (eval, best
+  line in SAN, depth, engine name, classification and explanation per
+  main-line ply), replacing any earlier review, but only while the board's
+  main line still matches the stored game. Opening that game again shows
+  the saved review (judgements, graph, evals, summary) without the engine.

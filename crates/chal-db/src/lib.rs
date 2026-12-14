@@ -6,6 +6,7 @@
 //! date by applying the numbered migrations in `migrations/` that it has not
 //! seen yet. SQLite's `user_version` records how many have been applied.
 
+mod analyses;
 mod import;
 mod query;
 
@@ -13,6 +14,7 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 
+pub use analyses::StoredAnalysis;
 pub use chal_pgn::GameError;
 pub use import::{INDEXED_PLIES, ImportProgress, ImportReport, content_hash};
 pub use query::{GameFilter, GameListing, GameResult, SortBy, Speed};

@@ -7,6 +7,7 @@ mod classify;
 mod facts;
 mod mistakes;
 mod review;
+mod stored;
 mod tactics;
 mod templates;
 
@@ -16,6 +17,7 @@ pub use classify::{Classification, MoveJudgement, Summary, judge_moves, move_acc
 pub use facts::{Castle, MoveFacts, move_facts};
 pub use mistakes::{MistakeFacts, mistake_facts};
 pub use review::{Evaluation, Evaluator, GameReview, PositionReview, ReviewError, review_game};
+pub use stored::{review_from_stored, stored_review};
 pub use tactics::{Tactic, Target};
 
 /// One or two sentences on what `san` does in `before`, or `None` if the
