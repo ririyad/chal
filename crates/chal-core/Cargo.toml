@@ -3,6 +3,7 @@ name = "chal-core"
 description = "Chal chess domain types, built on shakmaty"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

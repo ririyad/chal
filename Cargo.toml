@@ -5,6 +5,9 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.4.0"
 edition = "2024"
+# The oldest Rust our dependencies build with (shakmaty needs 1.97); an
+# older compiler then says to update instead of failing deep in a crate.
+rust-version = "1.97"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/ririyad/chal"
 

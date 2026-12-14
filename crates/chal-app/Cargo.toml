@@ -3,6 +3,7 @@ name = "chal-app"
 description = "Chal desktop app: the Slint UI shell"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
