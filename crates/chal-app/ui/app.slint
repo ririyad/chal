@@ -34,6 +34,13 @@ export struct AnalysisLine {
 }
 
 // One game in the list of an opened PGN file.
+// One move of the opening tree, with how it did in each database.
+export struct OpeningRow {
+    san: string,
+    mine: string,
+    masters: string,
+}
+
 export struct GameRow {
     number: int,
     players: string,
@@ -100,6 +107,8 @@ export component MainWindow inherits Window {
     in property <string> promotion-colour;
     in-out property <bool> flipped;
     in property <[GameRow]> games;
+    in property <[OpeningRow]> opening-rows;
+    callback opening-chosen(int);
     in property <string> games-status;
     // Game number of the highlighted row, or 0.
     in-out property <int> selected-game;
@@ -417,6 +426,7 @@ export component MainWindow inherits Window {
                     speed <=> root.filter-speed;
                     sort <=> root.filter-sort;
                     position-on <=> root.filter-position-on;
+                    show-position: root.list-source != "Openings";
                     changed => { root.filter-changed(); }
                     position-toggled => {
                         root.position-toggled();
@@ -428,7 +438,48 @@ export component MainWindow inherits Window {
                     wrap: word-wrap;
                     color: #a0a0a0;
                 }
-                ListView {
+                if root.list-source == "Openings": ListView {
+                    vertical-stretch: 1;
+                    min-height: 80px;
+                    for row[index] in root.opening-rows: Rectangle {
+                        height: 40px;
+                        background: tree-area.has-hover ? #353535 : transparent;
+                        tree-area := TouchArea {
+                            clicked => {
+                                root.opening-chosen(index);
+                                keys.focus();
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 8px;
+                            Text {
+                                text: row.san;
+                                width: 56px;
+                                font-weight: 700;
+                                color: #f0f0f0;
+                                vertical-alignment: center;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Text {
+                                    text: row.mine;
+                                    color: #c8c8c8;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: row.masters;
+                                    color: #a0a0a0;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.list-source != "Openings": ListView {
                     vertical-stretch: 1;
                     min-height: 80px;
                     for game in root.games: Rectangle {

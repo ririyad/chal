@@ -156,6 +156,30 @@ impl BoardState {
             .map(|_| self.position().side_to_move())
     }
 
+    /// Plays `san` from the current position, following the move if the
+    /// game already has it. Does nothing if it is not legal here.
+    pub fn play_san(&mut self, san: &str) {
+        let existing = self
+            .game
+            .node(self.current)
+            .children
+            .iter()
+            .copied()
+            .find(|&child| {
+                self.game
+                    .node(child)
+                    .played
+                    .as_ref()
+                    .map(|p| p.san.as_str())
+                    == Some(san)
+            });
+        let node = existing.or_else(|| self.game.add_san(self.current, san).ok());
+        if let Some(node) = node {
+            self.current = node;
+            self.clear_selection();
+        }
+    }
+
     pub fn reset(&mut self) {
         *self = Self::default();
     }

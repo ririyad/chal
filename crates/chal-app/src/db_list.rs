@@ -43,13 +43,17 @@ pub fn choose(window: &MainWindow, source: &str) {
 
 /// Lists the current database's games again, for example after an import.
 pub fn refresh_if_showing(window: &MainWindow, name: &str) {
-    if window.get_list_source() == name {
+    if window.get_list_source() == name || crate::openings::showing(window) {
         refresh(window);
     }
 }
 
 /// Runs the search for the chosen database and filters.
 pub fn refresh(window: &MainWindow) {
+    if crate::openings::showing(window) {
+        crate::openings::refresh(window);
+        return;
+    }
     let name = window.get_list_source().to_string();
     let Some(path) = databases::path_of(&name) else {
         window.set_games(ModelRc::default());
@@ -116,7 +120,7 @@ pub fn load_game(window: &MainWindow, id: i64) {
     }
 }
 
-fn filter_from(window: &MainWindow) -> GameFilter {
+pub(crate) fn filter_from(window: &MainWindow) -> GameFilter {
     GameFilter {
         player: window.get_filter_player().to_string(),
         colour: match window.get_filter_colour() {

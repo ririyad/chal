@@ -8,6 +8,7 @@
 
 mod analyses;
 mod import;
+mod opening;
 mod query;
 
 use std::path::{Path, PathBuf};
@@ -17,6 +18,7 @@ use rusqlite::Connection;
 pub use analyses::StoredAnalysis;
 pub use chal_pgn::GameError;
 pub use import::{INDEXED_PLIES, ImportProgress, ImportReport, content_hash};
+pub use opening::MoveStats;
 pub use query::{GameFilter, GameListing, GameResult, SortBy, Speed};
 
 /// The schema, one SQL file per step. Never edit a released step: add a new
