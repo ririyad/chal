@@ -3,6 +3,7 @@
 //! what the move did and what it changed. The wording lives in
 //! [`crate::templates`]; this module only finds the facts.
 
+use crate::tactics::{Tactic, tactics};
 use chal_core::{Color, Position, Role, Square};
 use shakmaty::san::San;
 use shakmaty::{Bitboard, Board, CastlingSide, Chess, Move, Position as _, attacks};
@@ -30,6 +31,9 @@ pub struct MoveFacts {
     pub new_passed_pawns: Vec<Square>,
     /// The mover's pieces the opponent can now win, that were safe before.
     pub hanging: Vec<(Role, Square)>,
+    /// Tactics the move creates: fork, pin, skewer, discovered attack,
+    /// back-rank mate.
+    pub tactics: Vec<Tactic>,
     /// Material from White's side (pawn 1, knight and bishop 3, rook 5,
     /// queen 9), before and after the move.
     pub material_before: i32,
@@ -85,7 +89,12 @@ pub fn move_facts(before: &Position, san: &str) -> Option<MoveFacts> {
         threatens: Vec::new(),
         new_passed_pawns: Vec::new(),
         hanging: Vec::new(),
+        tactics: tactics(chess, &after, m, to),
     };
+    // A fork by a piece the opponent can simply take is no fork.
+    if capture_gain(&after, to) > 0 {
+        facts.tactics.retain(|t| !matches!(t, Tactic::Fork { .. }));
+    }
     if facts.mate || facts.stalemate || facts.castled.is_some() {
         return Some(facts);
     }
@@ -356,6 +365,13 @@ mod tests {
             "Nxe4",
         );
         assert!(f.hanging.is_empty(), "{:?}", f.hanging);
+    }
+
+    #[test]
+    fn a_fork_by_a_hanging_piece_is_no_fork() {
+        // The queen checks and hits the rook on a7, but the knight takes her.
+        let f = facts("4k3/r7/1n6/8/8/8/3Q4/4K3 w - - 0 1", "Qd7+");
+        assert!(f.tactics.is_empty(), "{:?}", f.tactics);
     }
 
     #[test]

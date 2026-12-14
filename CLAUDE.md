@@ -251,7 +251,7 @@ lands.
 - [x] 4.2 Win-percentage model, classification, accuracy.
 - [x] 4.3 Explanation engine: move facts and material/hanging-piece rules.
 - [x] 4.4 Explanations for mistakes: refutation and best move.
-- [ ] 4.5 Tactic tags (fork, pin, skewer, discovered attack, back rank).
+- [x] 4.5 Tactic tags (fork, pin, skewer, discovered attack, back rank).
 - [ ] 4.6 Review screen: move list with icons, explanation panel, eval graph.
 
 **M5: Sync**
@@ -362,3 +362,8 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   gets Windows `.msi` and `-setup.exe`, macOS `.dmg` and zipped `.app` (not
   notarized) and Linux `.deb` and `.AppImage`, built by cargo-packager.
   Version 0.2.0 is the first release.
+- 2026-12-14: M4.5 done (`chal-analysis::tactics`: fork (not by a piece
+  that can simply be taken), pin, skewer, discovered attack or check and
+  back-rank mate, read from attack maps after the move; stored in
+  `MoveFacts::tactics` for reports; explanations name them, and refutations
+  and better moves use them as their reason).
