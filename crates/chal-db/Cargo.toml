@@ -3,6 +3,7 @@ name = "chal-db"
 description = "Chal game databases: SQLite storage, search and position index"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

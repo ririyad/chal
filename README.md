@@ -21,7 +21,8 @@ downloads it for you when you ask. Stockfish is not bundled.
 
 ## Build from source
 
-You need a recent stable [Rust toolchain](https://rustup.rs).
+You need Rust 1.97 or newer ([rustup.rs](https://rustup.rs); update with
+`rustup update stable`).
 
 ```
 git clone https://github.com/ririyad/chal
