@@ -6,7 +6,7 @@ use std::cell::Cell;
 
 use chal_core::Color;
 use chal_db::{Database, GameFilter, GameListing, GameResult, INDEXED_PLIES, SortBy, Speed};
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::databases;
 use crate::game_list::known;
@@ -28,6 +28,50 @@ pub fn position_toggled(window: &MainWindow) {
     let chosen = window.get_filter_position_on().then(crate::current_zobrist);
     POSITION.with(|position| position.set(chosen));
     refresh(window);
+}
+
+/// Empties every filter box and lists again.
+pub fn clear_filters(window: &MainWindow) {
+    window.set_filter_player("".into());
+    window.set_filter_eco("".into());
+    window.set_filter_date_from("".into());
+    window.set_filter_date_to("".into());
+    window.set_filter_colour(0);
+    window.set_filter_result(0);
+    window.set_filter_speed(0);
+    refresh(window);
+}
+
+/// Moves the list's selection `delta` rows and returns the new row, or -1
+/// when the list is empty. With nothing selected it starts at the top.
+pub fn list_step(window: &MainWindow, delta: i32) -> i32 {
+    let games = window.get_games();
+    let count = games.row_count();
+    if count == 0 {
+        return -1;
+    }
+    let selected = window.get_selected_game();
+    let current = (0..count).find(|&i| games.row_data(i).is_some_and(|row| row.number == selected));
+    let last = i32::try_from(count - 1).unwrap_or(i32::MAX);
+    let next = current.map_or(0, |i| {
+        i32::try_from(i)
+            .unwrap_or(0)
+            .saturating_add(delta)
+            .clamp(0, last)
+    });
+    if let Some(row) = usize::try_from(next).ok().and_then(|i| games.row_data(i)) {
+        window.set_selected_game(row.number);
+    }
+    next
+}
+
+/// Opens the selected game on the Game page.
+pub fn list_open(window: &MainWindow) {
+    let selected = window.get_selected_game();
+    if selected > 0 {
+        window.set_panel("game".into());
+        window.invoke_game_chosen(selected);
+    }
 }
 
 /// Switches the game list to `source`: "file" or a database name.
@@ -178,44 +222,28 @@ fn status_text(name: &str, shown: usize, total: u64, filtered: bool) -> String {
 }
 
 fn game_row(game: &GameListing) -> GameRow {
-    GameRow {
-        number: i32::try_from(game.id).unwrap_or(i32::MAX),
-        players: players_text(game).into(),
-        details: details_text(game).into(),
+    crate::game_list::RowParts {
+        number: game.id,
+        white: &game.white,
+        white_elo: game.white_elo,
+        black: &game.black,
+        black_elo: game.black_elo,
+        result: &game.result,
+        details: details_text(game),
+        reviewed: game.reviewed,
     }
-}
-
-fn players_text(game: &GameListing) -> String {
-    let side = |name: &str, elo: Option<u32>| {
-        let name = if known(name) { name } else { "?" };
-        match elo {
-            Some(elo) => format!("{name} ({elo})"),
-            None => name.to_owned(),
-        }
-    };
-    format!(
-        "{} – {}",
-        side(&game.white, game.white_elo),
-        side(&game.black, game.black_elo)
-    )
+    .row()
 }
 
 fn details_text(game: &GameListing) -> String {
     let moves = game.ply_count.div_ceil(2);
     let moves = format!("{moves} move{}", if moves == 1 { "" } else { "s" });
     let speed = Speed::from_time_control(&game.time_control).map_or("", Speed::name);
-    [
-        game.result.as_str(),
-        &game.date,
-        &game.event,
-        &game.eco,
-        speed,
-        &moves,
-    ]
-    .into_iter()
-    .filter(|part| known(part))
-    .collect::<Vec<_>>()
-    .join(" · ")
+    [game.date.as_str(), &game.event, &game.eco, speed, &moves]
+        .into_iter()
+        .filter(|part| known(part))
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 #[cfg(test)]
@@ -255,8 +283,12 @@ mod tests {
         };
         let row = game_row(&game);
         assert_eq!(row.number, 7);
-        assert_eq!(row.players, "Rashed (1650) – ?");
-        assert_eq!(row.details, "1-0 · 2026.12.01 · C20 · blitz · 4 moves");
+        assert_eq!(
+            (row.white.as_str(), row.white_elo.as_str()),
+            ("Rashed", "1650")
+        );
+        assert_eq!(row.black, "?");
+        assert_eq!(row.details, "2026.12.01 · C20 · blitz · 4 moves");
     }
 
     #[test]

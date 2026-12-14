@@ -120,10 +120,61 @@ fn send_rows(weak: &Weak<MainWindow>, games: Vec<GameSummary>) {
 }
 
 fn game_row(game: &GameSummary) -> GameRow {
-    GameRow {
-        number: i32::try_from(game.number).unwrap_or(i32::MAX),
-        players: players_text(game).into(),
-        details: details_text(game).into(),
+    RowParts {
+        number: i64::try_from(game.number).unwrap_or(i64::MAX),
+        white: &game.white,
+        white_elo: game.white_elo,
+        black: &game.black,
+        black_elo: game.black_elo,
+        result: &game.result,
+        details: details_text(game),
+        reviewed: false,
+    }
+    .row()
+}
+
+/// What a row of the game list shows, from a file or a database.
+pub(crate) struct RowParts<'a> {
+    pub number: i64,
+    pub white: &'a str,
+    pub white_elo: Option<u32>,
+    pub black: &'a str,
+    pub black_elo: Option<u32>,
+    pub result: &'a str,
+    pub details: String,
+    pub reviewed: bool,
+}
+
+impl RowParts<'_> {
+    pub(crate) fn row(self) -> GameRow {
+        let name = |name: &str| {
+            if known(name) {
+                name.to_owned()
+            } else {
+                "?".to_owned()
+            }
+        };
+        let elo = |elo: Option<u32>| elo.map(|e| e.to_string()).unwrap_or_default();
+        GameRow {
+            number: i32::try_from(self.number).unwrap_or(i32::MAX),
+            white: name(self.white).into(),
+            white_elo: elo(self.white_elo).into(),
+            black: name(self.black).into(),
+            black_elo: elo(self.black_elo).into(),
+            result: result_text(self.result).into(),
+            details: self.details.into(),
+            reviewed: self.reviewed,
+        }
+    }
+}
+
+/// The result as the badge shows it: "1-0", "0-1", "½-½" or "*".
+pub(crate) fn result_text(result: &str) -> &'static str {
+    match result {
+        "1-0" => "1-0",
+        "0-1" => "0-1",
+        "1/2-1/2" => "½-½",
+        _ => "*",
     }
 }
 
@@ -133,37 +184,15 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_else(|| path.display().to_string())
 }
 
-/// "White (1650) – Black (1580)", with "?" for a missing name.
-fn players_text(game: &GameSummary) -> String {
-    let side = |name: &str, elo: Option<u32>| {
-        let name = if known(name) { name } else { "?" };
-        match elo {
-            Some(elo) => format!("{name} ({elo})"),
-            None => name.to_owned(),
-        }
-    };
-    format!(
-        "{} – {}",
-        side(&game.white, game.white_elo),
-        side(&game.black, game.black_elo)
-    )
-}
-
-/// "1-0 · 2026.12.01 · Casual game · 4 moves", leaving out unknown parts.
+/// "2026.12.01 · Casual game · 4 moves", leaving out unknown parts.
 fn details_text(game: &GameSummary) -> String {
     let moves = game.ply_count.div_ceil(2);
     let moves = format!("{moves} move{}", if moves == 1 { "" } else { "s" });
-    [
-        game.result.as_str(),
-        &game.date,
-        &game.event,
-        &game.eco,
-        &moves,
-    ]
-    .into_iter()
-    .filter(|part| known(part))
-    .collect::<Vec<_>>()
-    .join(" · ")
+    [game.date.as_str(), &game.event, &game.eco, &moves]
+        .into_iter()
+        .filter(|part| known(part))
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 /// PGN writes unknown values as "?" or with "?" digits, like "????.??.??".
@@ -205,12 +234,16 @@ mod tests {
     }
 
     #[test]
-    fn formats_players_and_details() {
-        assert_eq!(players_text(&game()), "Rashed (1650) – Friend");
+    fn formats_rows() {
+        let row = game_row(&game());
         assert_eq!(
-            details_text(&game()),
-            "1-0 · 2026.12.01 · Casual game · 4 moves"
+            (row.white.as_str(), row.white_elo.as_str()),
+            ("Rashed", "1650")
         );
+        assert_eq!((row.black.as_str(), row.black_elo.as_str()), ("Friend", ""));
+        assert_eq!(row.result, "1-0");
+        assert_eq!(row.details, "2026.12.01 · Casual game · 4 moves");
+        assert_eq!(result_text("1/2-1/2"), "½-½");
     }
 
     #[test]
@@ -223,8 +256,10 @@ mod tests {
             ply_count: 1,
             ..GameSummary::default()
         };
-        assert_eq!(details_text(&game), "* · 1 move");
-        assert_eq!(players_text(&game), "? – ?");
+        assert_eq!(details_text(&game), "1 move");
+        let row = game_row(&game);
+        assert_eq!((row.white.as_str(), row.black.as_str()), ("?", "?"));
+        assert_eq!(row.result, "*");
     }
 
     #[test]

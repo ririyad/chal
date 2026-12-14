@@ -99,10 +99,20 @@ fn show(
     MOVES.with(|moves| *moves.borrow_mut() = rows.iter().map(|(san, _, _)| san.clone()).collect());
     let model: Vec<OpeningRow> = rows
         .iter()
-        .map(|(san, mine, masters)| OpeningRow {
-            san: san.into(),
-            mine: column("Mine", *mine, side).into(),
-            masters: column("Masters", *masters, side).into(),
+        .map(|(san, mine, masters)| {
+            let [mine_white, mine_draw, mine_black] = shares(*mine);
+            let [masters_white, masters_draw, masters_black] = shares(*masters);
+            OpeningRow {
+                san: san.into(),
+                mine: column("Mine", *mine, side).into(),
+                mine_white,
+                mine_draw,
+                mine_black,
+                masters: column("Masters", *masters, side).into(),
+                masters_white,
+                masters_draw,
+                masters_black,
+            }
         })
         .collect();
     window.set_games_status(status_text(side, rows.len(), filtered).into());
@@ -134,19 +144,36 @@ fn merge<'a>(mine: &'a [MoveStats], masters: &'a [MoveStats]) -> Vec<Row<'a>> {
     rows
 }
 
-/// "Mine: 12 games · 58% · opp. 1650", scored for the side to move, with
+/// White wins, draws and Black wins as shares of the decided games, for
+/// the score bar; all zero when there are none.
+fn shares(stats: Option<&MoveStats>) -> [f32; 3] {
+    let Some(stats) = stats else {
+        return [0.0; 3];
+    };
+    let decided = stats.white_wins + stats.draws + stats.black_wins;
+    if decided == 0 {
+        return [0.0; 3];
+    }
+    let share = |n: u64| (n as f64 / decided as f64) as f32;
+    [
+        share(stats.white_wins),
+        share(stats.draws),
+        share(stats.black_wins),
+    ]
+}
+
+/// "Mine 12 · 58% · opp 1650": games, the score for the side to move, and
 /// the rating of the players they faced.
 fn column(name: &str, stats: Option<&MoveStats>, side: Color) -> String {
     let Some(stats) = stats else {
-        return format!("{name}: –");
+        return format!("{name} –");
     };
-    let games = if stats.games == 1 { "game" } else { "games" };
-    let mut text = format!("{name}: {} {games}", stats.games);
+    let mut text = format!("{name} {}", stats.games);
     if let Some(score) = stats.score(side) {
         text.push_str(&format!(" · {score:.0}%"));
     }
     if let Some(elo) = stats.elo(side.other()) {
-        text.push_str(&format!(" · opp. {elo:.0}"));
+        text.push_str(&format!(" · opp {elo:.0}"));
     }
     text
 }
@@ -204,12 +231,11 @@ mod tests {
         let mine = stats("e4", 4, 3, Some(1650.4));
         assert_eq!(
             column("Mine", Some(&mine), Color::White),
-            "Mine: 4 games · 75% · opp. 1650"
+            "Mine 4 · 75% · opp 1650"
         );
-        assert_eq!(
-            column("Mine", Some(&mine), Color::Black),
-            "Mine: 4 games · 25%"
-        );
-        assert_eq!(column("Masters", None, Color::White), "Masters: –");
+        assert_eq!(column("Mine", Some(&mine), Color::Black), "Mine 4 · 25%");
+        assert_eq!(column("Masters", None, Color::White), "Masters –");
+        assert_eq!(shares(Some(&mine)), [0.75, 0.0, 0.25]);
+        assert_eq!(shares(None), [0.0; 3]);
     }
 }

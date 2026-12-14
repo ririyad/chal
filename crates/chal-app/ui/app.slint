@@ -3,12 +3,12 @@
 
 import { Button, ListView } from "std-widgets.slint";
 import { Board, PieceImage, PieceSprite, SquareData } from "board.slint";
-import { GameFilters, SourcePicker } from "database.slint";
+import { GameFilters, GameRow, GameRowView, OpeningRow, OpeningRowView, PanelButton, ProgressBar, SortHeader, SourcePicker } from "database.slint";
 import { EvalGraph, ExplanationPanel, GraphMark, ReviewMarks } from "review.slint";
 import { ReportCount, ReportEntry, ReportWindow, StyleRow } from "report.slint";
 import { MoveRow, MoveToken, NavButton, PlayerBar, PlayerInfo } from "game.slint";
 
-export { GraphMark, MoveToken, PieceSprite, PlayerInfo, ReportCount, ReportEntry, ReportWindow, SquareData, StyleRow }
+export { GameRow, GraphMark, MoveToken, OpeningRow, PieceSprite, PlayerInfo, ReportCount, ReportEntry, ReportWindow, SquareData, StyleRow }
 
 // One row of the move list: either tokens or a comment.
 export struct MoveLine {
@@ -21,20 +21,6 @@ export struct MoveLine {
 export struct AnalysisLine {
     score: string,
     moves: string,
-}
-
-// One game in the list of an opened PGN file.
-// One move of the opening tree, with how it did in each database.
-export struct OpeningRow {
-    san: string,
-    mine: string,
-    masters: string,
-}
-
-export struct GameRow {
-    number: int,
-    players: string,
-    details: string,
 }
 
 // Asks which piece a pawn promotes to. `colour` is "w" or "b".
@@ -117,7 +103,21 @@ export component MainWindow inherits Window {
     in property <bool> engine-missing;
     in property <bool> engine-downloading;
     callback download-engine();
+    // Problems opening the databases; empty when all is well.
     in property <string> database-status;
+    // Game counts for the source buttons, like "7" or "35,275".
+    in property <string> my-games-count;
+    in property <string> masters-count;
+    // How far the running import is, 0 to 1, or -1 when unknown.
+    in property <float> import-progress: -1;
+    in-out property <bool> filters-open;
+    callback clear-filters();
+    // Moves the list's selection by a step and returns the new row index,
+    // or -1 when there is no row.
+    callback list-step(int) -> int;
+    callback list-open();
+    in-out property <length> list-viewport-y;
+    in-out property <length> list-height;
     in property <string> import-status;
     in property <bool> importing;
     callback import-pgn();
@@ -172,6 +172,23 @@ export component MainWindow inherits Window {
     // "back", "forward", "start" or "end".
     callback navigate(string);
 
+    // How many filter boxes are set, for the Filters button.
+    property <int> filters-on: (root.filter-player != "" ? 1 : 0) + (root.filter-eco != "" ? 1 : 0)
+        + (root.filter-date-from != "" ? 1 : 0) + (root.filter-date-to != "" ? 1 : 0)
+        + (root.filter-colour != 0 ? 1 : 0) + (root.filter-result != 0 ? 1 : 0) + (root.filter-speed != 0 ? 1 : 0);
+
+    // Keeps row `index` of the game list in view.
+    function show-row(index: int) {
+        if (index < 0) {
+            return;
+        }
+        if (index * 52px + root.list-viewport-y < 0) {
+            root.list-viewport-y = -index * 52px;
+        } else if ((index + 1) * 52px + root.list-viewport-y > root.list-height) {
+            root.list-viewport-y = root.list-height - (index + 1) * 52px;
+        }
+    }
+
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(event) => {
@@ -186,6 +203,20 @@ export component MainWindow inherits Window {
             if (event.text == Key.RightArrow) {
                 root.navigate("forward");
                 return accept;
+            }
+            if (root.panel == "database" && root.list-source != "Openings") {
+                if (event.text == Key.UpArrow) {
+                    root.show-row(root.list-step(-1));
+                    return accept;
+                }
+                if (event.text == Key.DownArrow) {
+                    root.show-row(root.list-step(1));
+                    return accept;
+                }
+                if (event.text == Key.Return) {
+                    root.list-open();
+                    return accept;
+                }
             }
             if (event.text == Key.UpArrow || event.text == Key.Home) {
                 root.navigate("start");
@@ -300,18 +331,16 @@ export component MainWindow inherits Window {
                 spacing: 8px;
                 HorizontalLayout {
                     spacing: 6px;
-                    Button {
+                    PanelButton {
                         text: "Game";
-                        checkable: true;
                         checked: root.panel == "game";
                         clicked => {
                             root.panel = "game";
                             keys.focus();
                         }
                     }
-                    Button {
+                    PanelButton {
                         text: "Database";
-                        checkable: true;
                         checked: root.panel == "database";
                         clicked => {
                             root.panel = "database";
@@ -321,7 +350,7 @@ export component MainWindow inherits Window {
                     Rectangle {
                         horizontal-stretch: 1;
                     }
-                    Button {
+                    PanelButton {
                         text: "Reports…";
                         clicked => {
                             root.open-error-report();
@@ -545,16 +574,15 @@ export component MainWindow inherits Window {
                     spacing: 8px;
                     vertical-stretch: 1;
                     HorizontalLayout {
-                        spacing: 8px;
-                        Button {
+                        spacing: 6px;
+                        PanelButton {
                             text: "Open PGN…";
-                            horizontal-stretch: 0;
                             clicked => {
                                 root.open-pgn();
                                 keys.focus();
                             }
                         }
-                        Button {
+                        PanelButton {
                             text: root.importing ? "Stop import" : root.list-source == "Masters" ? "Import into Masters…" : "Import into My games…";
                             horizontal-stretch: 1;
                             clicked => {
@@ -563,25 +591,61 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
-                    Text {
-                        text: "Databases: " + root.database-status;
-                        color: #a0a0a0;
-                        wrap: word-wrap;
+                    if root.importing && root.import-progress >= 0: ProgressBar {
+                        fraction: root.import-progress;
                     }
                     if root.import-status != "": Text {
                         text: root.import-status;
                         color: #c8c8c8;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                    if root.database-status != "": Text {
+                        text: root.database-status;
+                        color: #e8913a;
                         wrap: word-wrap;
                     }
                     SourcePicker {
                         source: root.list-source;
                         has-file: root.has-file;
+                        my-count: root.my-games-count;
+                        masters-count: root.masters-count;
                         chosen(source) => {
+                            root.list-viewport-y = 0;
                             root.source-chosen(source);
                             keys.focus();
                         }
                     }
-                    if root.list-source != "file": GameFilters {
+                    if root.list-source != "file": HorizontalLayout {
+                        spacing: 6px;
+                        PanelButton {
+                            text: root.filters-on > 0 ? "Filters (" + root.filters-on + " on) " + (root.filters-open ? "▴" : "▾")
+                                : "Filters " + (root.filters-open ? "▴" : "▾");
+                            checked: root.filters-open;
+                            clicked => {
+                                root.filters-open = !root.filters-open;
+                                keys.focus();
+                            }
+                        }
+                        if root.filters-on > 0: PanelButton {
+                            text: "Clear";
+                            clicked => {
+                                root.clear-filters();
+                                keys.focus();
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        if root.list-source != "Openings": PanelButton {
+                            text: root.filter-position-on ? "This position ✕" : "Find board position";
+                            checked: root.filter-position-on;
+                            clicked => {
+                                root.filter-position-on = !root.filter-position-on;
+                                root.position-toggled();
+                                keys.focus();
+                            }
+                        }
+                    }
+                    if root.list-source != "file" && root.filters-open: GameFilters {
                         player <=> root.filter-player;
                         colour <=> root.filter-colour;
                         result <=> root.filter-result;
@@ -589,91 +653,51 @@ export component MainWindow inherits Window {
                         date-from <=> root.filter-date-from;
                         date-to <=> root.filter-date-to;
                         speed <=> root.filter-speed;
-                        sort <=> root.filter-sort;
-                        position-on <=> root.filter-position-on;
-                        show-position: root.list-source != "Openings";
                         changed => { root.filter-changed(); }
-                        position-toggled => {
-                            root.position-toggled();
-                            keys.focus();
-                        }
                     }
                     Text {
                         text: root.games-status != "" ? root.games-status : "Open a PGN file to list its games.";
                         wrap: word-wrap;
+                        font-size: 12px;
                         color: #a0a0a0;
                     }
                     if root.list-source == "Openings": ListView {
                         vertical-stretch: 1;
                         min-height: 80px;
-                        for row[index] in root.opening-rows: Rectangle {
-                            height: 40px;
-                            background: tree-area.has-hover ? #353535 : transparent;
-                            tree-area := TouchArea {
-                                clicked => {
-                                    root.opening-chosen(index);
-                                    keys.focus();
-                                }
+                        for tree-row[index] in root.opening-rows: OpeningRowView {
+                            item: tree-row;
+                            clicked => {
+                                root.opening-chosen(index);
+                                keys.focus();
                             }
-                            HorizontalLayout {
-                                padding-left: 8px;
-                                padding-right: 8px;
-                                spacing: 8px;
-                                Text {
-                                    text: row.san;
-                                    width: 56px;
-                                    font-weight: 700;
-                                    color: #f0f0f0;
-                                    vertical-alignment: center;
-                                }
-                                VerticalLayout {
-                                    alignment: center;
-                                    Text {
-                                        text: row.mine;
-                                        color: #c8c8c8;
-                                        font-size: 11px;
-                                        overflow: elide;
-                                    }
-                                    Text {
-                                        text: row.masters;
-                                        color: #a0a0a0;
-                                        font-size: 11px;
-                                        overflow: elide;
-                                    }
-                                }
+                        }
+                    }
+                    if root.list-source != "Openings" && root.list-source != "file": Rectangle {
+                        height: 26px;
+                        background: #303030;
+                        border-radius: 4px;
+                        SortHeader {
+                            sort <=> root.filter-sort;
+                            changed => {
+                                root.filter-changed();
+                                keys.focus();
                             }
                         }
                     }
                     if root.list-source != "Openings": ListView {
                         vertical-stretch: 1;
                         min-height: 80px;
-                        for game in root.games: Rectangle {
-                            height: 44px;
-                            background: root.selected-game == game.number ? #4a4a4a : row-area.has-hover ? #353535 : transparent;
-                            row-area := TouchArea {
-                                clicked => {
-                                    root.selected-game = game.number;
-                                    root.panel = "game";
-                                    root.game-chosen(game.number);
-                                    keys.focus();
-                                }
-                            }
-                            VerticalLayout {
-                                padding-left: 8px;
-                                padding-right: 8px;
-                                padding-top: 4px;
-                                padding-bottom: 4px;
-                                Text {
-                                    text: game.number + ". " + game.players;
-                                    color: #f0f0f0;
-                                    overflow: elide;
-                                }
-                                Text {
-                                    text: game.details;
-                                    color: #a0a0a0;
-                                    font-size: 11px;
-                                    overflow: elide;
-                                }
+                        content-y <=> root.list-viewport-y;
+                        changed height => { root.list-height = self.height; }
+                        init => { root.list-height = self.height; }
+                        for game in root.games: GameRowView {
+                            game: game;
+                            selected: root.selected-game == game.number;
+                            clicked => {
+                                root.selected-game = game.number;
+                                root.panel = "game";
+                                root.game-chosen(game.number);
+                                keys.focus();
                             }
                         }
                     }
