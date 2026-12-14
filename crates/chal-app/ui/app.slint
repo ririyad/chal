@@ -7,8 +7,9 @@ import { GameFilters, GameRow, GameRowView, OpeningRow, OpeningRowView, PanelBut
 import { EvalGraph, ExplanationPanel, GraphMark, ReviewMarks } from "review.slint";
 import { ReportCount, ReportEntry, ReportWindow, StyleRow } from "report.slint";
 import { MoveRow, MoveToken, NavButton, PlayerBar, PlayerInfo } from "game.slint";
+import { AboutWindow, LicenseRow } from "about.slint";
 
-export { GameRow, GraphMark, MoveToken, OpeningRow, PieceSprite, PlayerInfo, ReportCount, ReportEntry, ReportWindow, SquareData, StyleRow }
+export { AboutWindow, GameRow, GraphMark, LicenseRow, MoveToken, OpeningRow, PieceSprite, PlayerInfo, ReportCount, ReportEntry, ReportWindow, SquareData, StyleRow }
 
 // One row of the move list: either tokens or a comment.
 export struct MoveLine {
@@ -70,6 +71,7 @@ component PromotionPicker inherits Rectangle {
 
 export component MainWindow inherits Window {
     title: "Chal";
+    icon: @image-url("../icons/256x256.png");
     preferred-width: 1000px;
     preferred-height: 700px;
     min-width: 640px;
@@ -166,6 +168,7 @@ export component MainWindow inherits Window {
     callback toggle-analysis();
     callback review-game();
     callback open-error-report();
+    callback open-about();
     callback move-clicked(int);
     // A position of the reviewed line, by index, was clicked on the graph.
     callback graph-clicked(int);
@@ -354,6 +357,13 @@ export component MainWindow inherits Window {
                         text: "Reports…";
                         clicked => {
                             root.open-error-report();
+                            keys.focus();
+                        }
+                    }
+                    PanelButton {
+                        text: "About";
+                        clicked => {
+                            root.open-about();
                             keys.focus();
                         }
                     }

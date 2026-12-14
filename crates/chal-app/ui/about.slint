@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The About window: what Chal is, its licence and credits, and a Licenses
+// page listing every library built into it with its licence text.
+
+import { ListView, LineEdit, TextEdit } from "std-widgets.slint";
+import { PanelButton } from "database.slint";
+
+export struct LicenseRow {
+    name: string,
+    version: string,
+    license: string,
+}
+
+component Credit inherits VerticalLayout {
+    in property <string> title;
+    in property <string> body;
+    spacing: 2px;
+    Text {
+        text: root.title;
+        color: #f0f0f0;
+        font-weight: 600;
+    }
+    Text {
+        text: root.body;
+        color: #a8a8a8;
+        wrap: word-wrap;
+    }
+}
+
+component LicenseRowView inherits Rectangle {
+    in property <LicenseRow> item;
+    in property <bool> selected;
+    callback clicked();
+    height: 30px;
+    background: root.selected ? #2f6fb2 : area.has-hover ? #383838 : transparent;
+    border-radius: 4px;
+    area := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 8px;
+        Text {
+            text: root.item.name;
+            color: #f0f0f0;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.item.version;
+            color: #a0a0a0;
+            vertical-alignment: center;
+            width: 64px;
+        }
+        Text {
+            text: root.item.license;
+            color: #a0a0a0;
+            vertical-alignment: center;
+            overflow: elide;
+            width: 150px;
+        }
+    }
+}
+
+export component AboutWindow inherits Window {
+    title: "About Chal";
+    icon: @image-url("../icons/256x256.png");
+    preferred-width: 760px;
+    preferred-height: 600px;
+    background: #2b2b2b;
+
+    // "about" or "licenses".
+    in-out property <string> mode: "about";
+    in property <string> version;
+    in property <[LicenseRow]> rows;
+    in property <string> count;
+    in-out property <int> selected: -1;
+    in property <string> license-text;
+    in-out property <string> search;
+    callback chosen(int);
+    callback search-changed();
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            PanelButton {
+                text: "About";
+                checked: root.mode == "about";
+                clicked => { root.mode = "about"; }
+            }
+            PanelButton {
+                text: "Licenses";
+                checked: root.mode == "licenses";
+                clicked => { root.mode = "licenses"; }
+            }
+        }
+        if root.mode == "about": HorizontalLayout {
+            spacing: 24px;
+            VerticalLayout {
+                alignment: start;
+                Image {
+                    source: @image-url("../icons/256x256.png");
+                    width: 128px;
+                    height: 128px;
+                }
+            }
+            VerticalLayout {
+                spacing: 14px;
+                alignment: start;
+                Text {
+                    text: "Chal " + root.version;
+                    font-size: 26px;
+                    font-weight: 700;
+                    color: #f0f0f0;
+                }
+                Text {
+                    text: "A free and open-source chess database and analysis app. Chal (চাল) is Bangla for \"a chess move\".";
+                    color: #d0d0d0;
+                    wrap: word-wrap;
+                }
+                Credit {
+                    title: "Licence";
+                    body: "Chal is free software under the GNU General Public License, version 3 or later. You may share and change it under those terms. It comes with no warranty.";
+                }
+                Credit {
+                    title: "Source code";
+                    body: "https://github.com/ririyad/chal";
+                }
+                Credit {
+                    title: "Stockfish";
+                    body: "Analysis uses the Stockfish engine (GPL v3), which is not part of Chal: it is found on your computer or downloaded from the official Stockfish releases.";
+                }
+                Credit {
+                    title: "Pieces";
+                    body: "The cburnett piece set by Colin M.L. Burnett (GPL v2 or later), as used by Lichess.";
+                }
+                Credit {
+                    title: "Libraries";
+                    body: "Built with Slint (used under its GPL v3 option), shakmaty and pgn-reader by Niklas Fiekas, SQLite through rusqlite, and " + root.count + " Rust libraries in all. See Licenses.";
+                }
+            }
+        }
+        if root.mode == "licenses": VerticalLayout {
+            spacing: 8px;
+            LineEdit {
+                placeholder-text: "Search libraries or licences";
+                text <=> root.search;
+                edited => { root.search-changed(); }
+            }
+            ListView {
+                height: 220px;
+                for row[index] in root.rows: LicenseRowView {
+                    item: row;
+                    selected: index == root.selected;
+                    clicked => {
+                        root.selected = index;
+                        root.chosen(index);
+                    }
+                }
+            }
+            TextEdit {
+                text: root.license-text;
+                read-only: true;
+                wrap: word-wrap;
+                font-size: 12px;
+                vertical-stretch: 1;
+            }
+        }
+    }
+}

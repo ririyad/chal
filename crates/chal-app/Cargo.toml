@@ -28,6 +28,10 @@ tempfile = "3"
 [build-dependencies]
 slint-build = "1.19"
 
+# Embeds the app icon in chal.exe, so Explorer and shortcuts show it.
+[target.'cfg(windows)'.build-dependencies]
+winresource = { version = "0.1", default-features = false }
+
 [lints]
 workspace = true
 

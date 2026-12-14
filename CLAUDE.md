@@ -252,7 +252,7 @@ lands.
 - [x] 6.3 Style profile.
 
 **M7: Release**
-- [ ] 7.1 App icon, About box, licenses screen for dependencies.
+- [x] 7.1 App icon, About box, licenses screen for dependencies.
 - [ ] 7.2 macOS `.app` (Apple Silicon) and Windows build artifacts from CI.
 - [ ] 7.3 v1.0 release notes.
 
@@ -446,3 +446,11 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   Players, Rating and Date headers; score bars (White/draw/Black) in the
   opening tree; an import progress bar; Up/Down move through the list and
   Enter opens the game.
+- 2026-12-14: M7.1 done (app icon: the cburnett knight on a blue tile,
+  `icons/chal.svg` rendered to PNGs for the window and installers, and
+  `chal.ico` embedded in `chal.exe` by `winresource` on Windows. "About"
+  opens a window with Chal's version, licence, source link and credits,
+  and a Licenses page listing the 500 crates built in on macOS, Windows
+  and Linux with their licence texts, searchable. The list is
+  `licenses/third-party.toml`, written by
+  `scripts/third_party_licenses.py`; CI fails when it is out of date).
