@@ -103,6 +103,7 @@ fn main() -> Result<(), slint::PlatformError> {
     window.on_reset(move || {
         if let Some(window) = weak.upgrade() {
             review::cancel(&window);
+            review::forget_source();
             update_board(&window, BoardState::reset);
             window.set_game_title(SharedString::new());
             window.set_selected_game(0);
@@ -230,6 +231,7 @@ fn on<A: 'static>(
 /// Shows a game loaded from a file, from its start position.
 pub fn show_game(window: &MainWindow, game: Game, title: String) {
     review::cancel(window);
+    review::forget_source();
     update_board(window, |state| *state = BoardState::with_game(game));
     window.set_game_title(title.into());
 }

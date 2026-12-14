@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 chal-core = { path = "../chal-core" }
+chal-db = { path = "../chal-db" }
 chal-engine = { path = "../chal-engine" }
 shakmaty = "0.30"
 thiserror = "2"

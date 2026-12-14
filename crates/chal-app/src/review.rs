@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use chal_analysis::{
     Classification, GameReview, MoveJudgement, ReviewError, Summary, explain_judgement,
-    judge_moves, review_game, summarize,
+    judge_moves, review_from_stored, review_game, stored_review, summarize,
 };
-use chal_core::{Color, NodeId};
+use chal_core::{Color, Game, NodeId};
 use chal_engine::{Engine, Limit};
 use std::rc::Rc;
 
@@ -50,6 +50,63 @@ thread_local! {
     static REVIEWED: RefCell<Option<Reviewed>> = const { RefCell::new(None) };
     /// The review's explanation of each move, refutations included.
     static EXPLAINED: RefCell<HashMap<NodeId, String>> = RefCell::new(HashMap::new());
+    /// The database and game id the board's game was opened from, so a
+    /// finished review can be saved with it.
+    static SOURCE: RefCell<Option<(String, i64)>> = const { RefCell::new(None) };
+}
+
+/// Notes that the game on the board came from database `name` and shows its
+/// saved review, if it has one. Call after the game is on the board.
+pub fn open_stored(window: &MainWindow, name: &str, id: i64) {
+    SOURCE.with(|source| *source.borrow_mut() = Some((name.to_owned(), id)));
+    let rows = crate::databases::with_database(name, |db| db.load_analyses(id));
+    let rows = match rows {
+        Some(Ok(rows)) => rows,
+        Some(Err(error)) => {
+            window.set_review_status(format!("Could not read the saved review: {error}").into());
+            return;
+        }
+        None => return,
+    };
+    let game = crate::current_game();
+    if let Some(review) = review_from_stored(&game, &rows) {
+        show_review(window, &game, &review);
+    }
+}
+
+/// Forgets where the board's game came from: it is about to be replaced.
+pub fn forget_source() {
+    SOURCE.with(|source| source.borrow_mut().take());
+}
+
+/// Saves a finished review with the database game it belongs to, if the
+/// reviewed main line is still that game's main line.
+fn save(game: &Game, review: &GameReview, engine_id: &str) -> Option<String> {
+    let (name, id) = SOURCE.with(|source| source.borrow().clone())?;
+    let result = crate::databases::with_database(&name, |db| {
+        let stored = db.game_pgn(id)?;
+        let stored = stored.and_then(|pgn| chal_pgn::read_games(pgn.as_bytes()).next());
+        let Some(Ok(Ok(stored))) = stored else {
+            return Ok(false);
+        };
+        if main_line(&stored) != main_line(game) {
+            return Ok(false);
+        }
+        db.save_analyses(id, &stored_review(game, review, engine_id))?;
+        Ok::<_, chal_db::DbError>(true)
+    })?;
+    match result {
+        Ok(true) => Some(format!("Saved in {name}.")),
+        Ok(false) => None,
+        Err(error) => Some(format!("Could not save the review: {error}")),
+    }
+}
+
+/// The main line's moves in SAN.
+fn main_line(game: &Game) -> Vec<String> {
+    std::iter::successors(game.next(Game::ROOT), |&id| game.next(id))
+        .filter_map(|id| game.node(id).played.as_ref().map(|p| p.san.clone()))
+        .collect()
 }
 
 /// The reviewed explanation of a move, if the game on the board has one.
@@ -95,12 +152,13 @@ pub fn toggle(window: &MainWindow) {
             .map_err(ReviewError::from)
             .and_then(|mut engine| {
                 engine.new_game()?;
-                review_game(&mut engine, &game, LIMIT, |done, total| {
+                let review = review_game(&mut engine, &game, LIMIT, |done, total| {
                     show_progress(&weak, run.id, done, total);
                     !run.cancel.load(Ordering::Relaxed)
-                })
+                })?;
+                Ok((review, engine.name().to_owned()))
             });
-        finish(&weak, run.id, result);
+        finish(&weak, run.id, game, result);
     });
 }
 
@@ -134,7 +192,12 @@ fn show_progress(weak: &Weak<MainWindow>, id: u64, done: usize, total: usize) {
     });
 }
 
-fn finish(weak: &Weak<MainWindow>, id: u64, result: Result<GameReview, ReviewError>) {
+fn finish(
+    weak: &Weak<MainWindow>,
+    id: u64,
+    game: Game,
+    result: Result<(GameReview, String), ReviewError>,
+) {
     let _ = weak.upgrade_in_event_loop(move |window| {
         if !is_current(id) {
             return;
@@ -144,31 +207,40 @@ fn finish(weak: &Weak<MainWindow>, id: u64, result: Result<GameReview, ReviewErr
         CANCEL.with(|cancel| cancel.borrow_mut().take());
         window.set_reviewing(false);
         match result {
-            Ok(review) => {
-                // The game on the board is the one reviewed: loading another
-                // game or resetting cancels the review first.
-                let game = crate::current_game();
-                let judgements = judge_moves(&game, &review);
-                EXPLAINED.with(|explained| {
-                    *explained.borrow_mut() = judgements
-                        .iter()
-                        .map(|j| (j.node, explain_judgement(&game, &review, j)))
-                        .collect();
-                });
-                JUDGED.with(|judged| {
-                    *judged.borrow_mut() = judgements
-                        .iter()
-                        .map(|j| (j.node, j.classification))
-                        .collect();
-                });
-                show_graph(&window, &review, &judgements);
-                crate::update_game(&window, |game| review.apply_evals(game));
-                window.set_review_status(summary_text(&judgements).into());
+            Ok((review, engine_id)) => {
+                // The game on the board is the one reviewed (loading another
+                // game or resetting cancels the review first), though moves
+                // may have been added since; node ids stay valid.
+                show_review(&window, &game, &review);
+                if let Some(saved) = save(&game, &review, &engine_id) {
+                    let status = window.get_review_status();
+                    window.set_review_status(format!("{status}\n{saved}").into());
+                }
             }
             Err(ReviewError::Cancelled) => {}
             Err(err) => window.set_review_status(format!("Review stopped: {err}").into()),
         }
     });
+}
+
+/// Shows a review's judgements, explanations, graph, evals and summary.
+fn show_review(window: &MainWindow, game: &Game, review: &GameReview) {
+    let judgements = judge_moves(game, review);
+    EXPLAINED.with(|explained| {
+        *explained.borrow_mut() = judgements
+            .iter()
+            .map(|j| (j.node, explain_judgement(game, review, j)))
+            .collect();
+    });
+    JUDGED.with(|judged| {
+        *judged.borrow_mut() = judgements
+            .iter()
+            .map(|j| (j.node, j.classification))
+            .collect();
+    });
+    show_graph(window, review, &judgements);
+    crate::update_game(window, |game| review.apply_evals(game));
+    window.set_review_status(summary_text(&judgements).into());
 }
 
 fn show_graph(window: &MainWindow, review: &GameReview, judgements: &[MoveJudgement]) {
@@ -267,13 +339,7 @@ fn error_counts(summary: &Summary) -> String {
 
 /// The name the move list uses to colour a judged move.
 pub fn class_name(classification: Classification) -> &'static str {
-    match classification {
-        Classification::Best => "best",
-        Classification::Good => "good",
-        Classification::Inaccuracy => "inaccuracy",
-        Classification::Mistake => "mistake",
-        Classification::Blunder => "blunder",
-    }
+    classification.name()
 }
 
 #[cfg(test)]

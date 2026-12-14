@@ -698,6 +698,7 @@ name = "chal-analysis"
 version = "0.3.0"
 dependencies = [
  "chal-core",
+ "chal-db",
  "chal-engine",
  "shakmaty",
  "thiserror 2.0.21",
