@@ -64,6 +64,27 @@ pub fn open_defaults(window: &MainWindow) {
     OPEN.with(|open| *open.borrow_mut() = opened);
 }
 
+/// The file of the open database called `name`.
+pub fn path_of(name: &str) -> Option<PathBuf> {
+    OPEN.with(|open| {
+        open.borrow()
+            .iter()
+            .find(|entry| entry.name == name)
+            .and_then(|entry| entry.db.path().map(Path::to_path_buf))
+    })
+}
+
+/// Runs `read` on the open database called `name`, on this thread. Only
+/// for quick lookups; searches run on a worker with their own connection.
+pub fn with_database<T>(name: &str, read: impl FnOnce(&Database) -> T) -> Option<T> {
+    OPEN.with(|open| {
+        open.borrow()
+            .iter()
+            .find(|entry| entry.name == name)
+            .map(|entry| read(&entry.db))
+    })
+}
+
 /// Starts an import into My games, or stops the one running.
 pub fn import_clicked(window: &MainWindow) {
     if let Some(cancel) = IMPORT_CANCEL.with(|c| c.borrow().clone()) {
@@ -116,6 +137,7 @@ fn start_import(window: &MainWindow, (name, db_path): (&'static str, PathBuf), s
             window.set_importing(false);
             window.set_import_status(text.into());
             refresh_status(&window);
+            crate::db_list::refresh_if_showing(&window, name);
         });
     });
 }

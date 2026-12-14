@@ -232,7 +232,7 @@ lands.
 **M2: Database**
 - [x] 2.1 `chal-db` schema, migrations, open and create a database file.
 - [x] 2.2 Streaming PGN import with progress and error log.
-- [ ] 2.3 Game list with sorting and filters (player, colour, result, date,
+- [x] 2.3 Game list with sorting and filters (player, colour, result, date,
   ECO, time control).
 - [ ] 2.4 Position index and "find this position".
 - [ ] 2.5 Masters database: import a large PGN in the background.
@@ -385,3 +385,10 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   the app imports into My games on a worker thread with a percentage and
   a Stop button; skipped games go to `import-errors.log` beside the
   databases).
+- 2026-12-14: M2.3 done (`Database::find_games` with `GameFilter` (player
+  in any case, their colour, result, date range by prefix, ECO prefix,
+  speed) and `SortBy`; migration 0002 adds a `speed` column from
+  TimeControl by Lichess's base + 40 × increment rule. The game list has
+  My games / Masters / PGN file buttons, filter boxes and a sort box;
+  searches run on a worker, show the first 1000 rows and the total, and a
+  clicked game loads from the database. The list starts on My games).

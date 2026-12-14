@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Choosing which games the list shows, and filters for database games.
+
+import { Button, ComboBox, LineEdit } from "std-widgets.slint";
+
+// Buttons for the list's source: the opened PGN file or a database.
+export component SourcePicker inherits HorizontalLayout {
+    in property <string> source;
+    in property <bool> has-file;
+    callback chosen(string);
+    spacing: 6px;
+    if root.has-file: Button {
+        text: "PGN file";
+        checkable: true;
+        checked: root.source == "file";
+        clicked => { root.chosen("file"); }
+    }
+    Button {
+        text: "My games";
+        checkable: true;
+        checked: root.source == "My games";
+        clicked => { root.chosen("My games"); }
+    }
+    Button {
+        text: "Masters";
+        checkable: true;
+        checked: root.source == "Masters";
+        clicked => { root.chosen("Masters"); }
+    }
+}
+
+// Player, colour, result, ECO, date range, speed and sort for a database.
+export component GameFilters inherits VerticalLayout {
+    in-out property <string> player;
+    in-out property <int> colour;
+    in-out property <int> result;
+    in-out property <string> eco;
+    in-out property <string> date-from;
+    in-out property <string> date-to;
+    in-out property <int> speed;
+    in-out property <int> sort;
+    callback changed();
+    spacing: 6px;
+    HorizontalLayout {
+        spacing: 6px;
+        LineEdit {
+            placeholder-text: "Player";
+            text <=> root.player;
+            min-width: 60px;
+            horizontal-stretch: 2;
+            edited => { root.changed(); }
+        }
+        LineEdit {
+            placeholder-text: "ECO";
+            text <=> root.eco;
+            min-width: 40px;
+            horizontal-stretch: 1;
+            edited => { root.changed(); }
+        }
+        LineEdit {
+            placeholder-text: "From";
+            text <=> root.date-from;
+            min-width: 40px;
+            horizontal-stretch: 1;
+            edited => { root.changed(); }
+        }
+        LineEdit {
+            placeholder-text: "To";
+            text <=> root.date-to;
+            min-width: 40px;
+            horizontal-stretch: 1;
+            edited => { root.changed(); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        ComboBox {
+            model: ["Any colour", "White", "Black"];
+            current-index <=> root.colour;
+            horizontal-stretch: 1;
+            selected => { root.changed(); }
+        }
+        ComboBox {
+            model: ["Any result", "1-0", "0-1", "½-½"];
+            current-index <=> root.result;
+            horizontal-stretch: 1;
+            selected => { root.changed(); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        ComboBox {
+            model: ["Any speed", "Bullet", "Blitz", "Rapid", "Classical", "Correspondence"];
+            current-index <=> root.speed;
+            horizontal-stretch: 1;
+            selected => { root.changed(); }
+        }
+        ComboBox {
+            model: ["Newest first", "Oldest first", "White A–Z", "Black A–Z", "Highest rated", "ECO", "Import order"];
+            current-index <=> root.sort;
+            horizontal-stretch: 1;
+            selected => { root.changed(); }
+        }
+    }
+}

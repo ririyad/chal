@@ -7,6 +7,7 @@
 //! seen yet. SQLite's `user_version` records how many have been applied.
 
 mod import;
+mod query;
 
 use std::path::{Path, PathBuf};
 
@@ -14,10 +15,14 @@ use rusqlite::Connection;
 
 pub use chal_pgn::GameError;
 pub use import::{ImportProgress, ImportReport, content_hash};
+pub use query::{GameFilter, GameListing, GameResult, SortBy, Speed};
 
 /// The schema, one SQL file per step. Never edit a released step: add a new
 /// file instead, so existing databases can be brought forward.
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_initial.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/0001_initial.sql"),
+    include_str!("../migrations/0002_speed.sql"),
+];
 
 #[derive(Debug, thiserror::Error)]
 pub enum DbError {
@@ -92,12 +97,21 @@ fn user_version(conn: &Connection) -> Result<u32> {
 }
 
 fn migrate(conn: &mut Connection) -> Result<()> {
+    migrate_to(conn, latest_schema_version())
+}
+
+fn migrate_to(conn: &mut Connection, target: u32) -> Result<()> {
     let found = user_version(conn)?;
     let known = latest_schema_version();
     if found > known {
         return Err(DbError::TooNew { found, known });
     }
-    for (step, sql) in MIGRATIONS.iter().enumerate().skip(found as usize) {
+    let pending = MIGRATIONS
+        .iter()
+        .enumerate()
+        .take(target as usize)
+        .skip(found as usize);
+    for (step, sql) in pending {
         let tx = conn.transaction()?;
         tx.execute_batch(sql)?;
         tx.pragma_update(
@@ -170,6 +184,34 @@ mod tests {
             matches!(error, DbError::TooNew { found: 99, .. }),
             "{error}"
         );
+    }
+
+    #[test]
+    fn the_speed_migration_fills_existing_games_like_new_ones() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate_to(&mut conn, 1).unwrap();
+        let controls = [
+            "60+0", "180+2", "300+3", "600+5", "900+10", "1800+0", "1/259200", "-", "", "?",
+        ];
+        for (n, tc) in controls.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO games (source, pgn, imported_at, content_hash, time_control) VALUES ('pgn', '*', 0, ?1, ?2)",
+                rusqlite::params![n.to_string(), tc],
+            )
+            .unwrap();
+        }
+        migrate(&mut conn).unwrap();
+        for tc in controls {
+            let stored: String = conn
+                .query_row(
+                    "SELECT speed FROM games WHERE time_control = ?1",
+                    [tc],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            let expected = Speed::from_time_control(tc).map_or("", Speed::name);
+            assert_eq!(stored, expected, "time control {tc:?}");
+        }
     }
 
     #[test]

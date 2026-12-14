@@ -37,6 +37,8 @@ pub fn choose_and_open(window: &MainWindow) {
 /// Lists the games of the PGN file at `path` in the background.
 pub fn open(window: &MainWindow, path: PathBuf) {
     OPEN_FILE.with(|file| *file.borrow_mut() = Some(path.clone()));
+    window.set_has_file(true);
+    window.set_list_source("file".into());
     window.set_selected_game(0);
     let rows = Rc::new(VecModel::<GameRow>::default());
     window.set_games(ModelRc::from(Rc::clone(&rows)));
@@ -44,6 +46,13 @@ pub fn open(window: &MainWindow, path: PathBuf) {
 
     let weak = window.as_weak();
     std::thread::spawn(move || read_in_background(&path, &weak));
+}
+
+/// Shows the opened file's games again after a database was listed.
+pub fn reopen(window: &MainWindow) {
+    if let Some(path) = OPEN_FILE.with(|file| file.borrow().clone()) {
+        open(window, path);
+    }
 }
 
 /// Loads game `number` of the open file onto the board, in the background.
@@ -69,7 +78,7 @@ pub fn load_game(window: &MainWindow, number: usize) {
 }
 
 /// "Rashed – Friend, 1-0" for the heading above the move list.
-fn game_title(game: &chal_core::Game) -> String {
+pub(crate) fn game_title(game: &chal_core::Game) -> String {
     let name = |tag| game.tag(tag).filter(|v| known(v)).unwrap_or("?");
     let result = game.tag("Result").filter(|v| known(v)).unwrap_or("*");
     format!("{} – {}, {result}", name("White"), name("Black"))
@@ -165,7 +174,7 @@ fn details_text(game: &GameSummary) -> String {
 }
 
 /// PGN writes unknown values as "?" or with "?" digits, like "????.??.??".
-fn known(value: &str) -> bool {
+pub(crate) fn known(value: &str) -> bool {
     !value.is_empty() && !value.chars().all(|c| matches!(c, '?' | '.'))
 }
 
