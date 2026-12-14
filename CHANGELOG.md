@@ -2,6 +2,52 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## 0.4.0 (2026-12-14)
+
+Chal now reports on your play: where you make mistakes, what your style looks like and how your openings score against the masters. Reviews are saved, Stockfish downloads with one click, and the whole app has a cleaner look.
+
+### Reports
+
+- **Reports…** opens a window with two tabs. They read the player named in the Player filter box, so type your name there first.
+- **Errors** lists every inaccuracy, mistake and blunder from your last 50 reviewed games, with counts by game phase, colour, clock time left and what went wrong (a missed or allowed tactic or mate, a piece left hanging). Click an entry to open that game at the move.
+- **Style** measures how you win, checks and captures per game, castling side, game length, opening variety, sound sacrifices and accuracy by phase, each with a short plain-English reading.
+- **Openings** (beside My games and Masters) shows a tree for the board's position: each move with your games and the masters' games, score bars, and the opponents' average rating. Click a move to play it.
+
+### Game review
+
+- A finished review of a game from a database is saved. Opening the game again shows the review straight away, without running the engine.
+
+### Engine
+
+- No Stockfish installed? **Download Stockfish** fetches the official Stockfish 19 build for your computer, checks it and uses it. The engine line now shows just its name, not the file path.
+
+### Look and feel
+
+- Player bars above and below the board show each side's name, rating, result and whose move it is, and follow Flip.
+- The side panel has **Game** and **Database** pages. The moves show in numbered White and Black columns, with solid navigation buttons.
+- The game list shows both players with colour discs and ratings, a result badge and a **Reviewed** mark. Sort by clicking the Players, Rating and Date headers. Filters fold away behind "Filters (N on)" with a Clear button. Source buttons show game counts, and imports show a progress bar.
+- On the Database page, Up and Down move through the list and Enter opens the game.
+
+### Fixes
+
+- On Windows, the installed app no longer opens an empty console window beside Chal.
+
+### Downloads
+
+| System | File |
+| --- | --- |
+| Windows | `.msi` or `-setup.exe` |
+| macOS (Apple Silicon) | `.dmg` or `.app.zip` |
+| Linux | `.deb` or `.AppImage` |
+
+The macOS build is not signed or notarized. On first launch, right-click Chal and choose Open, or run `xattr -cr /Applications/Chal.app`. Windows may show a SmartScreen warning for the same reason: choose More info, then Run anyway.
+
+Building from source needs Rust 1.97 or newer (`rustup update stable`).
+
+### Not in this release yet
+
+Lichess and Chess.com sync is planned for a later release.
+
 ## 0.3.0 (2026-12-14)
 
 Chal now keeps your games in databases, and game review can show you the whole game at a glance.
