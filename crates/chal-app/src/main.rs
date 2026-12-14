@@ -108,6 +108,14 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     let weak = window.as_weak();
+    window.on_graph_clicked(move |index| {
+        let node = usize::try_from(index).ok().and_then(review::node_at);
+        if let (Some(window), Some(node)) = (weak.upgrade(), node) {
+            update_board(&window, |state| state.go_to(node));
+        }
+    });
+
+    let weak = window.as_weak();
     window.on_open_pgn(move || {
         if let Some(window) = weak.upgrade() {
             game_list::choose_and_open(&window);
@@ -219,6 +227,7 @@ fn refresh(window: &MainWindow, state: &BoardState) {
     window.set_promotion_colour(colour.into());
     window.set_move_lines(move_lines(state));
     window.set_explanation(explanation(state).into());
+    review::show(window, state.current());
 }
 
 /// "12. Nf3: Develops the knight to f3." for the current move.

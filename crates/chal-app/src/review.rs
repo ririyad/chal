@@ -14,15 +14,25 @@ use chal_analysis::{
 };
 use chal_core::{Color, NodeId};
 use chal_engine::{Engine, Limit};
-use slint::{ComponentHandle, Weak};
+use std::rc::Rc;
 
-use crate::ui::MainWindow;
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
+
+use crate::ui::{GraphMark, MainWindow};
 
 /// CLAUDE.md's default: depth 18 or one second per move, whichever is first.
 const LIMIT: Limit = Limit {
     depth: Some(18),
     movetime: Some(Duration::from_secs(1)),
 };
+
+/// What the eval graph and explanation panel need from a finished review.
+struct Reviewed {
+    /// The start position's node, then each main-line move's.
+    nodes: Vec<NodeId>,
+    /// The engine's best line from each of those positions, in SAN.
+    lines: Vec<Vec<String>>,
+}
 
 struct Running {
     cancel: Arc<AtomicBool>,
@@ -36,6 +46,8 @@ thread_local! {
     static NEXT_ID: Cell<u64> = const { Cell::new(0) };
     /// How each reviewed move was judged, for the move list.
     static JUDGED: RefCell<HashMap<NodeId, Classification>> = RefCell::new(HashMap::new());
+    /// The reviewed line, for the eval graph and the engine line.
+    static REVIEWED: RefCell<Option<Reviewed>> = const { RefCell::new(None) };
     /// The review's explanation of each move, refutations included.
     static EXPLAINED: RefCell<HashMap<NodeId, String>> = RefCell::new(HashMap::new());
 }
@@ -97,6 +109,9 @@ pub fn toggle(window: &MainWindow) {
 pub fn cancel(window: &MainWindow) {
     JUDGED.with(|judged| judged.borrow_mut().clear());
     EXPLAINED.with(|explained| explained.borrow_mut().clear());
+    REVIEWED.with(|reviewed| reviewed.borrow_mut().take());
+    window.set_graph_wins(ModelRc::default());
+    window.set_graph_marks(ModelRc::default());
     window.set_review_status("".into());
     if let Some(flag) = CANCEL.with(|cancel| cancel.borrow_mut().take()) {
         flag.store(true, Ordering::Relaxed);
@@ -146,6 +161,7 @@ fn finish(weak: &Weak<MainWindow>, id: u64, result: Result<GameReview, ReviewErr
                         .map(|j| (j.node, j.classification))
                         .collect();
                 });
+                show_graph(&window, &review, &judgements);
                 crate::update_game(&window, |game| review.apply_evals(game));
                 window.set_review_status(summary_text(&judgements).into());
             }
@@ -153,6 +169,69 @@ fn finish(weak: &Weak<MainWindow>, id: u64, result: Result<GameReview, ReviewErr
             Err(err) => window.set_review_status(format!("Review stopped: {err}").into()),
         }
     });
+}
+
+fn show_graph(window: &MainWindow, review: &GameReview, judgements: &[MoveJudgement]) {
+    let nodes: Vec<NodeId> = review.positions.iter().map(|p| p.node).collect();
+    let wins: Vec<f64> = review.positions.iter().map(|p| p.white_win).collect();
+    let marks: Vec<GraphMark> = judgements
+        .iter()
+        .filter(|j| {
+            matches!(
+                j.classification,
+                Classification::Inaccuracy | Classification::Mistake | Classification::Blunder
+            )
+        })
+        .filter_map(|j| {
+            let index = nodes.iter().position(|&n| n == j.node)?;
+            Some(GraphMark {
+                index: i32::try_from(index).ok()?,
+                class: class_name(j.classification).into(),
+            })
+        })
+        .collect();
+    let wins: Vec<f32> = wins.iter().map(|&w| w as f32).collect();
+    window.set_graph_wins(ModelRc::from(Rc::new(VecModel::from(wins))));
+    window.set_graph_marks(ModelRc::from(Rc::new(VecModel::from(marks))));
+    REVIEWED.with(|reviewed| {
+        *reviewed.borrow_mut() = Some(Reviewed {
+            nodes,
+            lines: review
+                .positions
+                .iter()
+                .map(|p| p.best_line.clone())
+                .collect(),
+        });
+    });
+}
+
+/// Points the graph, the judgement label and the engine line at `node`.
+pub fn show(window: &MainWindow, node: NodeId) {
+    let (index, line) = REVIEWED.with(|reviewed| {
+        let reviewed = reviewed.borrow();
+        let Some(reviewed) = reviewed.as_ref() else {
+            return (None, Vec::new());
+        };
+        let index = reviewed.nodes.iter().position(|&n| n == node);
+        let line = index
+            .and_then(|i| reviewed.lines.get(i))
+            .cloned()
+            .unwrap_or_default();
+        (index, line)
+    });
+    window.set_graph_current(index.and_then(|i| i32::try_from(i).ok()).unwrap_or(-1));
+    window.set_explanation_class(classification(node).map_or("", class_name).into());
+    let line: Vec<&str> = line.iter().take(6).map(String::as_str).collect();
+    window.set_engine_line(if line.is_empty() {
+        SharedString::new()
+    } else {
+        format!("Engine line: {}", line.join(" ")).into()
+    });
+}
+
+/// The reviewed position at `index` on the graph.
+pub fn node_at(index: usize) -> Option<NodeId> {
+    REVIEWED.with(|reviewed| reviewed.borrow().as_ref()?.nodes.get(index).copied())
 }
 
 /// "Accuracy: White 84.2, Black 61.0", then one line of mistakes per side.

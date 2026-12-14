@@ -252,7 +252,7 @@ lands.
 - [x] 4.3 Explanation engine: move facts and material/hanging-piece rules.
 - [x] 4.4 Explanations for mistakes: refutation and best move.
 - [x] 4.5 Tactic tags (fork, pin, skewer, discovered attack, back rank).
-- [ ] 4.6 Review screen: move list with icons, explanation panel, eval graph.
+- [x] 4.6 Review screen: move list with icons, explanation panel, eval graph.
 
 **M5: Sync**
 - [ ] 5.1 Lichess client with recorded fixtures.
@@ -367,3 +367,8 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   back-rank mate, read from attack maps after the move; stored in
   `MoveFacts::tactics` for reports; explanations name them, and refutations
   and better moves use them as their reason).
+- 2026-12-14: M4.6 done (after a review, an eval graph of White's win
+  percentage sits under the board with dots for inaccuracies, mistakes and
+  blunders and a line at the current move; clicking it jumps to that move.
+  The explanation panel shows the move's classification, the explanation
+  and the engine's line; the move list marks judged moves with ?!, ? and ??).
