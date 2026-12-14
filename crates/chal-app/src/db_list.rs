@@ -100,6 +100,12 @@ pub fn refresh(window: &MainWindow) {
 /// Loads database game `id` onto the board.
 pub fn load_game(window: &MainWindow, id: i64) {
     let name = window.get_list_source().to_string();
+    load_game_from(window, &name, id);
+}
+
+/// Loads game `id` of database `name` onto the board, with its saved review.
+pub fn load_game_from(window: &MainWindow, name: &str, id: i64) {
+    let name = name.to_owned();
     let pgn = databases::with_database(&name, |db| db.game_pgn(id));
     let game = match pgn {
         Some(Ok(Some(pgn))) => chal_pgn::read_games(pgn.as_bytes()).next(),
@@ -142,6 +148,7 @@ pub(crate) fn filter_from(window: &MainWindow) -> GameFilter {
             .and_then(|index| index.checked_sub(1))
             .and_then(|index| Speed::ALL.get(index).copied()),
         position: POSITION.with(Cell::get),
+        reviewed: false,
     }
 }
 

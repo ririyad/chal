@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The error report window. Layout and bindings only; Rust counts.
+
+import { Button, ListView } from "std-widgets.slint";
+import { ReviewMarks } from "review.slint";
+
+// One row of a count table, such as "Middlegame: 4 ?!, 2 ?, 1 ??".
+export struct ReportCount {
+    label: string,
+    inaccuracies: int,
+    mistakes: int,
+    blunders: int,
+}
+
+// One weak move: where it was and what went wrong.
+export struct ReportEntry {
+    title: string,
+    detail: string,
+    class: string,
+}
+
+component CountTable inherits VerticalLayout {
+    in property <string> title;
+    in property <[ReportCount]> rows;
+    spacing: 2px;
+    HorizontalLayout {
+        Text {
+            text: root.title;
+            font-weight: 600;
+            color: #f0f0f0;
+            horizontal-stretch: 1;
+        }
+        for mark in ["?!", "?", "??"]: Text {
+            text: mark;
+            width: 36px;
+            horizontal-alignment: right;
+            color: mark == "??" ? ReviewMarks.colour("blunder") : mark == "?" ? ReviewMarks.colour("mistake") : ReviewMarks.colour("inaccuracy");
+        }
+    }
+    for row in root.rows: HorizontalLayout {
+        Text {
+            text: row.label;
+            color: #c8c8c8;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        for n in [row.inaccuracies, row.mistakes, row.blunders]: Text {
+            text: n;
+            width: 36px;
+            horizontal-alignment: right;
+            color: n > 0 ? #f0f0f0 : #707070;
+        }
+    }
+}
+
+export component ReportWindow inherits Window {
+    title: "Chal: error report";
+    preferred-width: 760px;
+    preferred-height: 640px;
+    background: #2b2b2b;
+
+    in property <string> heading;
+    in property <string> summary;
+    in property <[ReportCount]> phases;
+    in property <[ReportCount]> colours;
+    in property <[ReportCount]> clocks;
+    in property <[ReportCount]> tags;
+    in property <[ReportEntry]> entries;
+    callback entry-clicked(int);
+    callback refresh();
+
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 20px;
+        VerticalLayout {
+            width: 300px;
+            spacing: 12px;
+            Text {
+                text: root.heading;
+                font-size: 18px;
+                font-weight: 700;
+                color: #f0f0f0;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.summary;
+                color: #a0a0a0;
+                wrap: word-wrap;
+            }
+            Button {
+                text: "Count again";
+                clicked => { root.refresh(); }
+            }
+            CountTable {
+                title: "By phase";
+                rows: root.phases;
+            }
+            CountTable {
+                title: "By colour";
+                rows: root.colours;
+            }
+            if root.clocks.length > 0: CountTable {
+                title: "By time left";
+                rows: root.clocks;
+            }
+            CountTable {
+                title: "What went wrong";
+                rows: root.tags;
+            }
+            Rectangle { }
+        }
+        VerticalLayout {
+            spacing: 8px;
+            Text {
+                text: "Every error (click to open it on the board)";
+                font-weight: 600;
+                color: #f0f0f0;
+            }
+            ListView {
+                vertical-stretch: 1;
+                for entry[index] in root.entries: Rectangle {
+                    height: 44px;
+                    background: area.has-hover ? #353535 : transparent;
+                    area := TouchArea {
+                        clicked => { root.entry-clicked(index); }
+                    }
+                    VerticalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        padding-top: 4px;
+                        padding-bottom: 4px;
+                        Text {
+                            text: entry.title + ReviewMarks.symbol(entry.class);
+                            color: ReviewMarks.colour(entry.class);
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: entry.detail;
+                            color: #a0a0a0;
+                            font-size: 11px;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

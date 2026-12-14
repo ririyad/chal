@@ -6,6 +6,7 @@
 mod classify;
 mod facts;
 mod mistakes;
+mod report;
 mod review;
 mod stored;
 mod tactics;
@@ -16,6 +17,7 @@ use chal_core::{Game, NodeId, Position};
 pub use classify::{Classification, MoveJudgement, Summary, judge_moves, move_accuracy, summarize};
 pub use facts::{Castle, MoveFacts, move_facts};
 pub use mistakes::{MistakeFacts, mistake_facts};
+pub use report::{ClockBand, Counts, DEFAULT_GAMES, ErrorEntry, ErrorReport, Phase, error_report};
 pub use review::{Evaluation, Evaluator, GameReview, PositionReview, ReviewError, review_game};
 pub use stored::{review_from_stored, stored_review};
 pub use tactics::{Tactic, Target};

@@ -93,6 +93,8 @@ pub struct GameFilter {
     /// Only games that reach this position (a [`chal_core::Position`]
     /// Zobrist hash) within their indexed opening plies.
     pub position: Option<u64>,
+    /// Only games with a saved review.
+    pub reviewed: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -186,6 +188,18 @@ impl Database {
         Ok((rows, u64::try_from(total).unwrap_or(0)))
     }
 
+    /// Game `id`, read from its stored PGN; `None` if there is no such
+    /// game or its PGN no longer reads.
+    pub fn game(&self, id: i64) -> Result<Option<chal_core::Game>> {
+        let Some(pgn) = self.game_pgn(id)? else {
+            return Ok(None);
+        };
+        Ok(match chal_pgn::read_games(pgn.as_bytes()).next() {
+            Some(Ok(Ok(game))) => Some(game),
+            _ => None,
+        })
+    }
+
     /// The stored PGN of game `id`.
     pub fn game_pgn(&self, id: i64) -> Result<Option<String>> {
         let mut statement = self.conn.prepare("SELECT pgn FROM games WHERE id = ?1")?;
@@ -248,6 +262,9 @@ pub(crate) fn where_clause(filter: &GameFilter) -> (String, Vec<Value>) {
     if let Some(hash) = filter.position {
         terms.push("id IN (SELECT game_id FROM positions WHERE zobrist = ?)");
         values.push(Value::Integer(zobrist_key(hash)));
+    }
+    if filter.reviewed {
+        terms.push("id IN (SELECT game_id FROM analyses)");
     }
     if terms.is_empty() {
         (String::new(), values)
