@@ -71,8 +71,7 @@ pub fn download(window: &MainWindow) {
         let _ = finished.upgrade_in_event_loop(|window| window.set_engine_downloading(false));
         match result {
             Ok(engine) => {
-                let source =
-                    format!("downloaded from the official Stockfish release {STOCKFISH_RELEASE}");
+                let source = "downloaded from the official release".to_owned();
                 use_engine_noting(&weak, engine, &source);
             }
             Err(err) => show_missing(
@@ -106,7 +105,7 @@ pub fn choose_file(window: &MainWindow) {
     else {
         return;
     };
-    window.set_engine_status(format!("Checking {}…", path.display()).into());
+    window.set_engine_status(format!("Checking {}…", file_name(&path)).into());
     let weak = window.as_weak();
     std::thread::spawn(move || check_chosen(&weak, path));
 }
@@ -115,7 +114,7 @@ fn check_chosen(weak: &Weak<MainWindow>, path: PathBuf) {
     match verify(&path) {
         Ok(engine) => use_engine(weak, engine),
         Err(err) => {
-            let status = format!("Can't use {}: {err}.", path.display());
+            let status = format!("Can't use {}: {err}.", file_name(&path));
             if engine_path().is_some() {
                 show(weak, status);
             } else {
@@ -132,10 +131,12 @@ fn use_engine(weak: &Weak<MainWindow>, engine: FoundEngine) {
 /// Uses `engine`, saving the choice; `note` (such as where it came from)
 /// is added to the status line.
 fn use_engine_noting(weak: &Weak<MainWindow>, engine: FoundEngine, note: &str) {
+    // The name is enough; the path is in settings.toml for anyone who
+    // needs it.
     let status = if note.is_empty() {
-        format!("{} ({})", engine.name, engine.path.display())
+        format!("{} ready", engine.name)
     } else {
-        format!("{}, {note} ({})", engine.name, engine.path.display())
+        format!("{} ready, {note}", engine.name)
     };
     if let Ok(mut current) = ENGINE_PATH.lock() {
         *current = Some(engine.path.clone());
@@ -149,6 +150,13 @@ fn use_engine_noting(weak: &Weak<MainWindow>, engine: FoundEngine, note: &str) {
         Err(err) => format!("{status}. Could not save the choice: {err}"),
     };
     show(weak, status);
+}
+
+fn file_name(path: &std::path::Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    )
 }
 
 fn show(weak: &Weak<MainWindow>, status: String) {

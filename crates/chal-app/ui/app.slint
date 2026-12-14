@@ -6,21 +6,10 @@ import { Board, PieceImage, PieceSprite, SquareData } from "board.slint";
 import { GameFilters, SourcePicker } from "database.slint";
 import { EvalGraph, ExplanationPanel, GraphMark, ReviewMarks } from "review.slint";
 import { ReportCount, ReportEntry, ReportWindow, StyleRow } from "report.slint";
+import { MoveRow, MoveToken, NavButton, PlayerBar, PlayerInfo } from "game.slint";
 
-export { GraphMark, PieceSprite, ReportCount, ReportEntry, ReportWindow, SquareData, StyleRow }
+export { GraphMark, MoveToken, PieceSprite, PlayerInfo, ReportCount, ReportEntry, ReportWindow, SquareData, StyleRow }
 
-// One clickable piece of the move list: a move, or a move number (node -1).
-export struct MoveToken {
-    text: string,
-    node: int,
-    current: bool,
-    // Evaluation after the move, like "+0.35"; empty when unknown.
-    eval: string,
-    // Review verdict: "best", "good", "inaccuracy", "mistake", "blunder" or "".
-    class: string,
-}
-
-// Colours and marks for reviewed moves, shared by the move list.
 // One row of the move list: either tokens or a comment.
 export struct MoveLine {
     indent: int,
@@ -104,6 +93,12 @@ export component MainWindow inherits Window {
     in property <[SquareData]> squares;
     in property <[PieceSprite]> pieces;
     in property <string> status;
+    // The players for the bars above and below the board.
+    in property <PlayerInfo> white-player: { name: "White" };
+    in property <PlayerInfo> black-player: { name: "Black" };
+    in property <bool> white-to-move: true;
+    // The side panel's page: "game" or "database".
+    in-out property <string> panel: "game";
     // "w" or "b" while a promotion choice is open, otherwise empty.
     in property <string> promotion-colour;
     in-out property <bool> flipped;
@@ -240,10 +235,28 @@ export component MainWindow inherits Window {
                 }
                 // Room under the board for the eval graph after a review.
                 property <length> graph-room: root.graph-wins.length > 1 ? 72px : 0;
+                // Room for a player bar above and below the board.
+                property <length> bar-room: 40px;
+                PlayerBar {
+                    x: board.x;
+                    y: 0;
+                    width: board.width;
+                    player: root.flipped ? root.white-player : root.black-player;
+                    white: root.flipped;
+                    to-move: root.flipped == root.white-to-move;
+                }
+                PlayerBar {
+                    x: board.x;
+                    y: board.y + board.height + 6px;
+                    width: board.width;
+                    player: root.flipped ? root.black-player : root.white-player;
+                    white: !root.flipped;
+                    to-move: root.flipped != root.white-to-move;
+                }
                 board := Board {
                     x: (parent.width - self.width) / 2 + 10px;
-                    y: 0;
-                    width: min(parent.width - 20px, parent.height - graph-room);
+                    y: bar-room;
+                    width: min(parent.width - 20px, parent.height - graph-room - 2 * bar-room);
                     height: self.width;
                     squares: root.squares;
                     pieces: root.pieces;
@@ -258,7 +271,7 @@ export component MainWindow inherits Window {
                 }
                 if root.graph-wins.length > 1: EvalGraph {
                     x: board.x;
-                    y: board.y + board.height + 8px;
+                    y: board.y + board.height + bar-room + 8px;
                     width: board.width;
                     height: graph-room - 8px;
                     wins: root.graph-wins;
@@ -281,348 +294,387 @@ export component MainWindow inherits Window {
                 }
             }
 
+
             VerticalLayout {
-                width: 340px;
+                width: 360px;
                 spacing: 8px;
-                Text {
-                    text: "Chal";
-                    font-size: 28px;
-                    font-weight: 700;
-                    color: #f0f0f0;
-                }
-                Text {
-                    text: root.status;
-                    wrap: word-wrap;
-                    font-size: 16px;
-                    color: #e0e0e0;
-                }
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: 6px;
                     Button {
-                        text: "Flip (F)";
+                        text: "Game";
+                        checkable: true;
+                        checked: root.panel == "game";
                         clicked => {
-                            root.flipped = !root.flipped;
-                            keys.focus();
-                        }
-                    }
-                    Button {
-                        text: "New board";
-                        clicked => {
-                            root.reset();
+                            root.panel = "game";
                             keys.focus();
                         }
                     }
                     Button {
-                        text: "Open PGN…";
+                        text: "Database";
+                        checkable: true;
+                        checked: root.panel == "database";
                         clicked => {
-                            root.open-pgn();
+                            root.panel = "database";
                             keys.focus();
                         }
                     }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    Text {
-                        text: "Databases: " + root.database-status;
-                        color: #a0a0a0;
-                        wrap: word-wrap;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                    }
-                    Button {
-                        text: root.importing ? "Stop import" : root.list-source == "Masters" ? "Import into Masters…" : "Import into My games…";
-                        horizontal-stretch: 0;
-                        clicked => {
-                            root.import-pgn();
-                            keys.focus();
-                        }
-                    }
-                }
-                if root.import-status != "": Text {
-                    text: root.import-status;
-                    color: #c8c8c8;
-                    wrap: word-wrap;
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    Text {
-                        text: "Engine: " + root.engine-status;
-                        color: #a0a0a0;
-                        wrap: word-wrap;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                    }
-                    if root.engine-missing || root.engine-downloading: Button {
-                        text: root.engine-downloading ? "Downloading…" : "Download Stockfish";
-                        enabled: !root.engine-downloading;
-                        horizontal-stretch: 0;
-                        clicked => {
-                            root.download-engine();
-                            keys.focus();
-                        }
-                    }
-                    Button {
-                        text: "Choose…";
-                        horizontal-stretch: 0;
-                        clicked => {
-                            root.choose-engine();
-                            keys.focus();
-                        }
-                    }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    Button {
-                        text: root.analysing ? "Stop analysis" : "Analyse (Space)";
-                        horizontal-stretch: 0;
-                        clicked => {
-                            root.toggle-analysis();
-                            keys.focus();
-                        }
-                    }
-                    if root.analysing: Text {
-                        text: root.eval-text;
-                        font-size: 18px;
-                        font-weight: 700;
-                        color: #f0f0f0;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        text: root.analysis-depth;
-                        color: #a0a0a0;
-                        vertical-alignment: center;
-                        wrap: word-wrap;
+                    Rectangle {
                         horizontal-stretch: 1;
                     }
                     Button {
                         text: "Reports…";
-                        horizontal-stretch: 0;
                         clicked => {
                             root.open-error-report();
                             keys.focus();
                         }
                     }
                 }
-                for line in root.analysis-lines: HorizontalLayout {
-                    spacing: 8px;
-                    Text {
-                        text: line.score;
-                        width: 48px;
-                        font-weight: 700;
-                        color: #f0f0f0;
-                    }
-                    Text {
-                        text: line.moves;
-                        color: #c8c8c8;
-                        overflow: elide;
-                        horizontal-stretch: 1;
-                    }
-                }
-                SourcePicker {
-                    source: root.list-source;
-                    has-file: root.has-file;
-                    chosen(source) => {
-                        root.source-chosen(source);
-                        keys.focus();
-                    }
-                }
-                if root.list-source != "file": GameFilters {
-                    player <=> root.filter-player;
-                    colour <=> root.filter-colour;
-                    result <=> root.filter-result;
-                    eco <=> root.filter-eco;
-                    date-from <=> root.filter-date-from;
-                    date-to <=> root.filter-date-to;
-                    speed <=> root.filter-speed;
-                    sort <=> root.filter-sort;
-                    position-on <=> root.filter-position-on;
-                    show-position: root.list-source != "Openings";
-                    changed => { root.filter-changed(); }
-                    position-toggled => {
-                        root.position-toggled();
-                        keys.focus();
-                    }
-                }
                 Text {
-                    text: root.games-status != "" ? root.games-status : "Open a PGN file to list its games.";
+                    text: root.status;
                     wrap: word-wrap;
-                    color: #a0a0a0;
+                    font-size: 15px;
+                    color: #e0e0e0;
                 }
-                if root.list-source == "Openings": ListView {
-                    vertical-stretch: 1;
-                    min-height: 80px;
-                    for row[index] in root.opening-rows: Rectangle {
-                        height: 40px;
-                        background: tree-area.has-hover ? #353535 : transparent;
-                        tree-area := TouchArea {
-                            clicked => {
-                                root.opening-chosen(index);
-                                keys.focus();
-                            }
-                        }
-                        HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            spacing: 8px;
-                            Text {
-                                text: row.san;
-                                width: 56px;
-                                font-weight: 700;
-                                color: #f0f0f0;
-                                vertical-alignment: center;
-                            }
-                            VerticalLayout {
-                                alignment: center;
-                                Text {
-                                    text: row.mine;
-                                    color: #c8c8c8;
-                                    font-size: 11px;
-                                    overflow: elide;
-                                }
-                                Text {
-                                    text: row.masters;
-                                    color: #a0a0a0;
-                                    font-size: 11px;
-                                    overflow: elide;
-                                }
-                            }
-                        }
-                    }
-                }
-                if root.list-source != "Openings": ListView {
-                    vertical-stretch: 1;
-                    min-height: 80px;
-                    for game in root.games: Rectangle {
-                        height: 44px;
-                        background: root.selected-game == game.number ? #4a4a4a : row-area.has-hover ? #353535 : transparent;
-                        row-area := TouchArea {
-                            clicked => {
-                                root.selected-game = game.number;
-                                root.game-chosen(game.number);
-                                keys.focus();
-                            }
-                        }
-                        VerticalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            padding-top: 4px;
-                            padding-bottom: 4px;
-                            Text {
-                                text: game.number + ". " + game.players;
-                                color: #f0f0f0;
-                                overflow: elide;
-                            }
-                            Text {
-                                text: game.details;
-                                color: #a0a0a0;
-                                font-size: 11px;
-                                overflow: elide;
-                            }
-                        }
-                    }
-                }
-                HorizontalLayout {
+
+                // The game page: engine, review, moves and navigation.
+                if root.panel == "game": VerticalLayout {
                     spacing: 8px;
-                    Text {
-                        text: root.game-title != "" ? root.game-title : "Moves";
-                        font-size: 15px;
-                        font-weight: 600;
-                        color: #f0f0f0;
-                        overflow: elide;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                    }
-                    Button {
-                        text: root.reviewing ? "Cancel review" : "Review game";
-                        horizontal-stretch: 0;
-                        clicked => {
-                            root.review-game();
-                            keys.focus();
+                    vertical-stretch: 1;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button {
+                            text: "Flip (F)";
+                            clicked => {
+                                root.flipped = !root.flipped;
+                                keys.focus();
+                            }
+                        }
+                        Button {
+                            text: "New board";
+                            clicked => {
+                                root.reset();
+                                keys.focus();
+                            }
+                        }
+                        Button {
+                            text: root.analysing ? "Stop analysis" : "Analyse (Space)";
+                            clicked => {
+                                root.toggle-analysis();
+                                keys.focus();
+                            }
                         }
                     }
-                }
-                if root.review-status != "": Text {
-                    text: root.review-status;
-                    color: #a0a0a0;
-                    wrap: word-wrap;
-                }
-                ListView {
-                    vertical-stretch: 2;
-                    min-height: 120px;
-                    for line in root.move-lines: HorizontalLayout {
-                        padding-left: 4px + line.indent * 14px;
-                        padding-right: 4px;
-                        if line.comment != "": Text {
-                            text: line.comment;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: "Engine: " + root.engine-status;
+                            color: #a0a0a0;
                             wrap: word-wrap;
-                            color: #9fc59f;
-                            font-italic: true;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
                         }
-                        if line.comment == "": HorizontalLayout {
-                            alignment: start;
-                            spacing: 2px;
-                            for token in line.tokens: Rectangle {
-                                width: label.preferred-width + 8px + (token.eval != "" ? eval-label.preferred-width + 4px : 0);
-                                height: label.preferred-height + 4px;
-                                border-radius: 3px;
-                                background: token.current ? #5a7d9a : token.node >= 0 && area.has-hover ? #404040 : transparent;
-                                label := Text {
-                                    x: 4px;
-                                    text: token.text + ReviewMarks.symbol(token.class);
-                                    color: token.class != "" && token.class != "good" ? ReviewMarks.colour(token.class)
-                                        : token.node < 0 ? #808080 : line.indent > 0 ? #c8c8c8 : #f0f0f0;
-                                    font-weight: line.indent == 0 && token.node >= 0 ? 600 : 400;
-                                }
-                                eval-label := Text {
-                                    x: label.x + label.preferred-width + 4px;
-                                    text: token.eval;
-                                    font-size: 10px;
-                                    color: #8a8a8a;
-                                }
-                                area := TouchArea {
-                                    enabled: token.node >= 0;
-                                    clicked => {
-                                        root.move-clicked(token.node);
+                        if root.engine-missing || root.engine-downloading: Button {
+                            text: root.engine-downloading ? "Downloading…" : "Download Stockfish";
+                            enabled: !root.engine-downloading;
+                            horizontal-stretch: 0;
+                            clicked => {
+                                root.download-engine();
+                                keys.focus();
+                            }
+                        }
+                        Button {
+                            text: "Choose…";
+                            horizontal-stretch: 0;
+                            clicked => {
+                                root.choose-engine();
+                                keys.focus();
+                            }
+                        }
+                    }
+                    if root.analysing: HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: root.eval-text;
+                            font-size: 18px;
+                            font-weight: 700;
+                            color: #f0f0f0;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: root.analysis-depth;
+                            color: #a0a0a0;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                    for line in root.analysis-lines: HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: line.score;
+                            width: 48px;
+                            font-weight: 700;
+                            color: #f0f0f0;
+                        }
+                        Text {
+                            text: line.moves;
+                            color: #c8c8c8;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: root.game-title != "" ? root.game-title : "Moves";
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: #f0f0f0;
+                            overflow: elide;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        Button {
+                            text: root.reviewing ? "Cancel review" : "Review game";
+                            horizontal-stretch: 0;
+                            clicked => {
+                                root.review-game();
+                                keys.focus();
+                            }
+                        }
+                    }
+                    if root.review-status != "": Text {
+                        text: root.review-status;
+                        color: #a0a0a0;
+                        wrap: word-wrap;
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        min-height: 120px;
+                        background: #262626;
+                        border-radius: 4px;
+                        ListView {
+                            for line[row] in root.move-lines: VerticalLayout {
+                                if line.indent == 0 && line.comment == "": MoveRow {
+                                    tokens: line.tokens;
+                                    shaded: mod(row, 2) == 1;
+                                    clicked(node) => {
+                                        root.move-clicked(node);
                                         keys.focus();
+                                    }
+                                }
+                                if line.indent > 0 || line.comment != "": HorizontalLayout {
+                                    padding-left: 8px + line.indent * 14px;
+                                    padding-right: 6px;
+                                    padding-top: 2px;
+                                    padding-bottom: 2px;
+                                    if line.comment != "": Text {
+                                        text: line.comment;
+                                        wrap: word-wrap;
+                                        color: #9fc59f;
+                                        font-italic: true;
+                                    }
+                                    if line.comment == "": HorizontalLayout {
+                                        alignment: start;
+                                        spacing: 2px;
+                                        for token in line.tokens: Rectangle {
+                                            width: label.preferred-width + 8px;
+                                            height: label.preferred-height + 4px;
+                                            border-radius: 3px;
+                                            background: token.current ? #5a7d9a : token.node >= 0 && area.has-hover ? #404040 : transparent;
+                                            label := Text {
+                                                x: 4px;
+                                                text: token.text + ReviewMarks.symbol(token.class);
+                                                color: token.class != "" && token.class != "good" ? ReviewMarks.colour(token.class)
+                                                    : token.node < 0 ? #808080 : #c8c8c8;
+                                            }
+                                            area := TouchArea {
+                                                enabled: token.node >= 0;
+                                                clicked => {
+                                                    root.move-clicked(token.node);
+                                                    keys.focus();
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                    if root.explanation != "": ExplanationPanel {
+                        class: root.explanation-class;
+                        text: root.explanation;
+                        engine-line: root.engine-line;
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        NavButton {
+                            kind: "start";
+                            clicked => {
+                                root.navigate("start");
+                                keys.focus();
+                            }
+                        }
+                        NavButton {
+                            kind: "back";
+                            clicked => {
+                                root.navigate("back");
+                                keys.focus();
+                            }
+                        }
+                        NavButton {
+                            kind: "forward";
+                            clicked => {
+                                root.navigate("forward");
+                                keys.focus();
+                            }
+                        }
+                        NavButton {
+                            kind: "end";
+                            clicked => {
+                                root.navigate("end");
+                                keys.focus();
+                            }
+                        }
+                    }
                 }
-                if root.explanation != "": ExplanationPanel {
-                    class: root.explanation-class;
-                    text: root.explanation;
-                    engine-line: root.engine-line;
-                }
-                HorizontalLayout {
-                    spacing: 4px;
-                    Button {
-                        text: "|<";
-                        clicked => {
-                            root.navigate("start");
+
+                // The database page: imports, the list's source and filters,
+                // and the games or the opening tree.
+                if root.panel == "database": VerticalLayout {
+                    spacing: 8px;
+                    vertical-stretch: 1;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button {
+                            text: "Open PGN…";
+                            horizontal-stretch: 0;
+                            clicked => {
+                                root.open-pgn();
+                                keys.focus();
+                            }
+                        }
+                        Button {
+                            text: root.importing ? "Stop import" : root.list-source == "Masters" ? "Import into Masters…" : "Import into My games…";
+                            horizontal-stretch: 1;
+                            clicked => {
+                                root.import-pgn();
+                                keys.focus();
+                            }
+                        }
+                    }
+                    Text {
+                        text: "Databases: " + root.database-status;
+                        color: #a0a0a0;
+                        wrap: word-wrap;
+                    }
+                    if root.import-status != "": Text {
+                        text: root.import-status;
+                        color: #c8c8c8;
+                        wrap: word-wrap;
+                    }
+                    SourcePicker {
+                        source: root.list-source;
+                        has-file: root.has-file;
+                        chosen(source) => {
+                            root.source-chosen(source);
                             keys.focus();
                         }
                     }
-                    Button {
-                        text: "<";
-                        clicked => {
-                            root.navigate("back");
+                    if root.list-source != "file": GameFilters {
+                        player <=> root.filter-player;
+                        colour <=> root.filter-colour;
+                        result <=> root.filter-result;
+                        eco <=> root.filter-eco;
+                        date-from <=> root.filter-date-from;
+                        date-to <=> root.filter-date-to;
+                        speed <=> root.filter-speed;
+                        sort <=> root.filter-sort;
+                        position-on <=> root.filter-position-on;
+                        show-position: root.list-source != "Openings";
+                        changed => { root.filter-changed(); }
+                        position-toggled => {
+                            root.position-toggled();
                             keys.focus();
                         }
                     }
-                    Button {
-                        text: ">";
-                        clicked => {
-                            root.navigate("forward");
-                            keys.focus();
+                    Text {
+                        text: root.games-status != "" ? root.games-status : "Open a PGN file to list its games.";
+                        wrap: word-wrap;
+                        color: #a0a0a0;
+                    }
+                    if root.list-source == "Openings": ListView {
+                        vertical-stretch: 1;
+                        min-height: 80px;
+                        for row[index] in root.opening-rows: Rectangle {
+                            height: 40px;
+                            background: tree-area.has-hover ? #353535 : transparent;
+                            tree-area := TouchArea {
+                                clicked => {
+                                    root.opening-chosen(index);
+                                    keys.focus();
+                                }
+                            }
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                spacing: 8px;
+                                Text {
+                                    text: row.san;
+                                    width: 56px;
+                                    font-weight: 700;
+                                    color: #f0f0f0;
+                                    vertical-alignment: center;
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Text {
+                                        text: row.mine;
+                                        color: #c8c8c8;
+                                        font-size: 11px;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: row.masters;
+                                        color: #a0a0a0;
+                                        font-size: 11px;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
                         }
                     }
-                    Button {
-                        text: ">|";
-                        clicked => {
-                            root.navigate("end");
-                            keys.focus();
+                    if root.list-source != "Openings": ListView {
+                        vertical-stretch: 1;
+                        min-height: 80px;
+                        for game in root.games: Rectangle {
+                            height: 44px;
+                            background: root.selected-game == game.number ? #4a4a4a : row-area.has-hover ? #353535 : transparent;
+                            row-area := TouchArea {
+                                clicked => {
+                                    root.selected-game = game.number;
+                                    root.panel = "game";
+                                    root.game-chosen(game.number);
+                                    keys.focus();
+                                }
+                            }
+                            VerticalLayout {
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                padding-top: 4px;
+                                padding-bottom: 4px;
+                                Text {
+                                    text: game.number + ". " + game.players;
+                                    color: #f0f0f0;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: game.details;
+                                    color: #a0a0a0;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                }
+                            }
                         }
                     }
                 }
