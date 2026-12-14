@@ -3,11 +3,22 @@
 //! Chal's data folder.
 
 use std::cell::RefCell;
+use std::fs::File;
+use std::io::BufReader;
+use std::ops::ControlFlow;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use chal_db::Database;
+use chal_db::{Database, DbError, ImportProgress, ImportReport};
+use slint::ComponentHandle;
 
 use crate::settings::databases_dir;
 use crate::ui::MainWindow;
+
+/// Skipped games named in the import message; the rest are in the log file.
+const ERRORS_SHOWN: usize = 2;
+const ERROR_LOG: &str = "import-errors.log";
 
 /// The databases every user starts with: display name and file name.
 const DEFAULTS: [(&str, &str); 2] = [
@@ -22,6 +33,8 @@ pub struct OpenDatabase {
 
 thread_local! {
     static OPEN: RefCell<Vec<OpenDatabase>> = const { RefCell::new(Vec::new()) };
+    /// Set while an import runs; storing true asks it to stop.
+    static IMPORT_CANCEL: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
 }
 
 /// Opens (creating if needed) the default databases and shows them in the
@@ -51,6 +64,149 @@ pub fn open_defaults(window: &MainWindow) {
     OPEN.with(|open| *open.borrow_mut() = opened);
 }
 
+/// Starts an import into My games, or stops the one running.
+pub fn import_clicked(window: &MainWindow) {
+    if let Some(cancel) = IMPORT_CANCEL.with(|c| c.borrow().clone()) {
+        cancel.store(true, Ordering::Relaxed);
+        window.set_import_status("Stopping the import…".into());
+        return;
+    }
+    let Some(target) = OPEN.with(|open| {
+        let open = open.borrow();
+        open.first()
+            .and_then(|entry| entry.db.path().map(|path| (entry.name, path.to_path_buf())))
+    }) else {
+        window.set_import_status("My games is not open, so there is nowhere to import to.".into());
+        return;
+    };
+    let file = rfd::FileDialog::new()
+        .add_filter("PGN files", &["pgn"])
+        .add_filter("All files", &["*"])
+        .pick_file();
+    if let Some(source) = file {
+        start_import(window, target, source);
+    }
+}
+
+fn start_import(window: &MainWindow, (name, db_path): (&'static str, PathBuf), source: PathBuf) {
+    let cancel = Arc::new(AtomicBool::new(false));
+    IMPORT_CANCEL.with(|c| *c.borrow_mut() = Some(Arc::clone(&cancel)));
+    window.set_importing(true);
+    window.set_import_status(format!("Importing into {name}…").into());
+    let weak = window.as_weak();
+    std::thread::spawn(move || {
+        let outcome = import_file(&db_path, &source, &cancel, |progress, total| {
+            let text = progress_text(name, progress, total);
+            let _ = weak.upgrade_in_event_loop(move |window| {
+                if window.get_importing() {
+                    window.set_import_status(text.into());
+                }
+            });
+        });
+        let log = db_path.with_file_name(ERROR_LOG);
+        let text = match outcome {
+            Ok(report) => {
+                let logged = write_error_log(&log, &source, &report).is_ok();
+                report_text(name, &report, logged.then_some(log.as_path()))
+            }
+            Err(error) => format!("Import into {name} failed: {error}"),
+        };
+        let _ = weak.upgrade_in_event_loop(move |window| {
+            IMPORT_CANCEL.with(|c| *c.borrow_mut() = None);
+            window.set_importing(false);
+            window.set_import_status(text.into());
+            refresh_status(&window);
+        });
+    });
+}
+
+fn import_file(
+    db_path: &Path,
+    source: &Path,
+    cancel: &AtomicBool,
+    mut on_progress: impl FnMut(ImportProgress, u64),
+) -> Result<ImportReport, DbError> {
+    let file = File::open(source)?;
+    let total = file.metadata().map_or(0, |meta| meta.len());
+    let mut db = Database::open(db_path)?;
+    db.import_pgn(BufReader::new(file), |progress| {
+        on_progress(progress, total);
+        if cancel.load(Ordering::Relaxed) {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    })
+}
+
+fn refresh_status(window: &MainWindow) {
+    let status = OPEN.with(|open| describe(&open.borrow()));
+    window.set_database_status(status.into());
+}
+
+fn progress_text(name: &str, progress: ImportProgress, total: u64) -> String {
+    let games = plural(progress.games, "game");
+    if total == 0 {
+        return format!("Importing into {name}: {games} read…");
+    }
+    let percent = (progress.bytes.min(total) * 100) / total;
+    format!("Importing into {name}: {games} read ({percent}%)…")
+}
+
+fn report_text(name: &str, report: &ImportReport, log: Option<&Path>) -> String {
+    let verb = if report.cancelled {
+        "Stopped. Imported"
+    } else {
+        "Imported"
+    };
+    let mut text = format!("{verb} {} into {name}", plural(report.added, "game"));
+    let mut extras = Vec::new();
+    if report.duplicates > 0 {
+        extras.push(format!("{} already there", report.duplicates));
+    }
+    if !report.skipped.is_empty() {
+        extras.push(format!("{} skipped", report.skipped.len()));
+    }
+    if !extras.is_empty() {
+        text = format!("{text} ({})", extras.join(", "));
+    }
+    text.push('.');
+    for error in report.skipped.iter().take(ERRORS_SHOWN) {
+        text.push_str(&format!(" Game {}: {}.", error.number, error.reason));
+    }
+    if let (Some(log), false) = (log, report.skipped.is_empty()) {
+        text.push_str(&format!(
+            " Every skipped game is listed in {}.",
+            log.display()
+        ));
+    }
+    text
+}
+
+/// Writes the skipped games of the last import, one per line. An import
+/// with nothing skipped removes the old log so it never misleads.
+fn write_error_log(log: &Path, source: &Path, report: &ImportReport) -> std::io::Result<()> {
+    if report.skipped.is_empty() {
+        return match std::fs::remove_file(log) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        };
+    }
+    let mut text = format!("Skipped games from {}\n", source.display());
+    for error in &report.skipped {
+        text.push_str(&format!("{error}\n"));
+    }
+    std::fs::write(log, text)
+}
+
+fn plural(count: usize, noun: &str) -> String {
+    if count == 1 {
+        format!("1 {noun}")
+    } else {
+        format!("{count} {noun}s")
+    }
+}
+
 fn describe(open: &[OpenDatabase]) -> String {
     open.iter()
         .map(|entry| summary(entry.name, entry.db.game_count().ok()))
@@ -69,6 +225,46 @@ fn summary(name: &str, games: Option<u64>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn import_reports_read_plainly() {
+        let mut report = ImportReport {
+            added: 120,
+            duplicates: 3,
+            ..ImportReport::default()
+        };
+        assert_eq!(
+            report_text("My games", &report, None),
+            "Imported 120 games into My games (3 already there)."
+        );
+        report.skipped.push(chal_db::GameError {
+            number: 7,
+            reason: "illegal move Ke9".into(),
+        });
+        report.cancelled = true;
+        let text = report_text("My games", &report, Some(Path::new("/d/import-errors.log")));
+        assert_eq!(
+            text,
+            "Stopped. Imported 120 games into My games (3 already there, 1 skipped). \
+             Game 7: illegal move Ke9. Every skipped game is listed in /d/import-errors.log."
+        );
+    }
+
+    #[test]
+    fn progress_shows_a_percentage_when_the_size_is_known() {
+        let progress = ImportProgress {
+            games: 500,
+            bytes: 250,
+        };
+        assert_eq!(
+            progress_text("Masters", progress, 1000),
+            "Importing into Masters: 500 games read (25%)…"
+        );
+        assert_eq!(
+            progress_text("Masters", progress, 0),
+            "Importing into Masters: 500 games read…"
+        );
+    }
 
     #[test]
     fn summaries_count_games() {

@@ -108,6 +108,9 @@ export component MainWindow inherits Window {
     // Which engine Chal uses, or why there is none.
     in property <string> engine-status;
     in property <string> database-status;
+    in property <string> import-status;
+    in property <bool> importing;
+    callback import-pgn();
     in property <bool> analysing;
     // White's winning chances, 0 to 100, for the eval bar.
     in property <float> eval-percent: 50;
@@ -286,9 +289,27 @@ export component MainWindow inherits Window {
                         }
                     }
                 }
-                Text {
-                    text: "Databases: " + root.database-status;
-                    color: #a0a0a0;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: "Databases: " + root.database-status;
+                        color: #a0a0a0;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Button {
+                        text: root.importing ? "Stop import" : "Import PGN…";
+                        horizontal-stretch: 0;
+                        clicked => {
+                            root.import-pgn();
+                            keys.focus();
+                        }
+                    }
+                }
+                if root.import-status != "": Text {
+                    text: root.import-status;
+                    color: #c8c8c8;
                     wrap: word-wrap;
                 }
                 HorizontalLayout {

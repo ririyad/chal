@@ -1,0 +1,28 @@
+[Event "Casual game"]
+[Site "Dhaka"]
+[Date "2026.12.01"]
+[Round "1"]
+[White "Rashed"]
+[Black "Friend"]
+[Result "1-0"]
+[WhiteElo "1650"]
+[BlackElo "1580"]
+[ECO "C20"]
+
+1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6?? { Scholar's mate. } 4. Qxf7# 1-0
+
+[Event "Broken game"]
+[White "A"]
+[Black "B"]
+[Result "*"]
+
+1. e4 e5 2. Ke2 Ke7 3. Qxh8 *
+
+[Event "From a position"]
+[White "Study"]
+[Black "Study"]
+[Result "1/2-1/2"]
+[SetUp "1"]
+[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]
+
+1. e4 (1. e3 Kd7) Kd7 2. Kd2 1/2-1/2

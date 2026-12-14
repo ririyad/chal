@@ -733,6 +733,8 @@ dependencies = [
 name = "chal-db"
 version = "0.2.0"
 dependencies = [
+ "chal-core",
+ "chal-pgn",
  "rusqlite",
  "tempfile",
  "thiserror 2.0.21",

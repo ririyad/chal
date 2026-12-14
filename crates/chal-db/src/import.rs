@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Streaming PGN import: games are read one at a time, written in batched
+//! transactions, de-duplicated by content hash, and broken games are
+//! reported and skipped.
+
+use std::cell::Cell;
+use std::io::{self, Read};
+use std::ops::ControlFlow;
+use std::rc::Rc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use chal_core::Game;
+use chal_pgn::{GameError, read_games, write_game};
+use rusqlite::{Connection, params};
+
+use crate::{Database, Result};
+
+/// Games written per transaction. Large enough that SQLite's per-commit
+/// cost disappears, small enough that progress shows often.
+const BATCH: usize = 500;
+
+/// How far an import has got, reported after every batch.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ImportProgress {
+    /// Games read so far, broken ones included.
+    pub games: usize,
+    /// Bytes of the source read so far, for a percentage of the file size.
+    pub bytes: u64,
+}
+
+/// What an import did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ImportReport {
+    pub added: usize,
+    /// Games already in the database, by content hash.
+    pub duplicates: usize,
+    /// Games that could not be read, with their number and reason.
+    pub skipped: Vec<GameError>,
+    /// True when the progress callback asked to stop. Games already added
+    /// stay in the database.
+    pub cancelled: bool,
+}
+
+impl Database {
+    /// Imports every game in `source` as source `pgn`. `progress` runs after
+    /// each batch and can stop the import by returning `Break`.
+    pub fn import_pgn<R: Read>(
+        &mut self,
+        source: R,
+        mut progress: impl FnMut(ImportProgress) -> ControlFlow<()>,
+    ) -> Result<ImportReport> {
+        let bytes = Rc::new(Cell::new(0));
+        let mut games = read_games(CountingReader {
+            inner: source,
+            count: Rc::clone(&bytes),
+        })
+        .peekable();
+        let mut report = ImportReport::default();
+        let mut read = 0;
+        while games.peek().is_some() {
+            let tx = self.conn.transaction()?;
+            for item in games.by_ref().take(BATCH) {
+                read += 1;
+                match item? {
+                    Ok(game) => {
+                        if insert_game(&tx, &game, "pgn", None)? {
+                            report.added += 1;
+                        } else {
+                            report.duplicates += 1;
+                        }
+                    }
+                    Err(error) => report.skipped.push(error),
+                }
+            }
+            tx.commit()?;
+            let now = ImportProgress {
+                games: read,
+                bytes: bytes.get(),
+            };
+            if progress(now).is_break() {
+                report.cancelled = true;
+                break;
+            }
+        }
+        Ok(report)
+    }
+}
+
+/// Adds `game` unless a game with the same content hash (or the same source
+/// id) is already there. Returns whether it was added.
+pub(crate) fn insert_game(
+    conn: &Connection,
+    game: &Game,
+    source: &str,
+    source_id: Option<&str>,
+) -> Result<bool> {
+    let tag = |name| game.tag(name).unwrap_or_default();
+    let elo = |name| game.tag(name).and_then(|value| value.parse::<i64>().ok());
+    let changed = conn.execute(
+        "INSERT OR IGNORE INTO games (source, source_id, white, black, white_elo, black_elo,
+             result, date, event, site, round, eco, opening, time_control, termination,
+             ply_count, pgn, imported_at, content_hash)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
+        params![
+            source,
+            source_id,
+            tag("White"),
+            tag("Black"),
+            elo("WhiteElo"),
+            elo("BlackElo"),
+            game.tag("Result").unwrap_or("*"),
+            tag("Date"),
+            tag("Event"),
+            tag("Site"),
+            tag("Round"),
+            tag("ECO"),
+            tag("Opening"),
+            tag("TimeControl"),
+            tag("Termination"),
+            i64::try_from(main_line(game).count()).unwrap_or(i64::MAX),
+            write_game(game),
+            unix_now(),
+            content_hash(game),
+        ],
+    )?;
+    Ok(changed > 0)
+}
+
+fn main_line(game: &Game) -> impl Iterator<Item = &str> {
+    std::iter::successors(game.next(Game::ROOT), |&id| game.next(id)).filter_map(|id| {
+        game.node(id)
+            .played
+            .as_ref()
+            .map(|played| played.san.as_str())
+    })
+}
+
+/// Identifies a game by who played it, when, from where and its main-line
+/// moves, so the same game from a file and from a sync matches even when
+/// comments, clocks or other tags differ. FNV-1a, because the hash is stored
+/// and must not change between Rust versions.
+pub fn content_hash(game: &Game) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut feed = |text: &str| {
+        for byte in text.bytes().chain([0x1f]) {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    for name in ["White", "Black", "Date"] {
+        feed(game.tag(name).unwrap_or_default());
+    }
+    feed(&game.start().fen());
+    for san in main_line(game) {
+        feed(san);
+    }
+    format!("{hash:016x}")
+}
+
+fn unix_now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX)
+        })
+}
+
+struct CountingReader<R> {
+    inner: R,
+    count: Rc<Cell<u64>>,
+}
+
+impl<R: Read> Read for CountingReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let read = self.inner.read(buf)?;
+        self.count.set(self.count.get() + read as u64);
+        Ok(read)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const THREE: &str = include_str!("../tests/fixtures/three_games.pgn");
+
+    fn import(db: &mut Database, pgn: &str) -> ImportReport {
+        db.import_pgn(pgn.as_bytes(), |_| ControlFlow::Continue(()))
+            .unwrap()
+    }
+
+    #[test]
+    fn imports_good_games_and_reports_broken_ones() {
+        let mut db = Database::open_in_memory().unwrap();
+        let report = import(&mut db, THREE);
+        assert_eq!(report.added, 2);
+        assert_eq!(report.duplicates, 0);
+        assert_eq!(report.skipped.len(), 1);
+        assert_eq!(report.skipped[0].number, 2);
+        assert!(!report.cancelled);
+        assert_eq!(db.game_count().unwrap(), 2);
+    }
+
+    #[test]
+    fn stores_tags_length_and_the_full_pgn() {
+        let mut db = Database::open_in_memory().unwrap();
+        import(&mut db, THREE);
+        let (white, elo, result, eco, plies, pgn): (String, i64, String, String, i64, String) = db
+            .conn
+            .query_row(
+                "SELECT white, white_elo, result, eco, ply_count, pgn FROM games WHERE id = 1",
+                [],
+                |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                    ))
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            (white.as_str(), elo, result.as_str(), eco.as_str(), plies),
+            ("Rashed", 1650, "1-0", "C20", 7)
+        );
+        assert!(pgn.contains("Nf6 $4"), "{pgn}");
+        assert!(pgn.contains("{ Scholar's mate. }"), "{pgn}");
+    }
+
+    #[test]
+    fn importing_twice_adds_nothing_new() {
+        let mut db = Database::open_in_memory().unwrap();
+        import(&mut db, THREE);
+        let again = import(&mut db, THREE);
+        assert_eq!((again.added, again.duplicates), (0, 2));
+        assert_eq!(db.game_count().unwrap(), 2);
+    }
+
+    #[test]
+    fn the_hash_ignores_comments_but_not_moves() {
+        let read = |pgn: &str| read_games(pgn.as_bytes()).next().unwrap().unwrap().unwrap();
+        let plain = read("[White \"A\"]\n\n1. e4 e5 *");
+        let commented = read("[White \"A\"]\n[Event \"x\"]\n\n1. e4 { hi } e5 $1 *");
+        let other = read("[White \"A\"]\n\n1. e4 c5 *");
+        assert_eq!(content_hash(&plain), content_hash(&commented));
+        assert_ne!(content_hash(&plain), content_hash(&other));
+    }
+
+    #[test]
+    fn reports_progress_in_batches_and_can_stop() {
+        let game = |n: usize| format!("[White \"P{n}\"]\n\n1. e4 *\n\n");
+        let pgn: String = (0..BATCH + 10).map(game).collect();
+        let mut db = Database::open_in_memory().unwrap();
+        let mut seen = Vec::new();
+        let report = db
+            .import_pgn(pgn.as_bytes(), |progress| {
+                seen.push(progress);
+                ControlFlow::Break(())
+            })
+            .unwrap();
+        assert!(report.cancelled);
+        assert_eq!(report.added, BATCH);
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].games, BATCH);
+        assert!(seen[0].bytes > 0);
+        assert_eq!(db.game_count().unwrap(), BATCH as u64);
+    }
+}
