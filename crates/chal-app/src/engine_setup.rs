@@ -4,7 +4,9 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use chal_engine::{FoundEngine, find_stockfish, verify};
+use chal_engine::{
+    FoundEngine, STOCKFISH_RELEASE, StockfishAsset, download_stockfish, find_stockfish, verify,
+};
 use slint::{ComponentHandle, Weak};
 
 use crate::settings::{Settings, engines_dir};
@@ -29,12 +31,71 @@ pub fn detect_at_startup(window: &MainWindow) {
             .or_else(|| find_stockfish(&engines_dir().into_iter().collect::<Vec<_>>()));
         match found {
             Some(engine) => use_engine(&weak, engine),
-            None => show(
+            None => show_missing(&weak, no_engine_text()),
+        }
+    });
+}
+
+/// What to say when no engine was found, depending on whether Chal can
+/// download one for this computer.
+fn no_engine_text() -> String {
+    if StockfishAsset::for_this_computer().is_some() {
+        "No Stockfish found. Download it with one click, or choose its file.".into()
+    } else {
+        "No Stockfish found. Install it, then choose its file.".into()
+    }
+}
+
+/// Downloads Stockfish from its official releases into Chal's data folder,
+/// on a worker thread, and uses it once it answers `uci`.
+pub fn download(window: &MainWindow) {
+    let Some(dir) = engines_dir() else {
+        window.set_engine_status("There is no data folder to download Stockfish into.".into());
+        return;
+    };
+    window.set_engine_downloading(true);
+    window.set_engine_status(
+        format!("Downloading Stockfish ({STOCKFISH_RELEASE}) from GitHub…").into(),
+    );
+    let weak = window.as_weak();
+    std::thread::spawn(move || {
+        let mut shown_mb = u64::MAX;
+        let result = download_stockfish(&dir, |received, total| {
+            let mb = received / 1_000_000;
+            if mb != shown_mb {
+                shown_mb = mb;
+                show(&weak, progress_text(received, total));
+            }
+        });
+        let finished = weak.clone();
+        let _ = finished.upgrade_in_event_loop(|window| window.set_engine_downloading(false));
+        match result {
+            Ok(engine) => {
+                let source =
+                    format!("downloaded from the official Stockfish release {STOCKFISH_RELEASE}");
+                use_engine_noting(&weak, engine, &source);
+            }
+            Err(err) => show_missing(
                 &weak,
-                "No Stockfish found. Install it or choose its file.".into(),
+                format!("Download failed: {err}. Try again, or choose an engine file."),
             ),
         }
     });
+}
+
+fn progress_text(received: u64, total: Option<u64>) -> String {
+    let mb = |bytes: u64| bytes / 1_000_000;
+    match total {
+        Some(total) if total > 0 => format!(
+            "Downloading Stockfish ({STOCKFISH_RELEASE}) from GitHub: {} of {} MB…",
+            mb(received),
+            mb(total)
+        ),
+        _ => format!(
+            "Downloading Stockfish ({STOCKFISH_RELEASE}) from GitHub: {} MB…",
+            mb(received)
+        ),
+    }
 }
 
 /// Asks for an engine file, then checks it in the background.
@@ -53,12 +114,29 @@ pub fn choose_file(window: &MainWindow) {
 fn check_chosen(weak: &Weak<MainWindow>, path: PathBuf) {
     match verify(&path) {
         Ok(engine) => use_engine(weak, engine),
-        Err(err) => show(weak, format!("Can't use {}: {err}.", path.display())),
+        Err(err) => {
+            let status = format!("Can't use {}: {err}.", path.display());
+            if engine_path().is_some() {
+                show(weak, status);
+            } else {
+                show_missing(weak, status);
+            }
+        }
     }
 }
 
 fn use_engine(weak: &Weak<MainWindow>, engine: FoundEngine) {
-    let status = format!("{} ({})", engine.name, engine.path.display());
+    use_engine_noting(weak, engine, "");
+}
+
+/// Uses `engine`, saving the choice; `note` (such as where it came from)
+/// is added to the status line.
+fn use_engine_noting(weak: &Weak<MainWindow>, engine: FoundEngine, note: &str) {
+    let status = if note.is_empty() {
+        format!("{} ({})", engine.name, engine.path.display())
+    } else {
+        format!("{}, {note} ({})", engine.name, engine.path.display())
+    };
     if let Ok(mut current) = ENGINE_PATH.lock() {
         *current = Some(engine.path.clone());
     }
@@ -75,6 +153,32 @@ fn use_engine(weak: &Weak<MainWindow>, engine: FoundEngine) {
 
 fn show(weak: &Weak<MainWindow>, status: String) {
     let _ = weak.upgrade_in_event_loop(move |window| {
+        window.set_engine_missing(false);
         window.set_engine_status(status.into());
     });
+}
+
+/// Shows `status` and offers the download button.
+fn show_missing(weak: &Weak<MainWindow>, status: String) {
+    let _ = weak.upgrade_in_event_loop(move |window| {
+        window.set_engine_missing(StockfishAsset::for_this_computer().is_some());
+        window.set_engine_status(status.into());
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_counts_megabytes() {
+        assert_eq!(
+            progress_text(34_500_000, Some(81_388_977)),
+            format!("Downloading Stockfish ({STOCKFISH_RELEASE}) from GitHub: 34 of 81 MB…")
+        );
+        assert_eq!(
+            progress_text(2_000_000, None),
+            format!("Downloading Stockfish ({STOCKFISH_RELEASE}) from GitHub: 2 MB…")
+        );
+    }
 }
