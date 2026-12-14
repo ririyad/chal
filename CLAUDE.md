@@ -249,7 +249,7 @@ lands.
 **M6: Reports**
 - [x] 6.1 Opening stats tree with My games vs Masters comparison.
 - [x] 6.2 Error report across a selection of games.
-- [ ] 6.3 Style profile.
+- [x] 6.3 Style profile.
 
 **M7: Release**
 - [ ] 7.1 App icon, About box, licenses screen for dependencies.
@@ -425,3 +425,11 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   that player's moves count. "Error report…" opens a second window for My
   games; clicking an entry opens that game on the board at the error.
   `Database::game` reads a stored game).
+- 2026-12-14: M6.3 done (`chal-analysis::style_profile` reads the newest
+  50 games in My games of the player named in the Player box (with the
+  other filters) and measures how they win (endgame or earlier, by mate),
+  checks and captures per game, castling side, average length, opening
+  variety (distinct first two moves), and from reviewed games sound
+  sacrifices (2+ material down after their next move, by a move judged
+  best or good) and accuracy by phase, each with a plain-English reading.
+  "Error report…" became "Reports…": one window with Errors and Style).

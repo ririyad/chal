@@ -6,11 +6,12 @@ mod board_state;
 mod databases;
 mod db_list;
 mod engine_setup;
-mod error_report;
+
 mod game_list;
 mod move_list;
 mod openings;
 mod pieces;
+mod reports;
 mod review;
 mod settings;
 
@@ -154,7 +155,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let weak = window.as_weak();
     window.on_open_error_report(move || {
         if let Some(window) = weak.upgrade() {
-            error_report::open(&window);
+            reports::open(&window);
         }
     });
     let weak = window.as_weak();

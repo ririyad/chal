@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The error report window. Layout and bindings only; Rust counts.
+// The reports window: the error report and the style profile. Layout and
+// bindings only; Rust counts.
 
 import { Button, ListView } from "std-widgets.slint";
 import { ReviewMarks } from "review.slint";
@@ -17,6 +18,13 @@ export struct ReportEntry {
     title: string,
     detail: string,
     class: string,
+}
+
+// One measure of the style profile.
+export struct StyleRow {
+    name: string,
+    value: string,
+    reading: string,
 }
 
 component CountTable inherits VerticalLayout {
@@ -54,11 +62,13 @@ component CountTable inherits VerticalLayout {
 }
 
 export component ReportWindow inherits Window {
-    title: "Chal: error report";
+    title: "Chal: reports";
     preferred-width: 760px;
     preferred-height: 640px;
     background: #2b2b2b;
 
+    // "errors" or "style".
+    in-out property <string> mode: "errors";
     in property <string> heading;
     in property <string> summary;
     in property <[ReportCount]> phases;
@@ -66,80 +76,148 @@ export component ReportWindow inherits Window {
     in property <[ReportCount]> clocks;
     in property <[ReportCount]> tags;
     in property <[ReportEntry]> entries;
+    in property <string> style-heading;
+    in property <string> style-summary;
+    in property <[StyleRow]> style-rows;
     callback entry-clicked(int);
     callback refresh();
 
-    HorizontalLayout {
+    VerticalLayout {
         padding: 16px;
-        spacing: 20px;
-        VerticalLayout {
-            width: 300px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button {
+                text: "Errors";
+                checkable: true;
+                checked: root.mode == "errors";
+                clicked => { root.mode = "errors"; }
+            }
+            Button {
+                text: "Style";
+                checkable: true;
+                checked: root.mode == "style";
+                clicked => { root.mode = "style"; }
+            }
+            Button {
+                text: "Count again";
+                clicked => { root.refresh(); }
+            }
+        }
+        if root.mode == "errors": HorizontalLayout {
+            spacing: 20px;
+            VerticalLayout {
+                width: 300px;
+                spacing: 12px;
+                Text {
+                    text: root.heading;
+                    font-size: 18px;
+                    font-weight: 700;
+                    color: #f0f0f0;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.summary;
+                    color: #a0a0a0;
+                    wrap: word-wrap;
+                }
+                CountTable {
+                    title: "By phase";
+                    rows: root.phases;
+                }
+                CountTable {
+                    title: "By colour";
+                    rows: root.colours;
+                }
+                if root.clocks.length > 0: CountTable {
+                    title: "By time left";
+                    rows: root.clocks;
+                }
+                CountTable {
+                    title: "What went wrong";
+                    rows: root.tags;
+                }
+                Rectangle { }
+            }
+            VerticalLayout {
+                spacing: 8px;
+                Text {
+                    text: "Every error (click to open it on the board)";
+                    font-weight: 600;
+                    color: #f0f0f0;
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for entry[index] in root.entries: Rectangle {
+                        height: 44px;
+                        background: area.has-hover ? #353535 : transparent;
+                        area := TouchArea {
+                            clicked => { root.entry-clicked(index); }
+                        }
+                        VerticalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            padding-top: 4px;
+                            padding-bottom: 4px;
+                            Text {
+                                text: entry.title + ReviewMarks.symbol(entry.class);
+                                color: ReviewMarks.colour(entry.class);
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: entry.detail;
+                                color: #a0a0a0;
+                                font-size: 11px;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if root.mode == "style": VerticalLayout {
             spacing: 12px;
             Text {
-                text: root.heading;
+                text: root.style-heading;
                 font-size: 18px;
                 font-weight: 700;
                 color: #f0f0f0;
                 wrap: word-wrap;
             }
             Text {
-                text: root.summary;
+                text: root.style-summary;
                 color: #a0a0a0;
                 wrap: word-wrap;
             }
-            Button {
-                text: "Count again";
-                clicked => { root.refresh(); }
-            }
-            CountTable {
-                title: "By phase";
-                rows: root.phases;
-            }
-            CountTable {
-                title: "By colour";
-                rows: root.colours;
-            }
-            if root.clocks.length > 0: CountTable {
-                title: "By time left";
-                rows: root.clocks;
-            }
-            CountTable {
-                title: "What went wrong";
-                rows: root.tags;
-            }
-            Rectangle { }
-        }
-        VerticalLayout {
-            spacing: 8px;
-            Text {
-                text: "Every error (click to open it on the board)";
-                font-weight: 600;
-                color: #f0f0f0;
-            }
             ListView {
                 vertical-stretch: 1;
-                for entry[index] in root.entries: Rectangle {
-                    height: 44px;
-                    background: area.has-hover ? #353535 : transparent;
-                    area := TouchArea {
-                        clicked => { root.entry-clicked(index); }
-                    }
-                    VerticalLayout {
-                        padding-left: 8px;
-                        padding-right: 8px;
-                        padding-top: 4px;
-                        padding-bottom: 4px;
+                for row in root.style-rows: VerticalLayout {
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        spacing: 12px;
                         Text {
-                            text: entry.title + ReviewMarks.symbol(entry.class);
-                            color: ReviewMarks.colour(entry.class);
+                            text: row.name;
+                            width: 160px;
                             font-weight: 600;
-                            overflow: elide;
+                            color: #f0f0f0;
                         }
                         Text {
-                            text: entry.detail;
+                            text: row.value;
+                            color: #e0e0e0;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-left: 172px;
+                        Text {
+                            text: row.reading;
                             color: #a0a0a0;
-                            font-size: 11px;
-                            overflow: elide;
+                            wrap: word-wrap;
                         }
                     }
                 }

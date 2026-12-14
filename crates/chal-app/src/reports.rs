@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The error report window: counts the errors in your last reviewed games
-//! in My games and lists each one; clicking an entry opens it on the board.
+//! The reports window. The error report counts the errors in your last
+//! reviewed games in My games and lists each one (clicking an entry opens
+//! it on the board); the style profile describes how a player plays.
 
 use std::cell::RefCell;
 
-use chal_analysis::{Counts, DEFAULT_GAMES, ErrorEntry, ErrorReport, error_report};
+use chal_analysis::{
+    Counts, DEFAULT_GAMES, ErrorEntry, ErrorReport, StyleStats, error_report, style_profile,
+};
 use chal_core::{Color, Game, NodeId};
 use chal_db::{Database, GameFilter};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
 
-use crate::ui::{MainWindow, ReportCount, ReportEntry, ReportWindow};
+use crate::ui::{MainWindow, ReportCount, ReportEntry, ReportWindow, StyleRow};
 
 /// The database the report reads: the user's own games.
 const DATABASE: &str = "My games";
@@ -66,14 +69,65 @@ fn refresh(main: &MainWindow, report: &ReportWindow) {
         return;
     };
     report.set_heading("Counting…".into());
+    report.set_style_heading("Counting…".into());
     let weak = report.as_weak();
     std::thread::spawn(move || {
-        let found = Database::open(&path).and_then(|db| error_report(&db, &filter, DEFAULT_GAMES));
+        let found = Database::open(&path).and_then(|db| {
+            let errors = error_report(&db, &filter, DEFAULT_GAMES)?;
+            let style = style_profile(&db, &filter, DEFAULT_GAMES)?;
+            Ok((errors, style))
+        });
         let _ = weak.upgrade_in_event_loop(move |report| match found {
-            Ok(found) => show(&report, &found, &filter),
-            Err(error) => report.set_heading(format!("Could not count: {error}").into()),
+            Ok((errors, style)) => {
+                show(&report, &errors, &filter);
+                show_style(&report, style.as_ref(), &filter);
+            }
+            Err(error) => {
+                report.set_heading(format!("Could not count: {error}").into());
+                report.set_style_heading(format!("Could not count: {error}").into());
+            }
         });
     });
+}
+
+fn show_style(window: &ReportWindow, stats: Option<&StyleStats>, filter: &GameFilter) {
+    let Some(stats) = stats.filter(|s| s.games > 0) else {
+        window.set_style_heading("Style profile".into());
+        window.set_style_summary(
+            if filter.player.trim().is_empty() {
+                "Type your name in the Player box of the game list, then press Count again."
+            } else {
+                "None of the games in My games match that player and the filters."
+            }
+            .into(),
+        );
+        window.set_style_rows(ModelRc::default());
+        return;
+    };
+    window.set_style_heading(format!("{}'s style", filter.player.trim()).into());
+    let reviewed = if stats.reviewed == 0 {
+        " Review some of these games to add sacrifices and accuracy by phase.".to_owned()
+    } else {
+        let verb = if stats.reviewed == 1 { "is" } else { "are" };
+        format!(" {} of them {verb} reviewed.", stats.reviewed)
+    };
+    window.set_style_summary(
+        format!(
+            "From the newest {} games in {DATABASE} matching the filters.{reviewed}",
+            stats.games
+        )
+        .into(),
+    );
+    let rows: Vec<StyleRow> = stats
+        .measures()
+        .into_iter()
+        .map(|m| StyleRow {
+            name: m.name.into(),
+            value: m.value.into(),
+            reading: m.reading.into(),
+        })
+        .collect();
+    window.set_style_rows(model(rows));
 }
 
 fn show(window: &ReportWindow, report: &ErrorReport, filter: &GameFilter) {
