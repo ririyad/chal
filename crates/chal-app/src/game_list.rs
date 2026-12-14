@@ -10,6 +10,7 @@ use std::rc::Rc;
 use chal_pgn::{GameError, GameSummary, read_game_at, read_summaries};
 use slint::{ComponentHandle, Model, ModelRc, VecModel, Weak};
 
+use crate::file_picker;
 use crate::ui::{GameRow, MainWindow};
 
 /// Games are sent to the UI in batches so a large file shows up gradually
@@ -25,13 +26,7 @@ thread_local! {
 
 /// Asks for a PGN file, then lists its games.
 pub fn choose_and_open(window: &MainWindow) {
-    let file = rfd::FileDialog::new()
-        .add_filter("PGN files", &["pgn"])
-        .add_filter("All files", &["*"])
-        .pick_file();
-    if let Some(path) = file {
-        open(window, path);
-    }
+    file_picker::pick_file(window, file_picker::pgn_dialog(), open);
 }
 
 /// Lists the games of the PGN file at `path` in the background.
