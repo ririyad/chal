@@ -315,7 +315,7 @@ export component MainWindow inherits Window {
                         horizontal-stretch: 1;
                     }
                     Button {
-                        text: root.importing ? "Stop import" : "Import PGN…";
+                        text: root.importing ? "Stop import" : root.list-source == "Masters" ? "Import into Masters…" : "Import into My games…";
                         horizontal-stretch: 0;
                         clicked => {
                             root.import-pgn();

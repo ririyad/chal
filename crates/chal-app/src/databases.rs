@@ -85,19 +85,32 @@ pub fn with_database<T>(name: &str, read: impl FnOnce(&Database) -> T) -> Option
     })
 }
 
-/// Starts an import into My games, or stops the one running.
+/// The database an import goes to: the one listed, or My games while a
+/// PGN file is listed. Keep in step with the button text in `app.slint`.
+fn import_target(list_source: &str) -> &'static str {
+    match list_source {
+        "Masters" => "Masters",
+        _ => "My games",
+    }
+}
+
+/// Starts an import into the listed database, or stops the one running.
 pub fn import_clicked(window: &MainWindow) {
     if let Some(cancel) = IMPORT_CANCEL.with(|c| c.borrow().clone()) {
         cancel.store(true, Ordering::Relaxed);
         window.set_import_status("Stopping the import…".into());
         return;
     }
+    let name = import_target(&window.get_list_source());
     let Some(target) = OPEN.with(|open| {
         let open = open.borrow();
-        open.first()
+        open.iter()
+            .find(|entry| entry.name == name)
             .and_then(|entry| entry.db.path().map(|path| (entry.name, path.to_path_buf())))
     }) else {
-        window.set_import_status("My games is not open, so there is nowhere to import to.".into());
+        window.set_import_status(
+            format!("{name} is not open, so there is nowhere to import to.").into(),
+        );
         return;
     };
     let file = rfd::FileDialog::new()
@@ -116,14 +129,20 @@ fn start_import(window: &MainWindow, (name, db_path): (&'static str, PathBuf), s
     window.set_import_status(format!("Importing into {name}…").into());
     let weak = window.as_weak();
     std::thread::spawn(move || {
-        let outcome = import_file(&db_path, &source, &cancel, |progress, total| {
-            let text = progress_text(name, progress, total);
-            let _ = weak.upgrade_in_event_loop(move |window| {
-                if window.get_importing() {
-                    window.set_import_status(text.into());
-                }
-            });
-        });
+        let outcome = import_file(
+            &db_path,
+            &source,
+            name == "Masters",
+            &cancel,
+            |progress, total| {
+                let text = progress_text(name, progress, total);
+                let _ = weak.upgrade_in_event_loop(move |window| {
+                    if window.get_importing() {
+                        window.set_import_status(text.into());
+                    }
+                });
+            },
+        );
         let log = db_path.with_file_name(ERROR_LOG);
         let text = match outcome {
             Ok(report) => {
@@ -145,20 +164,28 @@ fn start_import(window: &MainWindow, (name, db_path): (&'static str, PathBuf), s
 fn import_file(
     db_path: &Path,
     source: &Path,
+    bulk: bool,
     cancel: &AtomicBool,
     mut on_progress: impl FnMut(ImportProgress, u64),
 ) -> Result<ImportReport, DbError> {
     let file = File::open(source)?;
     let total = file.metadata().map_or(0, |meta| meta.len());
     let mut db = Database::open(db_path)?;
-    db.import_pgn(BufReader::new(file), |progress| {
+    let progress = |progress| {
         on_progress(progress, total);
         if cancel.load(Ordering::Relaxed) {
             ControlFlow::Break(())
         } else {
             ControlFlow::Continue(())
         }
-    })
+    };
+    // Master collections run to millions of games: rebuild the position
+    // index once at the end instead of game by game.
+    if bulk {
+        db.import_pgn_bulk(BufReader::new(file), progress)
+    } else {
+        db.import_pgn(BufReader::new(file), progress)
+    }
 }
 
 fn refresh_status(window: &MainWindow) {
@@ -168,6 +195,9 @@ fn refresh_status(window: &MainWindow) {
 
 fn progress_text(name: &str, progress: ImportProgress, total: u64) -> String {
     let games = plural(progress.games, "game");
+    if progress.indexing {
+        return format!("{games} read. Building the position index for {name}…");
+    }
     if total == 0 {
         return format!("Importing into {name}: {games} read…");
     }
@@ -277,6 +307,7 @@ mod tests {
         let progress = ImportProgress {
             games: 500,
             bytes: 250,
+            indexing: false,
         };
         assert_eq!(
             progress_text("Masters", progress, 1000),
@@ -285,6 +316,22 @@ mod tests {
         assert_eq!(
             progress_text("Masters", progress, 0),
             "Importing into Masters: 500 games read…"
+        );
+    }
+
+    #[test]
+    fn imports_go_to_the_listed_database() {
+        assert_eq!(import_target("Masters"), "Masters");
+        assert_eq!(import_target("My games"), "My games");
+        assert_eq!(import_target("file"), "My games");
+        let indexing = ImportProgress {
+            games: 1,
+            bytes: 9,
+            indexing: true,
+        };
+        assert_eq!(
+            progress_text("Masters", indexing, 9),
+            "1 game read. Building the position index for Masters…"
         );
     }
 

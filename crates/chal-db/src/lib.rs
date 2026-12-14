@@ -55,6 +55,12 @@ impl Database {
         let conn = Connection::open(path)?;
         // WAL lets the game list read while an import writes.
         conn.pragma_update(None, "journal_mode", "WAL")?;
+        // In WAL mode NORMAL never corrupts the file; a power cut can only
+        // lose the last commits, which an import can redo.
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
+        // 64 MB of page cache (negative means KiB): the position index is
+        // written in hash order, and a small cache makes large imports crawl.
+        conn.pragma_update(None, "cache_size", -65536)?;
         Self::prepare(conn, Some(path.to_path_buf()))
     }
 
@@ -66,6 +72,7 @@ impl Database {
     fn prepare(mut conn: Connection, path: Option<PathBuf>) -> Result<Self> {
         conn.pragma_update(None, "foreign_keys", true)?;
         migrate(&mut conn)?;
+        ensure_indexes(&conn)?;
         Ok(Self { conn, path })
     }
 
@@ -85,6 +92,13 @@ impl Database {
             .query_row("SELECT COUNT(*) FROM games", [], |row| row.get(0))?;
         Ok(u64::try_from(count).unwrap_or(0))
     }
+}
+
+/// Restores the position index if a bulk import was cut short. Costs
+/// nothing when the index is there.
+fn ensure_indexes(conn: &Connection) -> Result<()> {
+    conn.execute_batch("CREATE INDEX IF NOT EXISTS positions_zobrist ON positions (zobrist)")?;
+    Ok(())
 }
 
 /// The newest schema this build knows.

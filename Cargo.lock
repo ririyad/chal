@@ -736,6 +736,7 @@ dependencies = [
  "chal-core",
  "chal-pgn",
  "rusqlite",
+ "shakmaty",
  "tempfile",
  "thiserror 2.0.21",
 ]
