@@ -230,7 +230,7 @@ lands.
 - [x] 1.6 PGN writer with round-trip tests.
 
 **M2: Database**
-- [ ] 2.1 `chal-db` schema, migrations, open and create a database file.
+- [x] 2.1 `chal-db` schema, migrations, open and create a database file.
 - [ ] 2.2 Streaming PGN import with progress and error log.
 - [ ] 2.3 Game list with sorting and filters (player, colour, result, date,
   ECO, time control).
@@ -372,3 +372,9 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   blunders and a line at the current move; clicking it jumps to that move.
   The explanation panel shows the move's classification, the explanation
   and the engine's line; the move list marks judged moves with ?!, ? and ??).
+- 2026-12-14: M2.1 done (`chal-db`: SQLite through `rusqlite` (bundled),
+  `games`, `positions`, `analyses` and `sync_state` tables in numbered
+  migrations tracked by `user_version`, WAL mode, foreign keys; a database
+  from a newer Chal is refused. The app opens or creates My games and
+  Masters in the data folder's `databases/` at startup and shows their game
+  counts).
