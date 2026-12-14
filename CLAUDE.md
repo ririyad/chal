@@ -247,7 +247,7 @@ lands.
 - [ ] 5.3 Accounts in Settings, "Sync now", incremental state, de-duplication.
 
 **M6: Reports**
-- [ ] 6.1 Opening stats tree with My games vs Masters comparison.
+- [x] 6.1 Opening stats tree with My games vs Masters comparison.
 - [ ] 6.2 Error report across a selection of games.
 - [ ] 6.3 Style profile.
 
@@ -407,3 +407,11 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   main-line ply), replacing any earlier review, but only while the board's
   main line still matches the stored game. Opening that game again shows
   the saved review (judgements, graph, evals, summary) without the engine.
+- 2026-12-14: M6.1 done (`Database::opening_moves` groups the position
+  index by next move for a Zobrist hash, with games, White wins, draws,
+  Black wins and mean ratings, under a `GameFilter`. An "Openings" button
+  beside My games and Masters turns the game list into a tree for the
+  board's position: each move with My games (following the filter boxes)
+  and Masters (all games), scored for the side to move with the opponents'
+  mean rating; your moves first, then the masters'. Clicking a move plays
+  it and the tree follows the board. It covers the indexed 30 plies).

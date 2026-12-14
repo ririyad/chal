@@ -27,6 +27,12 @@ export component SourcePicker inherits HorizontalLayout {
         checked: root.source == "Masters";
         clicked => { root.chosen("Masters"); }
     }
+    Button {
+        text: "Openings";
+        checkable: true;
+        checked: root.source == "Openings";
+        clicked => { root.chosen("Openings"); }
+    }
 }
 
 // Player, colour, result, ECO, date range, speed and sort for a database.
@@ -40,6 +46,8 @@ export component GameFilters inherits VerticalLayout {
     in-out property <int> speed;
     in-out property <int> sort;
     in-out property <bool> position-on;
+    // The opening tree uses the filters but not the position search.
+    in property <bool> show-position: true;
     callback changed();
     callback position-toggled();
     spacing: 6px;
@@ -104,7 +112,7 @@ export component GameFilters inherits VerticalLayout {
             selected => { root.changed(); }
         }
     }
-    Button {
+    if root.show-position: Button {
         text: root.position-on ? "Showing games with the chosen position ✕" : "Find the board position";
         checkable: true;
         checked <=> root.position-on;

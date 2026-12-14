@@ -198,7 +198,7 @@ impl Database {
 }
 
 /// Builds ` WHERE ...` (or nothing) with `?` placeholders and their values.
-fn where_clause(filter: &GameFilter) -> (String, Vec<Value>) {
+pub(crate) fn where_clause(filter: &GameFilter) -> (String, Vec<Value>) {
     let mut terms: Vec<&str> = Vec::new();
     let mut values: Vec<Value> = Vec::new();
     let mut text = |value: String| values.push(Value::Text(value));

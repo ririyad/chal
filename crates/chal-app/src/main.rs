@@ -8,6 +8,7 @@ mod db_list;
 mod engine_setup;
 mod game_list;
 mod move_list;
+mod openings;
 mod pieces;
 mod review;
 mod settings;
@@ -49,6 +50,7 @@ pub fn update_board(window: &MainWindow, update: impl FnOnce(&mut BoardState)) {
         state.fen()
     });
     analysis::position_changed(window, &fen);
+    openings::position_changed(window);
 }
 
 fn main() -> Result<(), slint::PlatformError> {
@@ -149,6 +151,12 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let weak = window.as_weak();
+    window.on_opening_chosen(move |index| {
+        if let Some(window) = weak.upgrade() {
+            openings::row_clicked(&window, index);
+        }
+    });
+    let weak = window.as_weak();
     window.on_position_toggled(move || {
         if let Some(window) = weak.upgrade() {
             db_list::position_toggled(&window);
@@ -239,6 +247,11 @@ pub fn show_game(window: &MainWindow, game: Game, title: String) {
 /// The Zobrist hash of the position on the board.
 pub fn current_zobrist() -> u64 {
     STATE.with(|state| state.borrow().position().zobrist())
+}
+
+/// Whose move it is on the board.
+pub fn current_side() -> Color {
+    STATE.with(|state| state.borrow().position().side_to_move())
 }
 
 /// A copy of the game on the board, for background work.
