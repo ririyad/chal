@@ -8,6 +8,8 @@ English, all on your own computer, with no account and no subscription.
 Chal is a native app written in Rust with a [Slint](https://slint.dev) UI: no
 browser engine inside.
 
+![A reviewed game in Chal: the board, the move list with each move judged, the explanation of the current move and the evaluation graph](docs/screenshot.png)
+
 ## What it does
 
 - **Review your games.** Stockfish checks every move and marks it Best, Good,
