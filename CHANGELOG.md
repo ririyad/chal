@@ -2,6 +2,51 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## 0.5.0 (2026-12-14)
+
+Chal gets its own look and a Settings page: a new icon and a blue board, engine arrows on the board, control over how hard Stockfish works, and a way to update Stockfish from inside the app.
+
+### Look and feel
+
+- A new app icon: a white knight on a blue tile. It shows in the window, the taskbar or Dock, and the installers. On Windows it is also built into `chal.exe`.
+- The board now has cream and dark blue squares to match the icon.
+- The Game page uses the same dark buttons as the rest of the side panel.
+
+### Engine
+
+- During live analysis, the engine's moves are drawn on the board as arrows: green for the best move, light blue for the other lines. They follow Flip.
+- **Check for a newer Stockfish** (in Settings) asks GitHub for the latest Stockfish release and offers to download it when it is newer than the one you use.
+
+### Settings
+
+- A new **Settings** tab beside Game and Database:
+  - **Engine:** threads (default half your cores), hash table size (default 128 MB) and lines shown in live analysis (default 3).
+  - **Game review:** depth per move (default 18) and time per move (default 1 s). A review stops at whichever comes first.
+- Changes are saved at once, and a running analysis restarts with them.
+
+### About and licences
+
+- **About Chal and licences…** (in Settings) shows the version, the GPL licence, the source link and credits.
+- A searchable **Licenses** page lists all 500 libraries built into Chal, with their licence texts.
+
+### Building from source
+
+- Chal now requires Rust 1.97 or newer. An older Rust stops with one clear message instead of a wall of errors; update with `rustup update stable`.
+
+### Downloads
+
+| System | File |
+| --- | --- |
+| Windows | `.msi` or `-setup.exe` |
+| macOS (Apple Silicon) | `.dmg` or `.app.zip` |
+| Linux | `.deb` or `.AppImage` |
+
+The macOS build is not signed or notarized. On first launch, right-click Chal and choose Open, or run `xattr -cr /Applications/Chal.app`. Windows may show a SmartScreen warning for the same reason: choose More info, then Run anyway.
+
+### Not in this release yet
+
+Lichess and Chess.com sync is planned for a later release.
+
 ## 0.4.0 (2026-12-14)
 
 Chal now reports on your play: where you make mistakes, what your style looks like and how your openings score against the masters. Reviews are saved, Stockfish downloads with one click, and the whole app has a cleaner look.
