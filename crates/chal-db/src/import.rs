@@ -19,6 +19,11 @@ use crate::{Database, Result, Speed};
 /// cost disappears, small enough that progress shows often.
 const BATCH: usize = 500;
 
+/// Plies of each game's main line whose positions are indexed for "find
+/// this position" and opening stats. Later positions are rarely shared
+/// between games, and indexing them would multiply the database's size.
+pub const INDEXED_PLIES: usize = 30;
+
 /// How far an import has got, reported after every batch.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ImportProgress {
@@ -124,7 +129,38 @@ pub(crate) fn insert_game(
             Speed::from_time_control(tag("TimeControl")).map_or("", Speed::name),
         ],
     )?;
-    Ok(changed > 0)
+    if changed == 0 {
+        return Ok(false);
+    }
+    index_positions(conn, conn.last_insert_rowid(), game)?;
+    Ok(true)
+}
+
+/// Records the start position and the positions after each of the first
+/// [`INDEXED_PLIES`] main-line moves, each with the move played next.
+fn index_positions(conn: &Connection, game_id: i64, game: &Game) -> Result<()> {
+    let mut insert = conn.prepare_cached(
+        "INSERT INTO positions (zobrist, game_id, ply, next_move) VALUES (?1, ?2, ?3, ?4)",
+    )?;
+    let nodes = std::iter::successors(Some(Game::ROOT), |&id| game.next(id));
+    for (ply, id) in nodes.take(INDEXED_PLIES + 1).enumerate() {
+        let next_move = game
+            .next(id)
+            .and_then(|next| game.node(next).played.as_ref())
+            .map(|played| played.san.as_str());
+        insert.execute(params![
+            zobrist_key(game.node(id).position.zobrist()),
+            game_id,
+            i64::try_from(ply).unwrap_or(i64::MAX),
+            next_move,
+        ])?;
+    }
+    Ok(())
+}
+
+/// SQLite integers are signed, so the hash is stored with the same bits.
+pub(crate) fn zobrist_key(hash: u64) -> i64 {
+    i64::from_ne_bytes(hash.to_ne_bytes())
 }
 
 fn main_line(game: &Game) -> impl Iterator<Item = &str> {
@@ -229,6 +265,40 @@ mod tests {
         );
         assert!(pgn.contains("Nf6 $4"), "{pgn}");
         assert!(pgn.contains("{ Scholar's mate. }"), "{pgn}");
+    }
+
+    #[test]
+    fn indexes_the_opening_positions_with_the_next_move() {
+        let mut db = Database::open_in_memory().unwrap();
+        import(&mut db, THREE);
+        let rows: Vec<(i64, i64, Option<String>)> = {
+            let mut statement = db
+                .conn
+                .prepare("SELECT game_id, ply, next_move FROM positions ORDER BY game_id, ply")
+                .unwrap();
+            statement
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .unwrap()
+                .map(|row| row.unwrap())
+                .collect()
+        };
+        // Scholar's mate: 7 plies, so 8 positions; the study: 3 plies.
+        assert_eq!(rows.iter().filter(|r| r.0 == 1).count(), 8);
+        assert_eq!(rows.iter().filter(|r| r.0 == 2).count(), 4);
+        assert_eq!(rows[0], (1, 0, Some("e4".to_owned())));
+        assert_eq!(rows[7], (1, 7, None));
+    }
+
+    #[test]
+    fn indexes_at_most_the_first_plies() {
+        let moves = "1. Nf3 Nf6 2. Ng1 Ng8 ".repeat(10);
+        let mut db = Database::open_in_memory().unwrap();
+        import(&mut db, &format!("[White \"A\"]\n\n{moves}*"));
+        let count: i64 = db
+            .conn
+            .query_row("SELECT COUNT(*) FROM positions", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, INDEXED_PLIES as i64 + 1);
     }
 
     #[test]

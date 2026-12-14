@@ -124,6 +124,8 @@ export component MainWindow inherits Window {
     in-out property <string> filter-date-to;
     in-out property <int> filter-speed;
     in-out property <int> filter-sort;
+    in-out property <bool> filter-position-on;
+    callback position-toggled();
     callback filter-changed();
     in property <bool> analysing;
     // White's winning chances, 0 to 100, for the eval bar.
@@ -401,7 +403,12 @@ export component MainWindow inherits Window {
                     date-to <=> root.filter-date-to;
                     speed <=> root.filter-speed;
                     sort <=> root.filter-sort;
+                    position-on <=> root.filter-position-on;
                     changed => { root.filter-changed(); }
+                    position-toggled => {
+                        root.position-toggled();
+                        keys.focus();
+                    }
                 }
                 Text {
                     text: root.games-status != "" ? root.games-status : "Open a PGN file to list its games.";

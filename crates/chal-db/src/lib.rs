@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::Connection;
 
 pub use chal_pgn::GameError;
-pub use import::{ImportProgress, ImportReport, content_hash};
+pub use import::{INDEXED_PLIES, ImportProgress, ImportReport, content_hash};
 pub use query::{GameFilter, GameListing, GameResult, SortBy, Speed};
 
 /// The schema, one SQL file per step. Never edit a released step: add a new

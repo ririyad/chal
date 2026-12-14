@@ -5,6 +5,7 @@ use chal_core::Color;
 use rusqlite::types::Value;
 use rusqlite::{Row, params_from_iter};
 
+use crate::import::zobrist_key;
 use crate::{Database, Result};
 
 /// How fast a game was played, from its `TimeControl` tag.
@@ -89,6 +90,9 @@ pub struct GameFilter {
     /// ECO code or its start, like `B` or `B90`.
     pub eco: String,
     pub speed: Option<Speed>,
+    /// Only games that reach this position (a [`chal_core::Position`]
+    /// Zobrist hash) within their indexed opening plies.
+    pub position: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -241,6 +245,10 @@ fn where_clause(filter: &GameFilter) -> (String, Vec<Value>) {
         terms.push("speed = ?");
         values.push(Value::Text(speed.name().to_owned()));
     }
+    if let Some(hash) = filter.position {
+        terms.push("id IN (SELECT game_id FROM positions WHERE zobrist = ?)");
+        values.push(Value::Integer(zobrist_key(hash)));
+    }
     if terms.is_empty() {
         (String::new(), values)
     } else {
@@ -369,6 +377,25 @@ mod tests {
         );
         let bullet = filter(|f| f.speed = Some(Speed::Bullet));
         assert_eq!(whites(&db, &bullet, SortBy::Newest).0, ["Friend-Rashed"]);
+    }
+
+    #[test]
+    fn finds_games_that_reach_a_position_by_any_move_order() {
+        let db = database();
+        let e4 = chal_core::Position::start().play_san("e4").unwrap().0;
+        let all = filter(|f| f.position = Some(e4.zobrist()));
+        assert_eq!(whites(&db, &all, SortBy::Oldest).1, 4);
+        let d4 = chal_core::Position::start().play_san("d4").unwrap().0;
+        let none = filter(|f| f.position = Some(d4.zobrist()));
+        assert_eq!(whites(&db, &none, SortBy::Oldest).1, 0);
+        let with_player = filter(|f| {
+            f.position = Some(e4.zobrist());
+            f.player = "nakamura".into();
+        });
+        assert_eq!(
+            whites(&db, &with_player, SortBy::Oldest).0,
+            ["Carlsen-Nakamura"]
+        );
     }
 
     #[test]

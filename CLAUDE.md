@@ -234,7 +234,7 @@ lands.
 - [x] 2.2 Streaming PGN import with progress and error log.
 - [x] 2.3 Game list with sorting and filters (player, colour, result, date,
   ECO, time control).
-- [ ] 2.4 Position index and "find this position".
+- [x] 2.4 Position index and "find this position".
 - [ ] 2.5 Masters database: import a large PGN in the background.
 
 **M3: Engine**
@@ -392,3 +392,9 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   My games / Masters / PGN file buttons, filter boxes and a sort box;
   searches run on a worker, show the first 1000 rows and the total, and a
   clicked game loads from the database. The list starts on My games).
+- 2026-12-14: M2.4 done (`Position::zobrist` (shakmaty Zobrist64, en
+  passant only when capturable); each imported game indexes its start and
+  first 30 main-line positions with the next move in `positions`;
+  `GameFilter::position` finds games reaching a position by any move
+  order. "Find the board position" above the game list keeps the board's
+  position as a filter until clicked again).

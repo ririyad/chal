@@ -71,6 +71,14 @@ impl Position {
         Ok(Self { inner })
     }
 
+    /// A 64-bit Zobrist hash of pieces, side to move, castling rights and
+    /// a capturable en passant square: equal for transposed positions, used
+    /// to index and find positions in a database.
+    pub fn zobrist(&self) -> u64 {
+        let hash: shakmaty::zobrist::Zobrist64 = self.inner.zobrist_hash(EnPassantMode::Legal);
+        hash.0
+    }
+
     /// The position as a FEN string.
     pub fn fen(&self) -> String {
         Fen::from_position(&self.inner, EnPassantMode::Legal).to_string()
@@ -213,6 +221,27 @@ mod tests {
     use super::*;
 
     const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+    fn after(sans: &[&str]) -> Position {
+        sans.iter().fold(Position::start(), |position, san| {
+            position.play_san(san).unwrap().0
+        })
+    }
+
+    #[test]
+    fn transpositions_share_a_zobrist_hash() {
+        let a = after(&["Nf3", "Nf6", "c4", "e6"]);
+        let b = after(&["c4", "e6", "Nf3", "Nf6"]);
+        assert_eq!(a.zobrist(), b.zobrist());
+        assert_ne!(a.zobrist(), Position::start().zobrist());
+        // Same pieces, other side to move.
+        let c = after(&["Nf3", "Nf6", "Ng1", "Ng8"]);
+        assert_eq!(c.zobrist(), Position::start().zobrist());
+        assert_ne!(
+            after(&["Nf3", "Nf6", "Ng1"]).zobrist(),
+            after(&["Nf3"]).zobrist()
+        );
+    }
 
     fn mv(from: Square, to: Square) -> MoveInput {
         MoveInput {

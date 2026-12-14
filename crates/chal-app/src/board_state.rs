@@ -95,7 +95,7 @@ impl BoardState {
         self.position().fen()
     }
 
-    fn position(&self) -> &Position {
+    pub fn position(&self) -> &Position {
         &self.game.node(self.current).position
     }
 
