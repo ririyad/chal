@@ -7,6 +7,7 @@
 
 mod about;
 mod analysis;
+mod arrows;
 mod board_state;
 mod databases;
 mod db_list;

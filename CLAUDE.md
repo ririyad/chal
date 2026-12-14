@@ -467,3 +467,7 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   with the engine's `id name` version and offers "Download sf_N";
   `download_stockfish` now takes the release tag). This completes M3.3's
   "updating the pin from Settings".
+- 2026-12-14: Engine arrows: during live analysis the first move of each
+  engine line is drawn on the board as an arrow (green for the best move,
+  fainter blue for the others), following Flip. Arrow paths are built in
+  `arrows.rs` in board units for both orientations.
