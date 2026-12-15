@@ -4,6 +4,11 @@ Each section is used as the notes of the GitHub release with the same version: t
 
 ## Unreleased
 
+### Look and feel
+
+- The explanation under the move list is easier to read: larger, brighter text on a lighter card, with a bar and a badge in the colour of the move's judgement.
+- Stepping through a game no longer makes the side panel jump: the explanation card keeps one height, the move list changes only the cells that differ, and it scrolls by itself to keep the current move in view.
+
 ### Game review
 
 - Game review now finds **Brilliant** (!!) and **Great** (!) moves, as Chess.com's review does. A move is brilliant when it is the best move, or very nearly, and gives up a piece the opponent can take, yet the engine says it is sound, and you were not already winning easily. A move is great when it is the engine's choice and every other move would have been a mistake. Both show in the move list, the explanation panel, the eval graph and the review summary, and the explanation says what was sacrificed.

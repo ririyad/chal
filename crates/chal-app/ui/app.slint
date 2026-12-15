@@ -99,6 +99,8 @@ export component MainWindow inherits Window {
     // Game number of the highlighted row, or 0.
     in-out property <int> selected-game;
     in property <[MoveLine]> move-lines;
+    // The move list's row that holds the current move, or -1.
+    in property <int> current-line: -1;
     // Heading above the move list for a game loaded from a file.
     in property <string> game-title;
     // Which engine Chal uses, or why there is none.
@@ -511,7 +513,16 @@ export component MainWindow inherits Window {
                         min-height: 120px;
                         background: #262626;
                         border-radius: 4px;
-                        ListView {
+                        move-view := ListView {
+                            // Keeps the current move in view while stepping.
+                            property <int> follow: root.current-line;
+                            changed follow => {
+                                if self.follow >= 0 {
+                                    self.ensure-row-visible(self.follow, ScrollBehavior.smooth);
+                                } else {
+                                    self.viewport-y = 0;
+                                }
+                            }
                             for line[row] in root.move-lines: VerticalLayout {
                                 if line.indent == 0 && line.comment == "": MoveRow {
                                     tokens: line.tokens;
@@ -559,7 +570,9 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
-                    if root.explanation != "": ExplanationPanel {
+                    // Always shown and of a fixed height, so the move list
+                    // keeps its size while stepping through a game.
+                    ExplanationPanel {
                         class: root.explanation-class;
                         text: root.explanation;
                         engine-line: root.engine-line;

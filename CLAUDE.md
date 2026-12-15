@@ -475,6 +475,15 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   cream light squares #eae9d4 and dark blue #547296 (from his reference
   screenshot; was Lichess brown); secondary engine arrows are light blue
   #81c7ed, the best move stays green.
+- 2026-12-15: The explanation panel under the move list stands out more
+  (owner's request): a lighter card with a bar and a badge in the
+  judgement's colour, 15 px text in near-white, and the engine line in
+  lighter grey.
+- 2026-12-15: Steady move list (owner's request): the list's rows are
+  updated in place instead of rebuilt on every move, the explanation card
+  has a fixed height (172 px, always shown), and the list scrolls with
+  `ensure-row-visible` to keep the current move in view (back to the top
+  at the start position).
 - 2026-12-15: Brilliant and Great moves, as in Chess.com's game review, at
   the owner's request. Brilliant (!!): the best move or within 2 points of
   it that leaves a knight or better where the opponent can win it, when the
