@@ -19,6 +19,8 @@ certificate from a trusted authority, which costs money every year.)
    - `Package/Identity/Name` -> `name`
    - `Package/Identity/Publisher` (starts with `CN=`) -> `publisher`
    - `Package/Properties/PublisherDisplayName` -> `publisher_display_name`
+   - the reserved app name -> `display_name` (the Store's listing name;
+     Start menu and taskbar still say "Chal")
 
    These values are public (they are part of every Store package), so they
    are committed to the repository.

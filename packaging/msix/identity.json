@@ -1,6 +1,7 @@
 {
-  "comment": "Copy these from Partner Center: Apps and games > Chal > Product identity. Until then the package is a test build that the Store will not accept.",
-  "name": "Chal.Placeholder",
-  "publisher": "CN=00000000-0000-0000-0000-000000000000",
-  "publisher_display_name": "Rashed"
+  "comment": "From Partner Center: Apps and games > Chaal > Product identity. display_name must be the name reserved there.",
+  "name": "RshedulRiyad.Chaal",
+  "publisher": "CN=1420A41F-D131-4EBD-A9F6-EB323C1E12EE",
+  "publisher_display_name": "Rshedul Riyad",
+  "display_name": "Chaal"
 }
