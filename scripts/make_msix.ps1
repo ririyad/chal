@@ -56,6 +56,12 @@ Set-Content (Join-Path $layout 'AppxManifest.xml') $manifest -Encoding utf8
 $priconfig = Join-Path $work 'priconfig.xml'
 & $makepri createconfig /cf $priconfig /dq en-US /pv 10.0.0 /o
 if ($LASTEXITCODE -ne 0) { throw 'makepri createconfig failed' }
+# The default config splits scale-200 and scale-400 into separate resource
+# packs for bundles. A single .msix needs them all in resources.pri.
+$config = [xml](Get-Content $priconfig -Raw)
+$packaging = $config.SelectSingleNode('/resources/packaging')
+if ($packaging) { [void]$packaging.ParentNode.RemoveChild($packaging) }
+$config.Save($priconfig)
 & $makepri new /pr $layout /cf $priconfig /mn (Join-Path $layout 'AppxManifest.xml') /of (Join-Path $layout 'resources.pri') /o
 if ($LASTEXITCODE -ne 0) { throw 'makepri new failed' }
 
