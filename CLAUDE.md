@@ -475,3 +475,7 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   cream light squares #eae9d4 and dark blue #547296 (from his reference
   screenshot; was Lichess brown); secondary engine arrows are light blue
   #81c7ed, the best move stays green.
+- 2026-12-15: The explanation panel under the move list stands out more
+  (owner's request): a lighter card with a bar and a badge in the
+  judgement's colour, 15 px text in near-white, and the engine line in
+  lighter grey.

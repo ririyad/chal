@@ -86,31 +86,55 @@ export component EvalGraph inherits Rectangle {
     }
 }
 
-// The current move's judgement, explanation and engine line.
+// The current move's judgement, explanation and engine line, set off from
+// the move list by a lighter card with a bar in the judgement's colour.
 export component ExplanationPanel inherits Rectangle {
     in property <string> class;
     in property <string> text;
     in property <string> engine-line;
-    background: #333333;
-    border-radius: 4px;
+    property <color> accent: root.class == "" ? #5a7d9a
+        : root.class == "good" ? #9a9a9a
+        : ReviewMarks.colour(root.class);
+    background: #3d3d3d;
+    border-radius: 6px;
+    clip: true;
+
+    Rectangle {
+        x: 0;
+        width: 4px;
+        height: parent.height;
+        background: root.accent;
+    }
 
     VerticalLayout {
-        padding: 8px;
-        spacing: 4px;
-        if root.class != "": Text {
-            text: ReviewMarks.symbol(root.class) + " " + ReviewMarks.label(root.class);
-            color: root.class == "good" ? #c8c8c8 : ReviewMarks.colour(root.class);
-            font-weight: 700;
+        padding: 12px;
+        padding-left: 16px;
+        spacing: 6px;
+        if root.class != "": HorizontalLayout {
+            alignment: start;
+            Rectangle {
+                width: badge.preferred-width + 14px;
+                height: badge.preferred-height + 6px;
+                border-radius: 4px;
+                background: root.accent.with-alpha(0.22);
+                badge := Text {
+                    text: ReviewMarks.symbol(root.class) + " " + ReviewMarks.label(root.class);
+                    color: root.class == "good" ? #e0e0e0 : root.accent;
+                    font-size: 14px;
+                    font-weight: 700;
+                }
+            }
         }
         Text {
             text: root.text;
-            color: #e0e0e0;
+            color: #f4f4f4;
+            font-size: 15px;
             wrap: word-wrap;
         }
         if root.engine-line != "": Text {
             text: root.engine-line;
-            color: #9a9a9a;
-            font-size: 11px;
+            color: #b4b4b4;
+            font-size: 12px;
             wrap: word-wrap;
         }
     }

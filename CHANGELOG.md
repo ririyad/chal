@@ -4,6 +4,10 @@ Each section is used as the notes of the GitHub release with the same version: t
 
 ## Unreleased
 
+### Look and feel
+
+- The explanation under the move list is easier to read: larger, brighter text on a lighter card, with a bar and a badge in the colour of the move's judgement.
+
 ### Fixes
 
 - On macOS, the file picker for Import PGN, Open PGN and the engine's Choose… now drops down from the top of Chal's window as a sheet. It used to open as a loose, half-drawn window over the board.
