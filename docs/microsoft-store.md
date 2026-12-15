@@ -30,10 +30,9 @@ certificate from a trusted authority, which costs money every year.)
 2. Open the workflow run (Actions > Release) and download the
    **chal-Microsoft-Store** artifact. Unzip it to get the `.msix`.
 3. In Partner Center, start a new submission for Chal and upload the
-   `.msix` under Packages. The Store needs a package version whose first
-   part is at least 1, so the package adds one to Chal's first number and
-   ends in `.0`: Chal 0.5.1 is package 1.5.1.0, Chal 1.0.0 will be 2.0.0.0.
-   The app's About box still shows Chal's own version.
+   `.msix` under Packages. The package version is Chal's version with `.0`
+   added (Chal 1.0.0 is 1.0.0.0). Each submission needs a higher version
+   than the last.
 4. Submit. Certification usually takes from a few hours to three working
    days.
 

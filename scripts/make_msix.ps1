@@ -5,10 +5,9 @@
 #
 # The package is not signed: the Store signs it when it is submitted. The
 # identity comes from packaging\msix\identity.json, copied from Partner
-# Center. The Store wants versions of the form A.B.C.0 with A at least 1, so
-# the package version is the workspace version with its first part raised by
-# one and a fourth part of 0: Chal 0.5.1 is 1.5.1.0, Chal 1.0.0 will be
-# 2.0.0.0. Adding one always keeps later releases higher than earlier ones.
+# Center. The package version is the workspace version with a fourth part
+# of 0 (Chal 1.0.0 is 1.0.0.0). The Store refuses a first part of 0, so a
+# 0.x version is an error.
 
 $ErrorActionPreference = 'Stop'
 
@@ -22,7 +21,8 @@ if ($cargo -notmatch '(?m)^version\s*=\s*"(\d+)\.(\d+)\.(\d+)"') {
   throw 'No workspace version in Cargo.toml'
 }
 $chalVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3])"
-$version = "$([int]$Matches[1] + 1).$($Matches[2]).$($Matches[3]).0"
+if ([int]$Matches[1] -eq 0) { throw "The Store refuses version ${chalVersion}: it must start at 1" }
+$version = "$chalVersion.0"
 
 $identity = Get-Content (Join-Path $msix 'identity.json') -Raw | ConvertFrom-Json
 

@@ -497,6 +497,7 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   `scripts/make_msix.ps1` (makeappx and makepri from the Windows SDK; the
   Store signs it), kept as the `chal-Microsoft-Store` workflow artifact.
   Identity from `packaging/msix/identity.json` (copied from Partner
-  Center); package version is Chal's with the first part plus one (the
-  Store refuses a leading 0). Tile images from `scripts/msix_assets.py`.
+  Center); package version is Chal's plus `.0`. The Store refuses a
+  leading 0, so the owner chose to call the next release 1.0 (sync comes
+  in a 1.x update). Tile images from `scripts/msix_assets.py`.
   Steps in `docs/microsoft-store.md`; privacy policy in `docs/privacy.md`.
