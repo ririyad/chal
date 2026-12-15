@@ -2,6 +2,12 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## Unreleased
+
+### Fixes
+
+- On macOS, the file picker for Import PGN, Open PGN and the engine's Choose… now drops down from the top of Chal's window as a sheet. It used to open as a loose, half-drawn window over the board.
+
 ## 0.5.0 (2026-12-14)
 
 Chal gets its own look and a Settings page: a new icon and a blue board, engine arrows on the board, control over how hard Stockfish works, and a way to update Stockfish from inside the app.
@@ -28,10 +34,6 @@ Chal gets its own look and a Settings page: a new icon and a blue board, engine 
 
 - **About Chal and licences…** (in Settings) shows the version, the GPL licence, the source link and credits.
 - A searchable **Licenses** page lists all 500 libraries built into Chal, with their licence texts.
-
-### Fixes
-
-- On macOS, the file picker for Import PGN, Open PGN and the engine's Choose… now drops down from the top of Chal's window as a sheet. It used to open as a loose, half-drawn window over the board.
 
 ### Building from source
 
