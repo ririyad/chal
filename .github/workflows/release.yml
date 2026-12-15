@@ -3,6 +3,10 @@
 # an .app (zipped) and a .dmg for macOS on Apple Silicon (not signed or
 # notarized), and a .deb and an AppImage for Linux.
 #
+# The Windows job also builds an unsigned .msix for the Microsoft Store (see
+# docs/microsoft-store.md). It is kept as the "chal-Microsoft-Store" workflow
+# artifact, not attached to the release, because only the Store can install it.
+#
 # Publish a GitHub release with a tag such as v0.2.0 (Releases, Draft a new
 # # release, create the tag on main) and the installers are attached to it.
 # To try the packaging without releasing, run this workflow by hand from the
@@ -64,6 +68,17 @@ jobs:
           [ "$RUNNER_OS" = Linux ] || exit 1
           chmod 755 ~/.cache/.cargo-packager/AppImage/AppRun-*
           packager
+      - name: Build the Microsoft Store package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/make_msix.ps1
+      - name: Keep the Microsoft Store package
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: chal-Microsoft-Store
+          path: dist/*.msix
+          if-no-files-found: error
       - name: Zip the macOS app
         if: runner.os == 'macOS'
         working-directory: dist

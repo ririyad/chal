@@ -2,6 +2,22 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## 1.0.0 (2026-12-15)
+
+Chal 1.0. Nothing in the app changes from 0.5.1: this release gives Chal a version number the Microsoft Store accepts, and it is the first version made for the Store.
+
+- Chal can be published on the **Microsoft Store**. Each release now also builds a Store package (`.msix`), which Microsoft signs and installs from the Store.
+- A [privacy policy](https://github.com/ririyad/chal/blob/main/docs/privacy.md): Chal collects nothing and only goes online when you ask it to download or update Stockfish.
+- Syncing your Lichess and Chess.com games is still to come, in a 1.x update.
+
+### Downloads
+
+| System | File |
+| --- | --- |
+| Windows | `.msi` or `-setup.exe` (or the Microsoft Store, once listed) |
+| macOS (Apple Silicon) | `.dmg` or `.app.zip` |
+| Linux | `.deb` or `.AppImage` |
+
 ## 0.5.1 (2026-12-15)
 
 Game review learns two new words: **Brilliant** and **Great**, as on Chess.com. The explanation card under the move list is also easier to read, and the side panel no longer jumps around while you step through a game.
