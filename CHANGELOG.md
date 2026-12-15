@@ -2,12 +2,9 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
-## Unreleased
+## 0.5.1 (2026-12-15)
 
-### Look and feel
-
-- The explanation under the move list is easier to read: larger, brighter text on a lighter card, with a bar and a badge in the colour of the move's judgement.
-- Stepping through a game no longer makes the side panel jump: the explanation card keeps one height, the move list changes only the cells that differ, and it scrolls by itself to keep the current move in view.
+Game review learns two new words: **Brilliant** and **Great**, as on Chess.com. The explanation card under the move list is also easier to read, and the side panel no longer jumps around while you step through a game.
 
 ### Game review
 
@@ -15,9 +12,24 @@ Each section is used as the notes of the GitHub release with the same version: t
 - To spot "only moves", the review now asks Stockfish for its two best lines in each position. With the default 1 second per move this takes no longer, but the search can end a little shallower.
 - Databases are upgraded to store the second line. Earlier Chal versions can't open a database once this version has opened it. Games reviewed before this version show no Great moves until you review them again.
 
+### Look and feel
+
+- The explanation under the move list is easier to read: larger, brighter text on a lighter card, with a bar and a badge in the colour of the move's judgement.
+- Stepping through a game no longer makes the side panel jump: the explanation card keeps one height, the move list changes only the cells that differ, and it scrolls by itself to keep the current move in view.
+
 ### Fixes
 
 - On macOS, the file picker for Import PGN, Open PGN and the engine's Choose… now drops down from the top of Chal's window as a sheet. It used to open as a loose, half-drawn window over the board.
+
+### Downloads
+
+| System | File |
+| --- | --- |
+| Windows | `.msi` or `-setup.exe` |
+| macOS (Apple Silicon) | `.dmg` or `.app.zip` |
+| Linux | `.deb` or `.AppImage` |
+
+The macOS build is not signed or notarized. On first launch, right-click Chal and choose Open, or run `xattr -cr /Applications/Chal.app`. Windows may show a SmartScreen warning for the same reason: choose More info, then Run anyway.
 
 ## 0.5.0 (2026-12-14)
 
