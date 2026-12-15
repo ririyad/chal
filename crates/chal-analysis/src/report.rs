@@ -114,7 +114,10 @@ impl Counts {
             Classification::Inaccuracy => self.inaccuracies += 1,
             Classification::Mistake => self.mistakes += 1,
             Classification::Blunder => self.blunders += 1,
-            Classification::Best | Classification::Good => {}
+            Classification::Brilliant
+            | Classification::Great
+            | Classification::Best
+            | Classification::Good => {}
         }
     }
 
@@ -408,6 +411,7 @@ mod tests {
                     eval,
                     best_line: line.into_iter().map(str::to_owned).collect(),
                     depth: Some(18),
+                    second_eval: None,
                 })
                 .collect(),
         };

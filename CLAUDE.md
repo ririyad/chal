@@ -475,3 +475,11 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   cream light squares #eae9d4 and dark blue #547296 (from his reference
   screenshot; was Lichess brown); secondary engine arrows are light blue
   #81c7ed, the best move stays green.
+- 2026-12-15: Brilliant and Great moves, as in Chess.com's game review, at
+  the owner's request. Brilliant (!!): the best move or within 2 points of
+  it that leaves a knight or better where the opponent can win it, when the
+  mover was at most 90% to win before and at least 45% after. Great (!):
+  the engine's move when its second choice (the review now runs MultiPV 2)
+  would drop the mover 10 points or more to 60% or less; not mates or plain
+  recaptures. Migration 0003 stores the second line's score in `analyses`;
+  reviews saved before it show no Great moves until reviewed again.

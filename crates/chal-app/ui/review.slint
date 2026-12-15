@@ -14,6 +14,8 @@ export global ReviewMarks {
             : class == "mistake" ? #e8913a
             : class == "inaccuracy" ? #e3c454
             : class == "best" ? #7fb069
+            : class == "great" ? #5c8bb0
+            : class == "brilliant" ? #26c2a3
             : transparent;
     }
     public pure function symbol(class: string) -> string {
@@ -21,6 +23,8 @@ export global ReviewMarks {
             : class == "mistake" ? "?"
             : class == "inaccuracy" ? "?!"
             : class == "best" ? "★"
+            : class == "great" ? "!"
+            : class == "brilliant" ? "!!"
             : "";
     }
     public pure function label(class: string) -> string {
@@ -29,6 +33,8 @@ export global ReviewMarks {
             : class == "inaccuracy" ? "Inaccuracy"
             : class == "best" ? "Best move"
             : class == "good" ? "Good move"
+            : class == "great" ? "Great move"
+            : class == "brilliant" ? "Brilliant move"
             : "";
     }
 }

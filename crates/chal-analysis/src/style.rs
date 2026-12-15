@@ -163,7 +163,10 @@ fn add_review(stats: &mut StyleStats, game: &Game, review: &crate::GameReview, s
         }
         let sound = matches!(
             judgement.classification,
-            Classification::Best | Classification::Good
+            Classification::Brilliant
+                | Classification::Great
+                | Classification::Best
+                | Classification::Good
         );
         let later = material.get(ply + 3).or(material.last());
         if let (true, Some(&start), Some(&later)) = (sound, material.get(ply), later)
@@ -418,6 +421,7 @@ mod tests {
                     eval: Some(Eval::Centipawns(0)),
                     best_line: vec![sans[i].to_owned()],
                     depth: Some(18),
+                    second_eval: None,
                 })
                 .collect(),
         };

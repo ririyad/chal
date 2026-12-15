@@ -26,6 +26,7 @@ pub fn stored_review(game: &Game, review: &GameReview, engine_id: &str) -> Vec<S
                 best_line: position.best_line.clone(),
                 classification: judgement.map(|j| j.classification.name().to_owned()),
                 explanation: judgement.map(|j| explain_judgement(game, review, j)),
+                second_eval: position.second_eval,
             }
         })
         .collect()
@@ -55,6 +56,7 @@ pub fn review_from_stored(game: &Game, rows: &[StoredAnalysis]) -> Option<GameRe
             eval: row.eval,
             best_line: row.best_line.clone(),
             depth: (row.depth > 0).then_some(row.depth),
+            second_eval: row.second_eval,
         })
         .collect();
     Some(GameReview { positions })
@@ -94,6 +96,7 @@ mod tests {
             eval,
             best_line: best.iter().map(|m| (*m).to_owned()).collect(),
             depth: eval.map(|_| 18),
+            second_eval: None,
         }
     }
 
@@ -126,7 +129,8 @@ mod tests {
 
     #[test]
     fn a_stored_review_comes_back_the_same() {
-        let (game, review) = fools_mate();
+        let (game, mut review) = fools_mate();
+        review.positions[2].second_eval = Some(Eval::Centipawns(-210));
         let rows = stored_review(&game, &review, "Stockfish 17");
         let restored = review_from_stored(&game, &rows).unwrap();
         assert_eq!(restored.positions.len(), review.positions.len());
@@ -134,6 +138,7 @@ mod tests {
             assert_eq!(a.node, b.node);
             assert_eq!(a.eval, b.eval);
             assert_eq!(a.best_line, b.best_line);
+            assert_eq!(a.second_eval, b.second_eval);
             assert!((a.white_win - b.white_win).abs() < 1e-9);
         }
     }

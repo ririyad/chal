@@ -155,6 +155,9 @@ pub fn toggle(window: &MainWindow) {
             .map_err(ReviewError::from)
             .and_then(|mut engine| {
                 crate::analysis::apply_options(&mut engine, &settings)?;
+                // The second line tells when the move played was the only
+                // good one ("Great").
+                engine.set_option("MultiPV", "2")?;
                 engine.new_game()?;
                 let review = review_game(&mut engine, &game, limit(&settings), |done, total| {
                     show_progress(&weak, run.id, done, total);
@@ -255,7 +258,11 @@ fn show_graph(window: &MainWindow, review: &GameReview, judgements: &[MoveJudgem
         .filter(|j| {
             matches!(
                 j.classification,
-                Classification::Inaccuracy | Classification::Mistake | Classification::Blunder
+                Classification::Brilliant
+                    | Classification::Great
+                    | Classification::Inaccuracy
+                    | Classification::Mistake
+                    | Classification::Blunder
             )
         })
         .filter_map(|j| {
@@ -333,12 +340,17 @@ fn error_counts(summary: &Summary) -> String {
         let plural = if n == 1 { "" } else { "s" };
         format!("{n} {word}{plural}")
     };
-    format!(
-        "{}, {}, {}",
-        count(summary.inaccuracies, "inaccuracy").replace("inaccuracys", "inaccuracies"),
-        count(summary.mistakes, "mistake"),
-        count(summary.blunders, "blunder")
-    )
+    let mut found = Vec::new();
+    if summary.brilliant > 0 {
+        found.push(format!("{} brilliant", summary.brilliant));
+    }
+    if summary.great > 0 {
+        found.push(format!("{} great", summary.great));
+    }
+    found.push(count(summary.inaccuracies, "inaccuracy").replace("inaccuracys", "inaccuracies"));
+    found.push(count(summary.mistakes, "mistake"));
+    found.push(count(summary.blunders, "blunder"));
+    found.join(", ")
 }
 
 /// The name the move list uses to colour a judged move.
@@ -364,14 +376,14 @@ mod tests {
     #[test]
     fn summary_text_reads_naturally() {
         let judgements = [
-            judgement(Color::White, Classification::Best, 100.0),
+            judgement(Color::White, Classification::Brilliant, 100.0),
             judgement(Color::White, Classification::Inaccuracy, 70.0),
             judgement(Color::Black, Classification::Blunder, 10.0),
         ];
         assert_eq!(
             summary_text(&judgements),
             "Accuracy: White 85.0, Black 10.0\n\
-             White: 1 inaccuracy, 0 mistakes, 0 blunders\n\
+             White: 1 brilliant, 1 inaccuracy, 0 mistakes, 0 blunders\n\
              Black: 0 inaccuracies, 0 mistakes, 1 blunder"
         );
     }

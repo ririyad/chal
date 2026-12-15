@@ -20,11 +20,15 @@ pub struct StoredAnalysis {
     pub eval: Option<Eval>,
     /// The engine's best line from this position, in SAN.
     pub best_line: Vec<String>,
-    /// How the move that led here was judged (`best`, `good`, `inaccuracy`,
-    /// `mistake`, `blunder`); `None` for the start position.
+    /// How the move that led here was judged (`brilliant`, `great`, `best`,
+    /// `good`, `inaccuracy`, `mistake`, `blunder`); `None` for the start
+    /// position.
     pub classification: Option<String>,
     /// The review's explanation of the move that led here.
     pub explanation: Option<String>,
+    /// The second-best move's evaluation from White's side, when the
+    /// engine searched two lines.
+    pub second_eval: Option<Eval>,
 }
 
 impl Database {
@@ -35,15 +39,12 @@ impl Database {
         {
             let mut insert = tx.prepare(
                 "INSERT INTO analyses (game_id, ply, engine_id, depth, score_cp, score_mate, \
-                 best_move, pv, classification, explanation) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                 best_move, pv, classification, explanation, second_cp, second_mate) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             )?;
             for row in rows {
-                let (cp, mate) = match row.eval {
-                    Some(Eval::Centipawns(cp)) => (Some(cp), None),
-                    Some(Eval::Mate(moves)) => (None, Some(moves)),
-                    None => (None, None),
-                };
+                let (cp, mate) = split_eval(row.eval);
+                let (second_cp, second_mate) = split_eval(row.second_eval);
                 insert.execute(params![
                     game_id,
                     row.ply,
@@ -55,6 +56,8 @@ impl Database {
                     row.best_line.join(" "),
                     row.classification,
                     row.explanation,
+                    second_cp,
+                    second_mate,
                 ])?;
             }
         }
@@ -66,8 +69,8 @@ impl Database {
     /// not been reviewed.
     pub fn load_analyses(&self, game_id: i64) -> Result<Vec<StoredAnalysis>> {
         let mut statement = self.conn.prepare(
-            "SELECT ply, engine_id, depth, score_cp, score_mate, pv, classification, explanation \
-             FROM analyses WHERE game_id = ?1 ORDER BY ply",
+            "SELECT ply, engine_id, depth, score_cp, score_mate, pv, classification, explanation, \
+             second_cp, second_mate FROM analyses WHERE game_id = ?1 ORDER BY ply",
         )?;
         let rows = statement.query_map([game_id], stored_analysis)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -83,19 +86,30 @@ impl Database {
     }
 }
 
+/// An evaluation as the (centipawns, mate) column pair.
+fn split_eval(eval: Option<Eval>) -> (Option<i32>, Option<i32>) {
+    match eval {
+        Some(Eval::Centipawns(cp)) => (Some(cp), None),
+        Some(Eval::Mate(moves)) => (None, Some(moves)),
+        None => (None, None),
+    }
+}
+
+fn join_eval(cp: Option<i32>, mate: Option<i32>) -> Option<Eval> {
+    match (cp, mate) {
+        (_, Some(moves)) => Some(Eval::Mate(moves)),
+        (Some(cp), None) => Some(Eval::Centipawns(cp)),
+        (None, None) => None,
+    }
+}
+
 fn stored_analysis(row: &Row) -> rusqlite::Result<StoredAnalysis> {
-    let cp: Option<i32> = row.get(3)?;
-    let mate: Option<i32> = row.get(4)?;
     let pv: Option<String> = row.get(5)?;
     Ok(StoredAnalysis {
         ply: row.get(0)?,
         engine_id: row.get(1)?,
         depth: row.get(2)?,
-        eval: match (cp, mate) {
-            (_, Some(moves)) => Some(Eval::Mate(moves)),
-            (Some(cp), None) => Some(Eval::Centipawns(cp)),
-            (None, None) => None,
-        },
+        eval: join_eval(row.get(3)?, row.get(4)?),
         best_line: pv
             .unwrap_or_default()
             .split_whitespace()
@@ -103,6 +117,7 @@ fn stored_analysis(row: &Row) -> rusqlite::Result<StoredAnalysis> {
             .collect(),
         classification: row.get(6)?,
         explanation: row.get(7)?,
+        second_eval: join_eval(row.get(8)?, row.get(9)?),
     })
 }
 
@@ -130,6 +145,7 @@ mod tests {
             best_line: line.iter().map(|m| (*m).to_owned()).collect(),
             classification: (ply > 0).then(|| "best".to_owned()),
             explanation: (ply > 0).then(|| "Opens lines.".to_owned()),
+            second_eval: (ply == 1).then_some(Eval::Mate(-4)),
         }
     }
 
