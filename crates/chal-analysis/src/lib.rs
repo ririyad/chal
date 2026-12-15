@@ -38,7 +38,8 @@ pub fn explain_node(game: &Game, node: NodeId) -> Option<String> {
 }
 
 /// The full explanation of a reviewed move: what it did, and for an
-/// inaccuracy, mistake or blunder, the refutation and the better move.
+/// inaccuracy, mistake or blunder, the refutation and the better move;
+/// for a brilliant or great move, what made it so.
 pub fn explain_judgement(game: &Game, review: &GameReview, judgement: &MoveJudgement) -> String {
     let mut text = explain_node(game, judgement.node).unwrap_or_default();
     if let Some(facts) = mistake_facts(game, review, judgement) {
@@ -47,5 +48,24 @@ pub fn explain_judgement(game: &Game, review: &GameReview, judgement: &MoveJudge
         }
         text.push_str(&templates::explain_mistake(&facts));
     }
+    let extra = match judgement.classification {
+        Classification::Brilliant => {
+            brilliant_facts(game, judgement.node).map(|facts| templates::explain_brilliant(&facts))
+        }
+        Classification::Great => Some(templates::explain_great()),
+        _ => None,
+    };
+    if let Some(extra) = extra {
+        if !text.is_empty() {
+            text.push(' ');
+        }
+        text.push_str(&extra);
+    }
     text
+}
+
+fn brilliant_facts(game: &Game, node: NodeId) -> Option<MoveFacts> {
+    let played = game.node(node).played.as_ref()?;
+    let parent = game.node(node).parent?;
+    move_facts(&game.node(parent).position, &played.san)
 }

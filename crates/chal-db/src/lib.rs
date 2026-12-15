@@ -26,6 +26,7 @@ pub use query::{GameFilter, GameListing, GameResult, SortBy, Speed};
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_initial.sql"),
     include_str!("../migrations/0002_speed.sql"),
+    include_str!("../migrations/0003_second_line.sql"),
 ];
 
 #[derive(Debug, thiserror::Error)]

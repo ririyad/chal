@@ -61,6 +61,26 @@ pub fn explain_mistake(m: &MistakeFacts) -> String {
         .join(" ")
 }
 
+/// What the review adds for a brilliant move: the sacrifice it makes.
+pub fn explain_brilliant(facts: &MoveFacts) -> String {
+    let given: Vec<_> = facts
+        .hanging
+        .iter()
+        .copied()
+        .filter(|&(role, _)| role != Role::Pawn)
+        .collect();
+    format!(
+        "A brilliant sacrifice: it offers {}, and the engine says that is sound.",
+        pieces(&given)
+    )
+}
+
+/// What the review adds for a great move.
+pub fn explain_great() -> String {
+    "A great find: this was the only good move, and every other move would have been a mistake."
+        .to_owned()
+}
+
 /// "This forks the king on e8 and the rook on a8", for the move played.
 fn tactic_sentence(tactic: &Tactic) -> String {
     match tactic {
@@ -429,6 +449,25 @@ mod tests {
             "This misses mate in one, starting with Bb5. \
              Now Black has mate in 2, starting with Qxh4."
         );
+    }
+
+    #[test]
+    fn brilliant_and_great() {
+        use crate::facts::move_facts;
+        use crate::templates::{explain_brilliant, explain_great};
+
+        // Legal's mate: Nxe5 offers the queen to Bxd1.
+        let before = Position::from_fen(
+            "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5",
+        )
+        .unwrap();
+        let facts = move_facts(&before, "Nxe5").unwrap();
+        assert_eq!(
+            explain_brilliant(&facts),
+            "A brilliant sacrifice: it offers the queen on d1 and the knight on e5, \
+             and the engine says that is sound."
+        );
+        assert!(explain_great().starts_with("A great find"));
     }
 
     #[test]

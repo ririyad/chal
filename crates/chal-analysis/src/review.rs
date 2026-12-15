@@ -13,6 +13,9 @@ pub struct Evaluation {
     pub depth: Option<u32>,
     /// The best line in UCI notation; its first move is the best move.
     pub pv: Vec<String>,
+    /// The score of the second-best move (MultiPV 2), from the side to
+    /// move's point of view; `None` when the engine gave only one line.
+    pub second_score: Option<Score>,
 }
 
 /// Something that can evaluate a position: the real engine, or a stand-in
@@ -29,6 +32,8 @@ impl Evaluator for Engine {
                 evaluation.score = info.score;
                 evaluation.depth = info.depth;
                 evaluation.pv.clone_from(&info.pv);
+            } else if info.multipv == Some(2) {
+                evaluation.second_score = info.score;
             }
         })?;
         // Trust bestmove over a pv that ended early or never came.
@@ -54,6 +59,9 @@ pub struct PositionReview {
     /// The engine's best line from here, in SAN.
     pub best_line: Vec<String>,
     pub depth: Option<u32>,
+    /// The second-best move's evaluation from White's side, when the
+    /// engine searched two lines. Tells "only good move" positions apart.
+    pub second_eval: Option<Eval>,
 }
 
 impl PositionReview {
@@ -132,6 +140,7 @@ fn review_position(
             eval: None,
             best_line: Vec::new(),
             depth: None,
+            second_eval: None,
         });
     }
     let evaluation = evaluator.evaluate(&position.fen(), limit)?;
@@ -142,6 +151,9 @@ fn review_position(
         eval,
         best_line: position.uci_line_to_san(&evaluation.pv),
         depth: evaluation.depth,
+        second_eval: evaluation
+            .second_score
+            .map(|score| score.to_white_eval(side)),
     })
 }
 
@@ -168,6 +180,7 @@ mod tests {
             score: Some(Score::Centipawns(cp)),
             depth: Some(18),
             pv: pv.iter().map(|m| (*m).to_owned()).collect(),
+            second_score: None,
         }
     }
 

@@ -9,6 +9,12 @@ Each section is used as the notes of the GitHub release with the same version: t
 - The explanation under the move list is easier to read: larger, brighter text on a lighter card, with a bar and a badge in the colour of the move's judgement.
 - Stepping through a game no longer makes the side panel jump: the explanation card keeps one height, the move list changes only the cells that differ, and it scrolls by itself to keep the current move in view.
 
+### Game review
+
+- Game review now finds **Brilliant** (!!) and **Great** (!) moves, as Chess.com's review does. A move is brilliant when it is the best move, or very nearly, and gives up a piece the opponent can take, yet the engine says it is sound, and you were not already winning easily. A move is great when it is the engine's choice and every other move would have been a mistake. Both show in the move list, the explanation panel, the eval graph and the review summary, and the explanation says what was sacrificed.
+- To spot "only moves", the review now asks Stockfish for its two best lines in each position. With the default 1 second per move this takes no longer, but the search can end a little shallower.
+- Databases are upgraded to store the second line. Earlier Chal versions can't open a database once this version has opened it. Games reviewed before this version show no Great moves until you review them again.
+
 ### Fixes
 
 - On macOS, the file picker for Import PGN, Open PGN and the engine's Choose… now drops down from the top of Chal's window as a sheet. It used to open as a loose, half-drawn window over the board.

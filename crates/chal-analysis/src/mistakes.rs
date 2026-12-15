@@ -34,7 +34,10 @@ pub fn mistake_facts(
 ) -> Option<MistakeFacts> {
     if matches!(
         judgement.classification,
-        Classification::Best | Classification::Good
+        Classification::Brilliant
+            | Classification::Great
+            | Classification::Best
+            | Classification::Good
     ) {
         return None;
     }
@@ -92,6 +95,7 @@ mod tests {
             eval: Some(eval),
             best_line: best.iter().map(|m| (*m).to_owned()).collect(),
             depth: Some(18),
+            second_eval: None,
         }
     }
 
