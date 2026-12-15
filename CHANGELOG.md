@@ -7,6 +7,7 @@ Each section is used as the notes of the GitHub release with the same version: t
 ### Look and feel
 
 - The explanation under the move list is easier to read: larger, brighter text on a lighter card, with a bar and a badge in the colour of the move's judgement.
+- Stepping through a game no longer makes the side panel jump: the explanation card keeps one height, the move list changes only the cells that differ, and it scrolls by itself to keep the current move in view.
 
 ### Fixes
 
