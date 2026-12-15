@@ -270,9 +270,12 @@ export component GameRowView inherits Rectangle {
                 Rectangle { horizontal-stretch: 1; }
             }
         }
+        // The details give way to the names: without a cap, their full
+        // width squeezes the names down to "...".
         VerticalLayout {
             alignment: center;
             spacing: 3px;
+            max-width: root.width * 0.45;
             HorizontalLayout {
                 alignment: end;
                 spacing: 6px;
