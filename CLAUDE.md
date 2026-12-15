@@ -492,3 +492,11 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   would drop the mover 10 points or more to 60% or less; not mates or plain
   recaptures. Migration 0003 stores the second line's score in `analyses`;
   reviews saved before it show no Great moves until reviewed again.
+- 2026-12-15: Microsoft Store package (owner's request): the Release
+  workflow's Windows job also builds an unsigned `.msix` with
+  `scripts/make_msix.ps1` (makeappx and makepri from the Windows SDK; the
+  Store signs it), kept as the `chal-Microsoft-Store` workflow artifact.
+  Identity from `packaging/msix/identity.json` (copied from Partner
+  Center); package version is Chal's with the first part plus one (the
+  Store refuses a leading 0). Tile images from `scripts/msix_assets.py`.
+  Steps in `docs/microsoft-store.md`; privacy policy in `docs/privacy.md`.
