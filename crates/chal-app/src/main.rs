@@ -334,7 +334,7 @@ fn refresh(window: &MainWindow, state: &BoardState) {
         None => "",
     };
     window.set_promotion_colour(colour.into());
-    window.set_move_lines(move_lines(state));
+    show_move_lines(window, state);
     window.set_explanation(explanation(state).into());
     review::show(window, state.current());
 }
@@ -418,9 +418,75 @@ fn to_ui_sprite(sprite: &pieces::Sprite) -> PieceSprite {
     }
 }
 
-fn move_lines(state: &BoardState) -> ModelRc<MoveLine> {
+thread_local! {
+    // The move list's rows and each row's tokens. They are updated in place,
+    // so stepping through a game changes only the cells that differ instead
+    // of rebuilding the list, which made it flash and lose its scroll.
+    static MOVE_LINES: Rc<VecModel<MoveLine>> = Rc::new(VecModel::default());
+    static LINE_TOKENS: RefCell<Vec<Rc<VecModel<MoveToken>>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Shows the game's move list and which row holds the current move.
+fn show_move_lines(window: &MainWindow, state: &BoardState) {
+    use slint::Model;
+
+    let lines = move_lines(state);
+    let count = lines.len();
+    let current_line = lines
+        .iter()
+        .position(|(_, _, tokens)| tokens.iter().any(|token| token.current));
+    MOVE_LINES.with(|model| {
+        LINE_TOKENS.with(|line_tokens| {
+            let mut line_tokens = line_tokens.borrow_mut();
+            for (row, (indent, comment, tokens)) in lines.into_iter().enumerate() {
+                let same_shape = model.row_data(row).is_some_and(|old| {
+                    old.indent == indent
+                        && old.comment == comment
+                        && line_tokens
+                            .get(row)
+                            .is_some_and(|old| old.row_count() == tokens.len())
+                });
+                if same_shape {
+                    let old = &line_tokens[row];
+                    for (index, token) in tokens.into_iter().enumerate() {
+                        if old.row_data(index).as_ref() != Some(&token) {
+                            old.set_row_data(index, token);
+                        }
+                    }
+                    continue;
+                }
+                let new_tokens = Rc::new(VecModel::from(tokens));
+                let line = MoveLine {
+                    indent,
+                    tokens: ModelRc::from(Rc::clone(&new_tokens)),
+                    comment,
+                };
+                if row < model.row_count() {
+                    line_tokens[row] = new_tokens;
+                    model.set_row_data(row, line);
+                } else {
+                    line_tokens.push(new_tokens);
+                    model.push(line);
+                }
+            }
+            while model.row_count() > count {
+                model.remove(model.row_count() - 1);
+            }
+            line_tokens.truncate(count);
+        });
+        window.set_move_lines(ModelRc::from(Rc::clone(model)));
+    });
+    window.set_current_line(
+        current_line
+            .and_then(|row| i32::try_from(row).ok())
+            .unwrap_or(-1),
+    );
+}
+
+/// The game's move list rows: indent, comment and the row's tokens.
+fn move_lines(state: &BoardState) -> Vec<(i32, SharedString, Vec<MoveToken>)> {
     let current = state.current();
-    let lines: Vec<MoveLine> = move_list::lines(state.game())
+    move_list::lines(state.game())
         .into_iter()
         .map(column_main_line)
         .map(|line| {
@@ -447,14 +513,13 @@ fn move_lines(state: &BoardState) -> ModelRc<MoveLine> {
                         .into(),
                 })
                 .collect();
-            MoveLine {
-                indent: i32::try_from(line.indent).unwrap_or(0),
-                tokens: ModelRc::from(Rc::new(VecModel::from(tokens))),
-                comment: line.comment.into(),
-            }
+            (
+                i32::try_from(line.indent).unwrap_or(0),
+                line.comment.into(),
+                tokens,
+            )
         })
-        .collect();
-    ModelRc::from(Rc::new(VecModel::from(lines)))
+        .collect()
 }
 
 /// Main-line rows are shown as columns (number, White, Black), so a row

@@ -95,6 +95,9 @@ export component ExplanationPanel inherits Rectangle {
     property <color> accent: root.class == "" ? #5a7d9a
         : root.class == "good" ? #9a9a9a
         : ReviewMarks.colour(root.class);
+    // Fixed, so that a longer or shorter explanation doesn't resize the
+    // move list above it; five lines of text fit.
+    height: 172px;
     background: #3d3d3d;
     border-radius: 6px;
     clip: true;
@@ -110,6 +113,12 @@ export component ExplanationPanel inherits Rectangle {
         padding: 12px;
         padding-left: 16px;
         spacing: 6px;
+        alignment: start;
+        if root.text == "": Text {
+            text: "Step to a move to see what it does.";
+            color: #9a9a9a;
+            font-size: 14px;
+        }
         if root.class != "": HorizontalLayout {
             alignment: start;
             Rectangle {
@@ -125,17 +134,19 @@ export component ExplanationPanel inherits Rectangle {
                 }
             }
         }
-        Text {
+        if root.text != "": Text {
             text: root.text;
             color: #f4f4f4;
             font-size: 15px;
             wrap: word-wrap;
+            overflow: elide;
+            vertical-stretch: 1;
         }
         if root.engine-line != "": Text {
             text: root.engine-line;
             color: #b4b4b4;
             font-size: 12px;
-            wrap: word-wrap;
+            overflow: elide;
         }
     }
 }
