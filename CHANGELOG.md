@@ -7,7 +7,7 @@ Each section is used as the notes of the GitHub release with the same version: t
 Chal 1.0. Nothing in the app changes from 0.5.1: this release gives Chal a version number the Microsoft Store accepts, and it is the first version made for the Store.
 
 - Chal can be published on the **Microsoft Store**. Each release now also builds a Store package (`.msix`), which Microsoft signs and installs from the Store.
-- A [privacy policy](docs/privacy.md): Chal collects nothing and only goes online when you ask it to download or update Stockfish.
+- A [privacy policy](https://github.com/ririyad/chal/blob/main/docs/privacy.md): Chal collects nothing and only goes online when you ask it to download or update Stockfish.
 - Syncing your Lichess and Chess.com games is still to come, in a 1.x update.
 
 ### Downloads
