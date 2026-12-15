@@ -49,6 +49,7 @@ $manifest = (Get-Content (Join-Path $msix 'AppxManifest.xml') -Raw).
   Replace('$IDENTITY_NAME$', [Security.SecurityElement]::Escape($identity.name)).
   Replace('$PUBLISHER$', [Security.SecurityElement]::Escape($identity.publisher)).
   Replace('$PUBLISHER_DISPLAY_NAME$', [Security.SecurityElement]::Escape($identity.publisher_display_name)).
+  Replace('$DISPLAY_NAME$', [Security.SecurityElement]::Escape($identity.display_name)).
   Replace('$VERSION$', $version)
 Set-Content (Join-Path $layout 'AppxManifest.xml') $manifest -Encoding utf8
 

@@ -13,7 +13,7 @@
     Version="$VERSION$"
     ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Chal</DisplayName>
+    <DisplayName>$DISPLAY_NAME$</DisplayName>
     <PublisherDisplayName>$PUBLISHER_DISPLAY_NAME$</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>Chess database and analysis app</Description>
