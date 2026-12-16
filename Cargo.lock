@@ -695,7 +695,7 @@ dependencies = [
 
 [[package]]
 name = "chal-analysis"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "chal-core",
  "chal-db",
@@ -706,7 +706,7 @@ dependencies = [
 
 [[package]]
 name = "chal-app"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "chal-analysis",
  "chal-core",
@@ -725,7 +725,7 @@ dependencies = [
 
 [[package]]
 name = "chal-core"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "shakmaty",
  "thiserror 2.0.21",
@@ -733,7 +733,7 @@ dependencies = [
 
 [[package]]
 name = "chal-db"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "chal-core",
  "chal-pgn",
@@ -745,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "chal-engine"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "chal-core",
  "flate2",
@@ -761,7 +761,7 @@ dependencies = [
 
 [[package]]
 name = "chal-pgn"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "chal-core",
  "pgn-reader",

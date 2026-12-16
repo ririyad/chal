@@ -184,20 +184,17 @@ impl BoardState {
         *self = Self::default();
     }
 
-    /// A one-line status such as "White to move" or "Checkmate".
-    pub fn status(&self) -> String {
-        let side = match self.position().side_to_move() {
-            Color::White => "White",
-            Color::Black => "Black",
-        };
+    /// The side to move's state for its player bar: "To move", "In check",
+    /// "Checkmated" or "Stalemate".
+    pub fn status(&self) -> &'static str {
         if self.position().is_checkmate() {
-            format!("Checkmate. {side} is mated.")
+            "Checkmated"
         } else if self.position().is_stalemate() {
-            "Stalemate.".to_owned()
+            "Stalemate"
         } else if self.position().is_check() {
-            format!("{side} to move, in check.")
+            "In check"
         } else {
-            format!("{side} to move.")
+            "To move"
         }
     }
 
@@ -313,7 +310,7 @@ mod tests {
         let squares = state.squares();
         assert!(squares[idx(Square::G1)].last_move && squares[idx(Square::F3)].last_move);
         assert!(squares.iter().all(|sq| !sq.selected && !sq.target));
-        assert_eq!(state.status(), "Black to move.");
+        assert_eq!(state.status(), "To move");
     }
 
     #[test]
@@ -378,7 +375,7 @@ mod tests {
         state.press(idx(Square::E5));
         state.step_back();
         assert_eq!(piece_on(&state, Square::E5), "");
-        assert_eq!(state.status(), "Black to move.");
+        assert_eq!(state.status(), "To move");
         // A different move here becomes a variation, not a replacement.
         state.press(idx(Square::C7));
         state.press(idx(Square::C5));
@@ -407,7 +404,7 @@ mod tests {
         let mut state = from_fen("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1");
         state.press(idx(Square::A1));
         state.press(idx(Square::A8));
-        assert_eq!(state.status(), "Checkmate. Black is mated.");
+        assert_eq!(state.status(), "Checkmated");
         assert!(state.squares()[idx(Square::G8)].in_check);
     }
 }

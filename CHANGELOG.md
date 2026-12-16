@@ -2,6 +2,31 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## 1.1.0
+
+A new Game page: less empty space, more of the game in view, and the details that matter set out as chips.
+
+### Game page
+
+- **A top bar** holds the Game, Database and Settings tabs, the game's event, site, date, opening and result as chips, and Reports.
+- **The board grows** to fill the height of the window, and two columns sit beside it: the engine, the current move's explanation and the review on one side, and the moves on the other, using the full height. Most games fit in the move list without scrolling.
+- **Player bars** carry chips for rating, review accuracy, material lead and whose move it is (or check, mate, stalemate), with a solid score badge for the result.
+- **The engine card** has one Analyse/Stop button, a depth chip, a large evaluation and score chips for each line (light when White is better, dark when Black is). When analysis is off it keeps its size and says how to start it.
+- **The explanation card** shows the move's judgement, the move, its accuracy after a review, the explanation and the engine line. Long explanations scroll inside the card.
+- **The review table** counts brilliant, great and best moves, inaccuracies, mistakes and blunders for each side. The three lines of review text are gone.
+- **Navigation**, Flip and New board sit in one row under the moves. Choosing an engine file stays in Settings.
+- Nothing changes size while you step through a game, review it or run the engine.
+
+### Downloads
+
+| System | File |
+| --- | --- |
+| Windows | `.msi` or `-setup.exe` (or the Microsoft Store, once listed) |
+| macOS (Apple Silicon) | `.dmg` or `.app.zip` |
+| Linux | `.deb` or `.AppImage` |
+
+The macOS build is not signed or notarized. On first launch, right-click Chal and choose Open, or run `xattr -cr /Applications/Chal.app`. Windows may show a SmartScreen warning for the same reason: choose More info, then Run anyway.
+
 ## 1.0.1 (2026-12-16)
 
 Two small fixes to the side panel, and the Microsoft Store package now carries Chal's own publisher details.

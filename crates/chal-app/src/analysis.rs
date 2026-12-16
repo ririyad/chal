@@ -252,6 +252,7 @@ fn send_snapshot(weak: &Weak<MainWindow>, search: &Search) {
             .lines
             .into_iter()
             .map(|(score, moves)| AnalysisLine {
+                black_ahead: score.starts_with('-') || score.starts_with("#-"),
                 score: score.into(),
                 moves: moves.into(),
             })

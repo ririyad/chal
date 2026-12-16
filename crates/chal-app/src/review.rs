@@ -19,7 +19,7 @@ use std::rc::Rc;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
 
 use crate::settings::Settings;
-use crate::ui::{GraphMark, MainWindow};
+use crate::ui::{GraphMark, MainWindow, ReviewRow};
 
 /// The review's search per position from Settings: a depth or a time,
 /// whichever comes first (by default depth 18 or one second).
@@ -48,8 +48,9 @@ thread_local! {
     static RUNNING: Cell<Option<u64>> = const { Cell::new(None) };
     static CANCEL: std::cell::RefCell<Option<Arc<AtomicBool>>> = const { std::cell::RefCell::new(None) };
     static NEXT_ID: Cell<u64> = const { Cell::new(0) };
-    /// How each reviewed move was judged, for the move list.
-    static JUDGED: RefCell<HashMap<NodeId, Classification>> = RefCell::new(HashMap::new());
+    /// How each reviewed move was judged, and its accuracy, for the move
+    /// list and the explanation card.
+    static JUDGED: RefCell<HashMap<NodeId, (Classification, f64)>> = RefCell::new(HashMap::new());
     /// The reviewed line, for the eval graph and the engine line.
     static REVIEWED: RefCell<Option<Reviewed>> = const { RefCell::new(None) };
     /// The review's explanation of each move, refutations included.
@@ -118,7 +119,12 @@ pub fn explanation(node: NodeId) -> Option<String> {
 
 /// The judgement of a reviewed move, if the game on the board has one.
 pub fn classification(node: NodeId) -> Option<Classification> {
-    JUDGED.with(|judged| judged.borrow().get(&node).copied())
+    JUDGED.with(|judged| judged.borrow().get(&node).map(|&(class, _)| class))
+}
+
+/// The accuracy of a reviewed move, 0 to 100.
+fn move_accuracy(node: NodeId) -> Option<f64> {
+    JUDGED.with(|judged| judged.borrow().get(&node).map(|&(_, accuracy)| accuracy))
 }
 
 /// Starts a review, or cancels the one running.
@@ -177,6 +183,9 @@ pub fn cancel(window: &MainWindow) {
     REVIEWED.with(|reviewed| reviewed.borrow_mut().take());
     window.set_graph_wins(ModelRc::default());
     window.set_graph_marks(ModelRc::default());
+    window.set_review_rows(ModelRc::default());
+    window.set_white_accuracy("".into());
+    window.set_black_accuracy("".into());
     window.set_review_status("".into());
     if let Some(flag) = CANCEL.with(|cancel| cancel.borrow_mut().take()) {
         flag.store(true, Ordering::Relaxed);
@@ -220,8 +229,7 @@ fn finish(
                 // may have been added since; node ids stay valid.
                 show_review(&window, &game, &review);
                 if let Some(saved) = save(&game, &review, &engine_id) {
-                    let status = window.get_review_status();
-                    window.set_review_status(format!("{status}\n{saved}").into());
+                    window.set_review_status(saved.into());
                 }
             }
             Err(ReviewError::Cancelled) => {}
@@ -242,12 +250,20 @@ fn show_review(window: &MainWindow, game: &Game, review: &GameReview) {
     JUDGED.with(|judged| {
         *judged.borrow_mut() = judgements
             .iter()
-            .map(|j| (j.node, j.classification))
+            .map(|j| (j.node, (j.classification, j.accuracy)))
             .collect();
     });
     show_graph(window, review, &judgements);
     crate::update_game(window, |game| review.apply_evals(game));
-    window.set_review_status(summary_text(&judgements).into());
+    let (white, black) = (
+        summarize(&judgements, Color::White),
+        summarize(&judgements, Color::Black),
+    );
+    window.set_white_accuracy(accuracy_text(&white).into());
+    window.set_black_accuracy(accuracy_text(&black).into());
+    window.set_review_rows(ModelRc::from(Rc::new(VecModel::from(review_rows(
+        &white, &black,
+    )))));
 }
 
 fn show_graph(window: &MainWindow, review: &GameReview, judgements: &[MoveJudgement]) {
@@ -304,12 +320,14 @@ pub fn show(window: &MainWindow, node: NodeId) {
     });
     window.set_graph_current(index.and_then(|i| i32::try_from(i).ok()).unwrap_or(-1));
     window.set_explanation_class(classification(node).map_or("", class_name).into());
+    window.set_explanation_accuracy(
+        move_accuracy(node)
+            .map(|a| format!("{a:.0}%"))
+            .unwrap_or_default()
+            .into(),
+    );
     let line: Vec<&str> = line.iter().take(6).map(String::as_str).collect();
-    window.set_engine_line(if line.is_empty() {
-        SharedString::new()
-    } else {
-        format!("Engine line: {}", line.join(" ")).into()
-    });
+    window.set_engine_line(SharedString::from(line.join(" ")));
 }
 
 /// The reviewed position at `index` on the graph.
@@ -317,40 +335,43 @@ pub fn node_at(index: usize) -> Option<NodeId> {
     REVIEWED.with(|reviewed| reviewed.borrow().as_ref()?.nodes.get(index).copied())
 }
 
-/// "Accuracy: White 84.2, Black 61.0", then one line of mistakes per side.
-fn summary_text(judgements: &[MoveJudgement]) -> String {
-    let white = summarize(judgements, Color::White);
-    let black = summarize(judgements, Color::Black);
-    let accuracy = |summary: &Summary| {
-        summary
-            .accuracy
-            .map_or_else(|| "–".to_owned(), |a| format!("{a:.1}"))
-    };
-    format!(
-        "Accuracy: White {}, Black {}\nWhite: {}\nBlack: {}",
-        accuracy(&white),
-        accuracy(&black),
-        error_counts(&white),
-        error_counts(&black)
-    )
+/// "84.2", or "–" for a side that made no moves.
+fn accuracy_text(summary: &Summary) -> String {
+    summary
+        .accuracy
+        .map_or_else(|| "–".to_owned(), |a| format!("{a:.1}"))
 }
 
-fn error_counts(summary: &Summary) -> String {
-    let count = |n: usize, word: &str| {
-        let plural = if n == 1 { "" } else { "s" };
-        format!("{n} {word}{plural}")
+/// The review table: how many moves of each kind each side made.
+fn review_rows(white: &Summary, black: &Summary) -> Vec<ReviewRow> {
+    let counts = |summary: &Summary| {
+        [
+            summary.brilliant,
+            summary.great,
+            summary.best,
+            summary.inaccuracies,
+            summary.mistakes,
+            summary.blunders,
+        ]
     };
-    let mut found = Vec::new();
-    if summary.brilliant > 0 {
-        found.push(format!("{} brilliant", summary.brilliant));
-    }
-    if summary.great > 0 {
-        found.push(format!("{} great", summary.great));
-    }
-    found.push(count(summary.inaccuracies, "inaccuracy").replace("inaccuracys", "inaccuracies"));
-    found.push(count(summary.mistakes, "mistake"));
-    found.push(count(summary.blunders, "blunder"));
-    found.join(", ")
+    let kinds = [
+        ("brilliant", "Brilliant"),
+        ("great", "Great"),
+        ("best", "Best"),
+        ("inaccuracy", "Inaccuracies"),
+        ("mistake", "Mistakes"),
+        ("blunder", "Blunders"),
+    ];
+    kinds
+        .into_iter()
+        .zip(counts(white).into_iter().zip(counts(black)))
+        .map(|((class, label), (w, b))| ReviewRow {
+            class: class.into(),
+            label: label.into(),
+            white: i32::try_from(w).unwrap_or(i32::MAX),
+            black: i32::try_from(b).unwrap_or(i32::MAX),
+        })
+        .collect()
 }
 
 /// The name the move list uses to colour a judged move.
@@ -374,17 +395,23 @@ mod tests {
     }
 
     #[test]
-    fn summary_text_reads_naturally() {
+    fn review_rows_count_each_kind() {
         let judgements = [
             judgement(Color::White, Classification::Brilliant, 100.0),
             judgement(Color::White, Classification::Inaccuracy, 70.0),
             judgement(Color::Black, Classification::Blunder, 10.0),
         ];
-        assert_eq!(
-            summary_text(&judgements),
-            "Accuracy: White 85.0, Black 10.0\n\
-             White: 1 brilliant, 1 inaccuracy, 0 mistakes, 0 blunders\n\
-             Black: 0 inaccuracies, 0 mistakes, 1 blunder"
-        );
+        let white = summarize(&judgements, Color::White);
+        let black = summarize(&judgements, Color::Black);
+        assert_eq!(accuracy_text(&white), "85.0");
+        let rows = review_rows(&white, &black);
+        let row = |class: &str| {
+            let row = rows.iter().find(|r| r.class == class).unwrap();
+            (row.white, row.black)
+        };
+        assert_eq!(row("brilliant"), (1, 0));
+        assert_eq!(row("inaccuracy"), (1, 0));
+        assert_eq!(row("blunder"), (0, 1));
+        assert_eq!(accuracy_text(&Summary::default()), "–");
     }
 }

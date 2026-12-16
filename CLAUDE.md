@@ -505,3 +505,12 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   request): the engine panel always shows as many line rows as "Lines in
   live analysis" (blank until the engine fills them) at a fixed height, and
   the eval and depth row has a fixed height too.
+- 2026-12-16: Game page redesign for 1.1.0 (owner's request, from an HTML
+  prototype he approved, with a slightly bigger board): a top bar with page
+  tabs, game chips (event, site, date, ECO and opening, result) and
+  Reports; the board fills the height (`board-size` in `app.slint`, from
+  the body's size; the body's children are placed, not laid out, to avoid a
+  binding loop); beside it an engine card, an explanation card and a review
+  table (`ReviewRow` counts per side), and a full-height move list with
+  navigation, Flip and New board under it. Player bars show rating, review
+  accuracy, material lead and the side to move's state as chips.

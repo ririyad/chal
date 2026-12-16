@@ -325,6 +325,7 @@ fn refresh(window: &MainWindow, state: &BoardState) {
         })
         .collect();
     update_sprites(&squares);
+    window.set_material(material_balance(&squares));
     window.set_squares(ModelRc::from(Rc::new(VecModel::from(squares))));
     window.set_status(state.status().into());
     window.set_white_to_move(state.position().side_to_move() == Color::White);
@@ -335,27 +336,55 @@ fn refresh(window: &MainWindow, state: &BoardState) {
     };
     window.set_promotion_colour(colour.into());
     show_move_lines(window, state);
-    window.set_explanation(explanation(state).into());
+    let (move_label, text) = explanation(state);
+    window.set_explanation_move(move_label.into());
+    window.set_explanation(text.into());
     review::show(window, state.current());
 }
 
-/// "12. Nf3: Develops the knight to f3." for the current move.
-fn explanation(state: &BoardState) -> String {
+/// ("12. Nf3", "Develops the knight to f3.") for the current move.
+fn explanation(state: &BoardState) -> (String, String) {
     let game = state.game();
     let node = game.node(state.current());
     let (Some(played), Some(parent)) = (&node.played, node.parent) else {
-        return String::new();
+        return (String::new(), String::new());
     };
     let reviewed = review::explanation(state.current());
     let Some(text) = reviewed.or_else(|| chal_analysis::explain_node(game, state.current())) else {
-        return String::new();
+        return (String::new(), String::new());
     };
     let before = &game.node(parent).position;
     let dots = match before.side_to_move() {
         Color::White => ".",
         Color::Black => "...",
     };
-    format!("{}{dots} {}: {text}", before.fullmove_number(), played.san)
+    (
+        format!("{}{dots} {}", before.fullmove_number(), played.san),
+        text,
+    )
+}
+
+/// White's material minus Black's, in pawns, from the board's piece codes.
+fn material_balance(squares: &[SquareData]) -> i32 {
+    squares
+        .iter()
+        .map(|square| {
+            let mut code = square.piece.chars();
+            let sign = match code.next() {
+                Some('w') => 1,
+                Some('b') => -1,
+                _ => return 0,
+            };
+            let value = match code.next() {
+                Some('Q') => 9,
+                Some('R') => 5,
+                Some('B' | 'N') => 3,
+                Some('P') => 1,
+                _ => 0,
+            };
+            sign * value
+        })
+        .sum()
 }
 
 /// Moves the piece sprites to the new position, sliding moved pieces.
@@ -563,6 +592,22 @@ mod tests {
     fn promotion_letters_map_to_roles() {
         assert_eq!(promotion_role("N"), Some(Role::Knight));
         assert_eq!(promotion_role(""), None);
+    }
+
+    #[test]
+    fn material_counts_pieces_by_colour() {
+        let square = |piece: &str| SquareData {
+            piece: piece.into(),
+            ..Default::default()
+        };
+        let squares = [
+            square("wQ"),
+            square("bN"),
+            square("bP"),
+            square(""),
+            square("wK"),
+        ];
+        assert_eq!(material_balance(&squares), 5);
     }
 
     #[test]

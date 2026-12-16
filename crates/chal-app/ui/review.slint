@@ -8,13 +8,21 @@ export struct GraphMark {
     class: string,
 }
 
+// One row of the review table: how many moves of a kind each side made.
+export struct ReviewRow {
+    class: string,
+    label: string,
+    white: int,
+    black: int,
+}
+
 export global ReviewMarks {
     public pure function colour(class: string) -> color {
         return class == "blunder" ? #e5534b
             : class == "mistake" ? #e8913a
             : class == "inaccuracy" ? #e3c454
             : class == "best" ? #7fb069
-            : class == "great" ? #5c8bb0
+            : class == "great" ? #78a6d6
             : class == "brilliant" ? #26c2a3
             : transparent;
     }
@@ -92,67 +100,214 @@ export component EvalGraph inherits Rectangle {
     }
 }
 
-// The current move's judgement, explanation and engine line, set off from
-// the move list by a lighter card with a bar in the judgement's colour.
+// The current move: its judgement, accuracy, explanation and the engine's
+// line. Its size comes from the layout around it, never from the text, so
+// stepping through a game doesn't move anything; long text scrolls.
 export component ExplanationPanel inherits Rectangle {
     in property <string> class;
+    // "12. Nf3", or empty at the start of the game.
+    in property <string> move-label;
     in property <string> text;
+    // "97%" after a review, otherwise empty.
+    in property <string> accuracy;
     in property <string> engine-line;
-    property <color> accent: root.class == "" ? #5a7d9a
-        : root.class == "good" ? #9a9a9a
+    property <color> accent: root.class == "" || root.class == "good" ? #d6d6d6
         : ReviewMarks.colour(root.class);
-    // Fixed, so that a longer or shorter explanation doesn't resize the
-    // move list above it; five lines of text fit.
-    height: 172px;
-    background: #3d3d3d;
-    border-radius: 6px;
+    background: #2b2b2b;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: #353535;
     clip: true;
 
-    Rectangle {
-        x: 0;
-        width: 4px;
-        height: parent.height;
-        background: root.accent;
-    }
-
-    VerticalLayout {
-        padding: 12px;
-        padding-left: 16px;
-        spacing: 6px;
-        alignment: start;
-        if root.text == "": Text {
-            text: "Step to a move to see what it does.";
-            color: #9a9a9a;
-            font-size: 14px;
-        }
-        if root.class != "": HorizontalLayout {
+    Flickable {
+        x: 14px;
+        y: 12px;
+        width: parent.width - 28px;
+        height: parent.height - 24px;
+        VerticalLayout {
+            width: parent.width;
+            spacing: 8px;
             alignment: start;
-            Rectangle {
-                width: badge.preferred-width + 14px;
-                height: badge.preferred-height + 6px;
-                border-radius: 4px;
-                background: root.accent.with-alpha(0.22);
-                badge := Text {
-                    text: ReviewMarks.symbol(root.class) + " " + ReviewMarks.label(root.class);
-                    color: root.class == "good" ? #e0e0e0 : root.accent;
-                    font-size: 14px;
+            if root.move-label != "": HorizontalLayout {
+                height: 24px;
+                spacing: 8px;
+                if root.class != "": Rectangle {
+                    width: badge.preferred-width + 16px;
+                    border-radius: 5px;
+                    background: root.class == "good" ? #3a3a3a : root.accent.with-alpha(0.16);
+                    badge := Text {
+                        text: (ReviewMarks.symbol(root.class) != "" ? ReviewMarks.symbol(root.class) + " " : "") + ReviewMarks.label(root.class);
+                        color: root.accent;
+                        font-size: 13px;
+                        font-weight: 700;
+                    }
+                }
+                Text {
+                    text: root.move-label;
+                    font-size: 15px;
                     font-weight: 700;
+                    color: #f4f4f4;
+                    vertical-alignment: center;
+                    horizontal-stretch: 0;
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                if root.accuracy != "": Rectangle {
+                    width: acc.preferred-width + 16px;
+                    border-radius: 5px;
+                    background: #333333;
+                    border-width: 1px;
+                    border-color: #404040;
+                    acc := Text {
+                        text: "Accuracy " + root.accuracy;
+                        font-size: 12px;
+                        color: #d4d4d4;
+                    }
+                }
+            }
+            Text {
+                text: root.text != "" ? root.text : "Step to a move to see what it does.";
+                color: root.text != "" ? #f0f0f0 : #9a9a9a;
+                font-size: root.text != "" ? 15px : 14px;
+                wrap: word-wrap;
+            }
+            if root.engine-line != "": HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: "ENGINE LINE";
+                    font-size: 10px;
+                    font-weight: 600;
+                    color: #9a9a9a;
+                    vertical-alignment: center;
+                    horizontal-stretch: 0;
+                }
+                Text {
+                    text: root.engine-line;
+                    font-size: 13px;
+                    color: #b8b8b8;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
                 }
             }
         }
-        if root.text != "": Text {
-            text: root.text;
-            color: #f4f4f4;
-            font-size: 15px;
-            wrap: word-wrap;
-            overflow: elide;
-            vertical-stretch: 1;
+    }
+}
+
+// How many moves of each kind each side made, or the review's status
+// before there is one. A fixed height, so it never moves the cards above.
+export component ReviewTable inherits Rectangle {
+    in property <[ReviewRow]> rows;
+    in property <string> status;
+    in property <bool> reviewing;
+    property <length> row-height: 22px;
+    height: 8 * root.row-height + 24px;
+    background: #262626;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: #313131;
+
+    // Placed, not laid out, so the wrapped text can't size the window.
+    VerticalLayout {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        padding: 10px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 0;
+        alignment: start;
+        HorizontalLayout {
+            height: root.row-height;
+            Text {
+                text: "REVIEW";
+                font-size: 11px;
+                font-weight: 600;
+                color: #9a9a9a;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            if root.rows.length > 0: HorizontalLayout {
+                spacing: 6px;
+                for side in [{ white: true, name: "White" }, { white: false, name: "Black" }]: HorizontalLayout {
+                    width: 72px;
+                    spacing: 6px;
+                    alignment: end;
+                    Rectangle {
+                        width: 10px;
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            height: 10px;
+                            border-radius: 5px;
+                            background: side.white ? #f4f4f4 : #121212;
+                            border-width: 1px;
+                            border-color: #8a8a8a;
+                        }
+                    }
+                    Text {
+                        text: side.name;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: #d4d4d4;
+                        vertical-alignment: center;
+                    }
+                }
+            }
         }
-        if root.engine-line != "": Text {
-            text: root.engine-line;
-            color: #b4b4b4;
+        for row in root.rows: Rectangle {
+            height: root.row-height;
+            Rectangle {
+                y: 0;
+                height: 1px;
+                background: #303030;
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    width: 22px;
+                    text: ReviewMarks.symbol(row.class);
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: ReviewMarks.colour(row.class);
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: row.label;
+                    font-size: 13px;
+                    color: #d6d6d6;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    width: 72px;
+                    text: row.white;
+                    font-size: 13px;
+                    color: row.white > 0 ? #f0f0f0 : #7a7a7a;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+                Text {
+                    width: 72px;
+                    text: row.black;
+                    font-size: 13px;
+                    color: row.black > 0 ? #f0f0f0 : #7a7a7a;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        if root.status != "": Text {
+            text: root.status;
+            color: #a8a8a8;
             font-size: 12px;
-            overflow: elide;
+            wrap: word-wrap;
+        }
+        if root.rows.length == 0 && root.status == "": Text {
+            text: "Not reviewed yet. Review the game to judge every move and see each side's accuracy.";
+            color: #8f8f8f;
+            font-size: 13px;
+            wrap: word-wrap;
         }
     }
 }
