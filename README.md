@@ -8,7 +8,7 @@ English, all on your own computer, with no account and no subscription.
 Chal is a native app written in Rust with a [Slint](https://slint.dev) UI: no
 browser engine inside.
 
-![A reviewed game in Chal: the board, the move list with each move judged, the explanation of the current move and the evaluation graph](docs/screenshot.png)
+![A reviewed game in Chal: the game's chips in the top bar, the board with engine arrows and the evaluation graph, the engine's lines, the explanation of the current move, the review table, and the move list with each move judged](docs/screenshot.png)
 
 ## What it does
 
