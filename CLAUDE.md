@@ -501,3 +501,7 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   leading 0, so the owner chose to call the next release 1.0 (sync comes
   in a 1.x update). Tile images from `scripts/msix_assets.py`.
   Steps in `docs/microsoft-store.md`; privacy policy in `docs/privacy.md`.
+- 2026-12-15: The move list no longer jumps during live analysis (owner's
+  request): the engine panel always shows as many line rows as "Lines in
+  live analysis" (blank until the engine fills them) at a fixed height, and
+  the eval and depth row has a fixed height too.

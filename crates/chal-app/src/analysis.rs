@@ -30,6 +30,9 @@ enum Command {
 struct Worker {
     commands: Sender<Command>,
     last_fen: Option<String>,
+    /// Lines the panel always shows, so its height stays the same while
+    /// the engine fills them in.
+    rows: usize,
 }
 
 thread_local! {
@@ -46,6 +49,7 @@ pub fn start(window: &MainWindow, path: PathBuf, fen: String) {
     let (commands, receiver) = mpsc::channel();
     let weak = window.as_weak();
     let settings = Settings::load();
+    let rows = settings.lines as usize;
     std::thread::spawn(move || {
         if let Err(err) = run(&path, &settings, &receiver, &weak) {
             let _ = weak.upgrade_in_event_loop(move |window| {
@@ -59,6 +63,7 @@ pub fn start(window: &MainWindow, path: PathBuf, fen: String) {
         *worker.borrow_mut() = Some(Worker {
             commands,
             last_fen: None,
+            rows,
         });
     });
     window.set_analysing(true);
@@ -87,7 +92,7 @@ pub fn position_changed(window: &MainWindow, fen: &str) {
         }
         worker.last_fen = Some(fen.to_owned());
         let _ = worker.commands.send(Command::Analyse(fen.to_owned()));
-        window.set_analysis_lines(ModelRc::default());
+        show_lines(window, Vec::new(), worker.rows);
         window.set_engine_arrows(ModelRc::default());
         window.set_analysis_depth("Thinking…".into());
     });
@@ -251,7 +256,8 @@ fn send_snapshot(weak: &Weak<MainWindow>, search: &Search) {
                 moves: moves.into(),
             })
             .collect();
-        window.set_analysis_lines(ModelRc::from(Rc::new(VecModel::from(lines))));
+        let rows = WORKER.with(|worker| worker.borrow().as_ref().map_or(0, |w| w.rows));
+        show_lines(&window, lines, rows);
         let first: Vec<&str> = snapshot.first_moves.iter().map(String::as_str).collect();
         let arrows = crate::arrows::arrows(&first);
         window.set_engine_arrows(ModelRc::from(Rc::new(VecModel::from(arrows))));
@@ -259,6 +265,15 @@ fn send_snapshot(weak: &Weak<MainWindow>, search: &Search) {
         window.set_eval_percent(snapshot.white_percent);
         window.set_analysis_depth(snapshot.depth.into());
     });
+}
+
+/// Shows `lines`, padded with blank rows to at least `rows`, so the move
+/// list below keeps its place while a new search starts and fills in.
+fn show_lines(window: &MainWindow, mut lines: Vec<AnalysisLine>, rows: usize) {
+    if lines.len() < rows {
+        lines.resize(rows, AnalysisLine::default());
+    }
+    window.set_analysis_lines(ModelRc::from(Rc::new(VecModel::from(lines))));
 }
 
 /// "+0.35", "-1.20", "#3" or "#-2", from White's side.

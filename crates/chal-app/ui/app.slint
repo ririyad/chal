@@ -451,8 +451,11 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
+                    // Fixed heights here and in the lines below keep the
+                    // move list from jumping as engine output arrives.
                     if root.analysing: HorizontalLayout {
                         spacing: 8px;
+                        height: 28px;
                         Text {
                             text: root.eval-text;
                             font-size: 18px;
@@ -464,14 +467,16 @@ export component MainWindow inherits Window {
                             text: root.analysis-depth;
                             color: #a0a0a0;
                             vertical-alignment: center;
-                            wrap: word-wrap;
+                            overflow: elide;
                             horizontal-stretch: 1;
                         }
                     }
                     for line in root.analysis-lines: HorizontalLayout {
                         spacing: 8px;
+                        height: 22px;
                         Text {
                             text: line.score;
+                            vertical-alignment: center;
                             width: 48px;
                             font-weight: 700;
                             color: #f0f0f0;
@@ -479,6 +484,7 @@ export component MainWindow inherits Window {
                         Text {
                             text: line.moves;
                             color: #c8c8c8;
+                            vertical-alignment: center;
                             overflow: elide;
                             horizontal-stretch: 1;
                         }
