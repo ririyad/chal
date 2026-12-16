@@ -2,6 +2,29 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## 1.0.1 (2026-12-16)
+
+Two small fixes to the side panel, and the Microsoft Store package now carries Chal's own publisher details.
+
+### Fixes
+
+- The move list no longer jumps up and down while live analysis is on. The engine panel above it used to empty on every move and grow again as Stockfish found each line; it now keeps one height, with a row for each line in "Lines in live analysis" that fills in as the engine reports.
+- Player names in the game list are readable again. A wide details column squeezed them down to "…".
+
+### Microsoft Store
+
+- The Store package (`.msix`) uses Chal's identity and publisher name from Partner Center, so it can be submitted as is.
+
+### Downloads
+
+| System | File |
+| --- | --- |
+| Windows | `.msi` or `-setup.exe` (or the Microsoft Store, once listed) |
+| macOS (Apple Silicon) | `.dmg` or `.app.zip` |
+| Linux | `.deb` or `.AppImage` |
+
+The macOS build is not signed or notarized. On first launch, right-click Chal and choose Open, or run `xattr -cr /Applications/Chal.app`. Windows may show a SmartScreen warning for the same reason: choose More info, then Run anyway.
+
 ## 1.0.0 (2026-12-15)
 
 Chal 1.0. Nothing in the app changes from 0.5.1: this release gives Chal a version number the Microsoft Store accepts, and it is the first version made for the Store.
