@@ -21,6 +21,8 @@ serde = { version = "1", features = ["derive"] }
 toml = "1"
 chal-pgn = { path = "../chal-pgn" }
 rfd = "0.18"
+# Move sounds. Only playback: Chal decodes its own WAV files.
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
 slint = { version = "1.19", features = ["raw-window-handle-06"] }
 
 [dev-dependencies]

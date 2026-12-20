@@ -22,6 +22,7 @@ mod reports;
 mod review;
 mod settings;
 mod settings_page;
+mod sounds;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -54,8 +55,13 @@ thread_local! {
 /// Runs `update` on the board state, then redraws the board and move list.
 pub fn update_board(window: &MainWindow, update: impl FnOnce(&mut BoardState)) {
     let fen = STATE.with(|state| {
+        let before = state.borrow().current();
+        let before_fen = state.borrow().fen();
         update(&mut state.borrow_mut());
         let state = state.borrow();
+        if let Some(san) = state.moved_san(before, &before_fen) {
+            sounds::play(sounds::Sound::for_san(san));
+        }
         refresh(window, &state);
         state.fen()
     });
@@ -322,6 +328,7 @@ fn refresh(window: &MainWindow, state: &BoardState) {
             selected: sq.selected,
             target: sq.target,
             last_move: sq.last_move,
+            last_move_to: sq.last_move_to,
         })
         .collect();
     update_sprites(&squares);

@@ -2,6 +2,8 @@
 // The chess board: squares, pieces, coordinates, highlights, and pointer
 // input. Layout and bindings only; Rust (chal-core) decides what is legal.
 
+import { ReviewMarks } from "review.slint";
+
 // One square, in FEN order (a8 first, h1 last) whatever the orientation.
 export struct SquareData {
     // "w" or "b" then the piece letter, such as "wK"; empty for no piece.
@@ -13,6 +15,8 @@ export struct SquareData {
     // A legal destination of the selected piece.
     target: bool,
     last-move: bool,
+    // The square the last move went to.
+    last-move-to: bool,
 }
 
 // A piece drawn on its own layer, so that it can slide between squares.
@@ -68,6 +72,11 @@ export component Board inherits Rectangle {
     in property <[BoardArrow]> arrows;
     // When true, Black is at the bottom.
     in property <bool> flipped;
+    // The review's judgement of the last move ("best", "blunder", ...), or
+    // empty. It colours the move's squares and puts a badge on the second.
+    in property <string> move-class;
+    property <color> move-colour: ReviewMarks.colour(root.move-class);
+    property <bool> judged: root.move-colour != transparent;
     // Indexes are FEN-order model indexes; -1 means off the board.
     callback pressed(int);
     callback released(int);
@@ -103,8 +112,12 @@ export component Board inherits Rectangle {
         height: root.square;
         background: self.light ? BoardColors.light : BoardColors.dark;
 
-        if data.selected || data.last-move: Rectangle {
+        if data.selected || (data.last-move && !root.judged): Rectangle {
             background: BoardColors.highlight.with-alpha(data.selected ? 0.75 : 0.5);
+        }
+
+        if data.last-move && root.judged && !data.selected: Rectangle {
+            background: root.move-colour.with-alpha(0.6);
         }
 
         if data.in-check: Rectangle {
@@ -160,6 +173,34 @@ export component Board inherits Rectangle {
         animate x, y {
             duration: sprite.moving ? 160ms : 0ms;
             easing: ease-out;
+        }
+    }
+
+    // The judgement badge at the top-right corner of the last move's square,
+    // as in Chess.com's game review; kept inside the board on the edges.
+    for index in 64: Rectangle {
+        property <int> screen-index: root.flipped ? 63 - index : index;
+        property <length> size: root.square * 0.4;
+        visible: root.judged && root.squares[index].last-move-to;
+        z: 2.6;
+        x: min((mod(self.screen-index, 8) + 1) * root.square - self.size * 0.6, root.square * 8 - self.size);
+        y: max(floor(self.screen-index / 8) * root.square - self.size * 0.4, 0);
+        width: self.size;
+        height: self.size;
+        border-radius: self.size / 2;
+        background: root.move-colour;
+        border-width: max(1px, self.size * 0.05);
+        border-color: #ffffff;
+        drop-shadow-blur: 3px;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-color: #00000066;
+        Text {
+            text: ReviewMarks.symbol(root.move-class);
+            color: #ffffff;
+            font-size: parent.size * 0.5;
+            font-weight: 800;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 

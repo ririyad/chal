@@ -203,6 +203,7 @@ export component MainWindow inherits Window {
     in property <[string]> setting-hash-sizes;
     in property <[string]> setting-review-times;
     in-out property <int> setting-threads: 1;
+    in-out property <bool> setting-sounds: true;
     in-out property <int> setting-hash;
     in-out property <int> setting-lines: 3;
     in-out property <int> setting-depth: 18;
@@ -476,6 +477,7 @@ export component MainWindow inherits Window {
                         pieces: root.pieces;
                         arrows: root.engine-arrows;
                         flipped: root.flipped;
+                        move-class: root.explanation-class;
                         pressed(index) => {
                             keys.focus();
                             root.square-pressed(index);
@@ -706,6 +708,7 @@ export component MainWindow inherits Window {
                     lines <=> root.setting-lines;
                     depth <=> root.setting-depth;
                     time <=> root.setting-time;
+                    sounds <=> root.setting-sounds;
                     stockfish-update: root.stockfish-update;
                     update-status: root.update-status;
                     check-update => { root.check-stockfish-update(); }

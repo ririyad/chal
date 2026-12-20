@@ -74,8 +74,8 @@ cd chal
 cargo run --release --bin chal
 ```
 
-On Linux, install the fontconfig, xkbcommon and X11 or Wayland development
-packages first.
+On Linux, install the fontconfig, xkbcommon, X11 or Wayland and ALSA
+(`libasound2-dev`) development packages first.
 
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md). Lichess and
 Chess.com sync is planned for a later release.

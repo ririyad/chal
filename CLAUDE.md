@@ -289,7 +289,7 @@ cargo fmt
 ```
 
 Linux needs fontconfig, xkbcommon and X11 or Wayland development libraries for
-Slint's default backend. macOS and Windows need nothing beyond Rust.
+Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and Windows need nothing beyond Rust.
 
 ## Status
 
@@ -514,3 +514,12 @@ Slint's default backend. macOS and Windows need nothing beyond Rust.
   table (`ReviewRow` counts per side), and a full-height move list with
   navigation, Flip and New board under it. Player bars show rating, review
   accuracy, material lead and the side to move's state as chips.
+- 2026-12-20: Move sounds and review marks on the board (owner's request,
+  like Chess.com). Each move shown on the board plays Lichess's standard
+  move or capture sound (AGPL v3 or later, in `crates/chal-app/sounds/`),
+  also when stepping back; played by `rodio` on its own thread, silent
+  without an audio device; "Play move sounds" in Settings turns it off.
+  After a review, the last move's two squares take the judgement's colour
+  (red for a blunder, green for best, ...) and a round badge with its
+  symbol (★, !!, !, ?!, ?, ??) sits on the destination's corner. Linux
+  builds need `libasound2-dev`.
