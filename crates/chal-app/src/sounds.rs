@@ -112,9 +112,10 @@ impl Clip {
                 }
                 b"data" => {
                     let (channels, sample_rate) = format?;
-                    let samples = body
-                        .chunks_exact(2)
-                        .map(|pair| f32::from(i16::from_le_bytes([pair[0], pair[1]])) / 32768.0)
+                    let (pairs, _) = body.as_chunks::<2>();
+                    let samples = pairs
+                        .iter()
+                        .map(|&pair| f32::from(i16::from_le_bytes(pair)) / 32768.0)
                         .collect();
                     return Some(Self {
                         channels,
