@@ -85,67 +85,81 @@ repository = "https://github.com/zakarumych/allocator-api2"
 texts = [6, 3]
 
 [[crate]]
+name = "alsa"
+version = "0.11.0"
+license = "Apache-2.0/MIT"
+repository = "https://github.com/diwic/alsa-rs"
+texts = [0, 7]
+
+[[crate]]
+name = "alsa-sys"
+version = "0.4.0"
+license = "MIT"
+repository = "https://github.com/diwic/alsa-sys"
+texts = [8]
+
+[[crate]]
 name = "annotate-snippets"
 version = "0.12.18"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/annotate-snippets-rs"
-texts = [7, 8]
+texts = [9, 10]
 
 [[crate]]
 name = "anstyle"
 version = "1.0.15"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-cli/anstyle.git"
-texts = [9, 8]
+texts = [11, 10]
 
 [[crate]]
 name = "arboard"
 version = "3.7.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/1Password/arboard"
-texts = [0, 10]
+texts = [0, 12]
 
 [[crate]]
 name = "arc-swap"
 version = "1.9.5"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/vorner/arc-swap"
-texts = [4, 11]
+texts = [4, 13]
 
 [[crate]]
 name = "arrayref"
 version = "0.3.9"
 license = "BSD-2-Clause"
 repository = "https://github.com/droundy/arrayref"
-texts = [12]
+texts = [14]
 
 [[crate]]
 name = "arrayvec"
 version = "0.7.9"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/bluss/arrayvec"
-texts = [4, 13]
+texts = [4, 15]
 
 [[crate]]
 name = "as-raw-xcb-connection"
 version = "1.0.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/psychon/as-raw-xcb-connection"
-texts = [14, 15]
+texts = [16, 17]
 
 [[crate]]
 name = "ash"
 version = "0.38.0+1.3.281"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/ash-rs/ash"
-texts = [16, 17]
+texts = [18, 19]
 
 [[crate]]
 name = "async-broadcast"
 version = "0.7.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/smol-rs/async-broadcast"
-texts = [18, 19]
+texts = [20, 21]
 
 [[crate]]
 name = "async-channel"
@@ -215,70 +229,70 @@ name = "atomic-waker"
 version = "1.1.2"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/smol-rs/atomic-waker"
-texts = [4, 3, 20]
+texts = [4, 3, 22]
 
 [[crate]]
 name = "atspi"
 version = "0.29.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/odilia-app/atspi"
-texts = [14, 21]
+texts = [16, 23]
 
 [[crate]]
 name = "atspi-common"
 version = "0.13.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/odilia-app/atspi"
-texts = [14, 21]
+texts = [16, 23]
 
 [[crate]]
 name = "atspi-proxies"
 version = "0.13.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/odilia-app/atspi"
-texts = [14, 21]
+texts = [16, 23]
 
 [[crate]]
 name = "base64"
 version = "0.23.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/marshallpierce/rust-base64"
-texts = [4, 22]
+texts = [4, 24]
 
 [[crate]]
 name = "bincode"
 version = "2.0.1"
 license = "MIT"
 repository = "https://github.com/bincode-org/bincode"
-texts = [23]
+texts = [25]
 
 [[crate]]
 name = "bit-set"
 version = "0.10.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/contain-rs/bit-set"
-texts = [24, 25]
+texts = [26, 27]
 
 [[crate]]
 name = "bit-vec"
 version = "0.9.1"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/contain-rs/bit-vec"
-texts = [24, 26]
+texts = [26, 28]
 
 [[crate]]
 name = "bitflags"
 version = "1.3.2"
 license = "MIT/Apache-2.0"
 repository = "https://github.com/bitflags/bitflags"
-texts = [4, 27]
+texts = [4, 29]
 
 [[crate]]
 name = "bitflags"
 version = "2.13.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/bitflags/bitflags"
-texts = [4, 27]
+texts = [4, 29]
 
 [[crate]]
 name = "block2"
@@ -306,105 +320,105 @@ name = "borsh"
 version = "1.9.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/near/borsh-rs"
-texts = [28, 3]
+texts = [30, 3]
 
 [[crate]]
 name = "btoi"
 version = "0.5.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/niklasf/rust-btoi"
-texts = [4, 29]
+texts = [4, 31]
 
 [[crate]]
 name = "bumpalo"
 version = "3.20.4"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/fitzgen/bumpalo"
-texts = [4, 30]
+texts = [4, 32]
 
 [[crate]]
 name = "by_address"
 version = "1.2.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/mbrubeck/by_address"
-texts = [4, 31]
+texts = [4, 33]
 
 [[crate]]
 name = "bytemuck"
 version = "1.25.2"
 license = "Zlib OR Apache-2.0 OR MIT"
 repository = "https://github.com/Lokathor/bytemuck"
-texts = [32, 33, 34]
+texts = [34, 35, 36]
 
 [[crate]]
 name = "bytemuck_derive"
 version = "1.12.1"
 license = "Zlib OR Apache-2.0 OR MIT"
 repository = "https://github.com/Lokathor/bytemuck"
-texts = [32, 33, 34]
+texts = [34, 35, 36]
 
 [[crate]]
 name = "byteorder-lite"
 version = "0.1.0"
 license = "Unlicense OR MIT"
 repository = "https://github.com/image-rs/byteorder-lite"
-texts = [35, 36]
+texts = [37, 38]
 
 [[crate]]
 name = "bytes"
 version = "1.12.2"
 license = "MIT"
 repository = "https://github.com/tokio-rs/bytes"
-texts = [37]
+texts = [39]
 
 [[crate]]
 name = "calloop"
 version = "0.13.0"
 license = "MIT"
 repository = "https://github.com/Smithay/calloop"
-texts = [38]
+texts = [40]
 
 [[crate]]
 name = "calloop"
 version = "0.14.5"
 license = "MIT"
 repository = "https://github.com/Smithay/calloop"
-texts = [38]
+texts = [40]
 
 [[crate]]
 name = "calloop-wayland-source"
 version = "0.3.0"
 license = "MIT"
 repository = "https://github.com/smithay/calloop-wayland-source"
-texts = [39]
+texts = [41]
 
 [[crate]]
 name = "calloop-wayland-source"
 version = "0.4.2"
 license = "MIT"
 repository = "https://github.com/smithay/calloop-wayland-source"
-texts = [39]
+texts = [41]
 
 [[crate]]
 name = "cfg-if"
 version = "1.0.5"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/cfg-if"
-texts = [4, 40]
+texts = [4, 42]
 
 [[crate]]
 name = "cgl"
 version = "0.3.2"
 license = "MIT / Apache-2.0"
 repository = "https://github.com/servo/cgl-rs"
-texts = [41, 4, 42]
+texts = [43, 4, 44]
 
 [[crate]]
 name = "chrono"
 version = "0.4.46"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/chronotope/chrono"
-texts = [43]
+texts = [45]
 
 [[crate]]
 name = "clipboard-win"
@@ -418,21 +432,21 @@ name = "clru"
 version = "0.6.3"
 license = "MIT"
 repository = "https://github.com/marmeladema/clru-rs"
-texts = [44]
+texts = [46]
 
 [[crate]]
 name = "codespan-reporting"
 version = "0.13.1"
 license = "Apache-2.0"
 repository = "https://github.com/brendanzab/codespan"
-texts = [14]
+texts = [16]
 
 [[crate]]
 name = "color_quant"
 version = "1.1.0"
 license = "MIT"
 repository = "https://github.com/image-rs/color_quant.git"
-texts = [45]
+texts = [47]
 
 [[crate]]
 name = "concurrent-queue"
@@ -460,49 +474,56 @@ name = "constant_time_eq"
 version = "0.6.2"
 license = "CC0-1.0 OR MIT-0 OR Apache-2.0"
 repository = "https://codeberg.org/cesarb/constant_time_eq"
-texts = [6, 46, 47]
+texts = [6, 48, 49]
 
 [[crate]]
 name = "convert_case"
 version = "0.10.0"
 license = "MIT"
 repository = "https://github.com/rutrum/convert-case"
-texts = [48]
+texts = [50]
 
 [[crate]]
 name = "core-foundation"
 version = "0.10.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/servo/core-foundation-rs"
-texts = [4, 42]
+texts = [4, 44]
 
 [[crate]]
 name = "core-foundation"
 version = "0.9.4"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/servo/core-foundation-rs"
-texts = [4, 42]
+texts = [4, 44]
 
 [[crate]]
 name = "core-foundation-sys"
 version = "0.8.7"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/servo/core-foundation-rs"
-texts = [4, 42]
+texts = [4, 44]
 
 [[crate]]
 name = "core-graphics"
 version = "0.23.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/servo/core-foundation-rs"
-texts = [41, 4, 42]
+texts = [43, 4, 44]
 
 [[crate]]
 name = "core-graphics-types"
 version = "0.1.3"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/servo/core-foundation-rs"
-texts = [4, 42]
+texts = [4, 44]
+
+[[crate]]
+name = "coreaudio-rs"
+version = "0.14.2"
+license = "MIT/Apache-2.0"
+repository = "https://github.com/RustAudio/coreaudio-rs.git"
+texts = [4, 51]
 
 [[crate]]
 name = "countme"
@@ -512,102 +533,116 @@ repository = "https://github.com/matklad/countme"
 texts = [4, 3]
 
 [[crate]]
+name = "cpal"
+version = "0.18.2"
+license = "Apache-2.0"
+repository = "https://github.com/RustAudio/cpal"
+texts = [16]
+
+[[crate]]
 name = "crc32fast"
 version = "1.5.6"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/srijs/rust-crc32fast"
-texts = [9, 49]
+texts = [11, 52]
 
 [[crate]]
 name = "critical-section"
 version = "1.2.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-embedded/critical-section"
-texts = [4, 50]
+texts = [4, 53]
 
 [[crate]]
 name = "crossbeam-channel"
 version = "0.5.17"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/crossbeam-rs/crossbeam"
-texts = [4, 51, 52]
+texts = [4, 54, 55]
 
 [[crate]]
 name = "crossbeam-deque"
 version = "0.8.8"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/crossbeam-rs/crossbeam"
-texts = [4, 51]
+texts = [4, 54]
 
 [[crate]]
 name = "crossbeam-epoch"
 version = "0.9.21"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/crossbeam-rs/crossbeam"
-texts = [4, 51]
+texts = [4, 54]
 
 [[crate]]
 name = "crossbeam-queue"
 version = "0.3.14"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/crossbeam-rs/crossbeam"
-texts = [4, 51]
+texts = [4, 54]
 
 [[crate]]
 name = "crossbeam-utils"
 version = "0.8.23"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/crossbeam-rs/crossbeam"
-texts = [4, 51]
+texts = [4, 54]
 
 [[crate]]
 name = "ctor"
 version = "0.10.1"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/mmastrac/rust-ctor"
-texts = [9, 53]
+texts = [11, 56]
 
 [[crate]]
 name = "cursor-icon"
 version = "1.2.0"
 license = "MIT OR Apache-2.0 OR Zlib"
 repository = "https://github.com/rust-windowing/cursor-icon"
-texts = [54, 55, 56]
+texts = [57, 58, 59]
+
+[[crate]]
+name = "dasp_sample"
+version = "0.11.0"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/rustaudio/sample.git"
+texts = []
 
 [[crate]]
 name = "data-url"
 version = "0.3.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/servo/rust-url"
-texts = [4, 57]
+texts = [4, 60]
 
 [[crate]]
 name = "derive_more"
 version = "2.1.1"
 license = "MIT"
 repository = "https://github.com/JelteF/derive_more"
-texts = [58]
+texts = [61]
 
 [[crate]]
 name = "derive_more-impl"
 version = "2.1.1"
 license = "MIT"
 repository = "https://github.com/JelteF/derive_more"
-texts = [58]
+texts = [61]
 
 [[crate]]
 name = "directories"
 version = "6.0.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/soc/directories-rs"
-texts = [59, 60]
+texts = [62, 63]
 
 [[crate]]
 name = "dirs-sys"
 version = "0.5.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/dirs-dev/dirs-sys-rs"
-texts = [59, 61]
+texts = [62, 64]
 
 [[crate]]
 name = "dispatch"
@@ -635,28 +670,28 @@ name = "dlib"
 version = "0.5.3"
 license = "MIT"
 repository = "https://github.com/elinorbgr/dlib"
-texts = [62]
+texts = [65]
 
 [[crate]]
 name = "document-features"
 version = "0.2.12"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/slint-ui/document-features"
-texts = [63, 64]
+texts = [66, 67]
 
 [[crate]]
 name = "downcast-rs"
 version = "1.2.1"
 license = "MIT/Apache-2.0"
 repository = "https://github.com/marcianx/downcast-rs"
-texts = [24, 65]
+texts = [26, 68]
 
 [[crate]]
 name = "dpi"
 version = "0.1.2"
 license = "Apache-2.0 AND MIT"
 repository = "https://github.com/rust-windowing/winit"
-texts = [9, 66]
+texts = [11, 69]
 
 [[crate]]
 name = "drm"
@@ -691,14 +726,14 @@ name = "dtor"
 version = "0.8.1"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/mmastrac/rust-ctor"
-texts = [9, 53]
+texts = [11, 56]
 
 [[crate]]
 name = "either"
 version = "1.19.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rayon-rs/either"
-texts = [4, 67]
+texts = [4, 51]
 
 [[crate]]
 name = "endi"
@@ -712,42 +747,42 @@ name = "enumflags2"
 version = "0.7.12"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/meithecatte/enumflags2"
-texts = [68, 69]
+texts = [70, 71]
 
 [[crate]]
 name = "enumflags2_derive"
 version = "0.7.12"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/meithecatte/enumflags2"
-texts = [70, 71]
+texts = [72, 73]
 
 [[crate]]
 name = "equivalent"
 version = "1.0.3"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/indexmap-rs/equivalent"
-texts = [4, 72]
+texts = [4, 74]
 
 [[crate]]
 name = "errno"
 version = "0.3.15"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/lambda-fairy/rust-errno"
-texts = [4, 73]
+texts = [4, 75]
 
 [[crate]]
 name = "error-code"
 version = "3.4.0"
 license = "BSL-1.0"
 repository = "https://github.com/DoumanAsh/error-code"
-texts = [74]
+texts = [76]
 
 [[crate]]
 name = "euclid"
 version = "0.22.14"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/servo/euclid"
-texts = [41, 4, 42]
+texts = [43, 4, 44]
 
 [[crate]]
 name = "event-listener"
@@ -768,14 +803,14 @@ name = "fallible-iterator"
 version = "0.3.0"
 license = "MIT/Apache-2.0"
 repository = "https://github.com/sfackler/rust-fallible-iterator"
-texts = [9, 75]
+texts = [11, 77]
 
 [[crate]]
 name = "fallible-streaming-iterator"
 version = "0.1.9"
 license = "MIT/Apache-2.0"
 repository = "https://github.com/sfackler/fallible-streaming-iterator"
-texts = [9, 76]
+texts = [11, 78]
 
 [[crate]]
 name = "fastrand"
@@ -789,189 +824,189 @@ name = "fdeflate"
 version = "0.3.7"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/image-rs/fdeflate"
-texts = [0, 77]
+texts = [0, 79]
 
 [[crate]]
 name = "femtovg"
 version = "0.28.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/femtovg/femtovg"
-texts = [78, 79]
+texts = [80, 81]
 
 [[crate]]
 name = "field-offset"
 version = "0.3.6"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Diggsey/rust-field-offset"
-texts = [0, 80]
+texts = [0, 82]
 
 [[crate]]
 name = "filetime"
 version = "0.2.30"
 license = "MIT/Apache-2.0"
 repository = "https://github.com/alexcrichton/filetime"
-texts = [4, 40]
+texts = [4, 42]
 
 [[crate]]
 name = "fixed_decimal"
 version = "0.7.3"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "flate2"
 version = "1.1.11"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/flate2-rs"
-texts = [4, 82]
+texts = [4, 84]
 
 [[crate]]
 name = "float-cmp"
 version = "0.9.0"
 license = "MIT"
 repository = "https://github.com/mikedilger/float-cmp"
-texts = [83]
+texts = [85]
 
 [[crate]]
 name = "fnv"
 version = "1.0.7"
 license = "Apache-2.0 / MIT"
 repository = "https://github.com/servo/rust-fnv"
-texts = [4, 84]
+texts = [4, 86]
 
 [[crate]]
 name = "foldhash"
 version = "0.2.0"
 license = "Zlib"
 repository = "https://github.com/orlp/foldhash"
-texts = [85]
+texts = [87]
 
 [[crate]]
 name = "font-types"
 version = "0.12.7"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/googlefonts/fontations"
-texts = [86, 87]
+texts = [88, 89]
 
 [[crate]]
 name = "fontdb"
 version = "0.24.0"
 license = "MIT"
 repository = "https://github.com/RazrFalcon/fontdb"
-texts = [88]
+texts = [90]
 
 [[crate]]
 name = "fontique"
 version = "0.12.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/linebender/parley"
-texts = [4, 89]
+texts = [4, 91]
 
 [[crate]]
 name = "foreign-types"
 version = "0.5.0"
 license = "MIT/Apache-2.0"
 repository = "https://github.com/sfackler/foreign-types"
-texts = [9, 90]
+texts = [11, 92]
 
 [[crate]]
 name = "foreign-types-macros"
 version = "0.2.4"
 license = "MIT/Apache-2.0"
 repository = "https://github.com/sfackler/foreign-types"
-texts = [9, 90]
+texts = [11, 92]
 
 [[crate]]
 name = "foreign-types-shared"
 version = "0.3.1"
 license = "MIT/Apache-2.0"
 repository = "https://github.com/sfackler/foreign-types"
-texts = [9, 90]
+texts = [11, 92]
 
 [[crate]]
 name = "form_urlencoded"
 version = "1.2.3"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/servo/rust-url"
-texts = [4, 91]
+texts = [4, 93]
 
 [[crate]]
 name = "futures"
 version = "0.3.34"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/futures-rs"
-texts = [92, 93]
+texts = [94, 95]
 
 [[crate]]
 name = "futures-channel"
 version = "0.3.34"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/futures-rs"
-texts = [92, 93]
+texts = [94, 95]
 
 [[crate]]
 name = "futures-core"
 version = "0.3.34"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/futures-rs"
-texts = [92, 93]
+texts = [94, 95]
 
 [[crate]]
 name = "futures-executor"
 version = "0.3.34"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/futures-rs"
-texts = [92, 93]
+texts = [94, 95]
 
 [[crate]]
 name = "futures-io"
 version = "0.3.34"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/futures-rs"
-texts = [92, 93]
+texts = [94, 95]
 
 [[crate]]
 name = "futures-lite"
 version = "2.7.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/smol-rs/futures-lite"
-texts = [4, 3, 20]
+texts = [4, 3, 22]
 
 [[crate]]
 name = "futures-macro"
 version = "0.3.34"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/futures-rs"
-texts = [92, 93]
+texts = [94, 95]
 
 [[crate]]
 name = "futures-sink"
 version = "0.3.34"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/futures-rs"
-texts = [92, 93]
+texts = [94, 95]
 
 [[crate]]
 name = "futures-task"
 version = "0.3.34"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/futures-rs"
-texts = [92, 93]
+texts = [94, 95]
 
 [[crate]]
 name = "futures-util"
 version = "0.3.34"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/futures-rs"
-texts = [92, 93]
+texts = [94, 95]
 
 [[crate]]
 name = "gbm"
 version = "0.18.0"
 license = "MIT"
 repository = "https://github.com/Smithay/gbm.rs"
-texts = [94]
+texts = [96]
 
 [[crate]]
 name = "gbm-sys"
@@ -992,147 +1027,147 @@ name = "getrandom"
 version = "0.2.17"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-random/getrandom"
-texts = [95, 96]
+texts = [97, 98]
 
 [[crate]]
 name = "getrandom"
 version = "0.4.4"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-random/getrandom"
-texts = [95, 97]
+texts = [97, 99]
 
 [[crate]]
 name = "gif"
 version = "0.14.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/image-rs/image-gif"
-texts = [4, 98]
+texts = [4, 100]
 
 [[crate]]
 name = "glow"
 version = "0.18.0"
 license = "MIT OR Apache-2.0 OR Zlib"
 repository = "https://github.com/grovesNL/glow"
-texts = [4, 3, 99]
+texts = [4, 3, 101]
 
 [[crate]]
 name = "glutin"
 version = "0.32.3"
 license = "Apache-2.0"
 repository = "https://github.com/rust-windowing/glutin"
-texts = [100]
+texts = [102]
 
 [[crate]]
 name = "glutin-winit"
 version = "0.5.0"
 license = "MIT"
 repository = "https://github.com/rust-windowing/glutin"
-texts = [101]
+texts = [103]
 
 [[crate]]
 name = "glutin_egl_sys"
 version = "0.7.1"
 license = "Apache-2.0"
 repository = "https://github.com/rust-windowing/glutin"
-texts = [100]
+texts = [102]
 
 [[crate]]
 name = "glutin_glx_sys"
 version = "0.6.1"
 license = "Apache-2.0"
 repository = "https://github.com/rust-windowing/glutin"
-texts = [100]
+texts = [102]
 
 [[crate]]
 name = "glutin_wgl_sys"
 version = "0.6.1"
 license = "Apache-2.0"
 repository = "https://github.com/rust-windowing/glutin"
-texts = [100]
+texts = [102]
 
 [[crate]]
 name = "gpu-allocator"
 version = "0.28.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Traverse-Research/gpu-allocator"
-texts = [102, 103]
+texts = [104, 105]
 
 [[crate]]
 name = "half"
 version = "2.7.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/VoidStarKat/half-rs"
-texts = [0, 104]
+texts = [0, 106]
 
 [[crate]]
 name = "harfrust"
 version = "0.12.0"
 license = "MIT"
 repository = "https://github.com/harfbuzz/harfrust"
-texts = [105]
+texts = [107]
 
 [[crate]]
 name = "hashbrown"
 version = "0.14.5"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/hashbrown"
-texts = [4, 106]
+texts = [4, 108]
 
 [[crate]]
 name = "hashbrown"
 version = "0.16.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/hashbrown"
-texts = [4, 106]
+texts = [4, 108]
 
 [[crate]]
 name = "hashbrown"
 version = "0.17.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/hashbrown"
-texts = [4, 106]
+texts = [4, 108]
 
 [[crate]]
 name = "hashlink"
 version = "0.12.3"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/djc/hashlink"
-texts = [24, 107]
+texts = [26, 109]
 
 [[crate]]
 name = "heck"
 version = "0.5.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/withoutboats/heck"
-texts = [4, 108]
+texts = [4, 110]
 
 [[crate]]
 name = "hex"
 version = "0.4.3"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/KokaKiwi/rust-hex"
-texts = [9, 109]
+texts = [11, 111]
 
 [[crate]]
 name = "htmlparser"
 version = "0.2.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/jdrouet/htmlparser.git"
-texts = [4, 110]
+texts = [4, 112]
 
 [[crate]]
 name = "http"
 version = "1.6.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/hyperium/http"
-texts = [111, 112]
+texts = [113, 114]
 
 [[crate]]
 name = "httparse"
 version = "1.10.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/seanmonstar/httparse"
-texts = [4, 113]
+texts = [4, 115]
 
 [[crate]]
 name = "i-slint-backend-linuxkms"
@@ -1216,189 +1251,189 @@ name = "iana-time-zone"
 version = "0.1.65"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/strawlab/iana-time-zone"
-texts = [114, 115]
+texts = [116, 117]
 
 [[crate]]
 name = "icu_collections"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_decimal"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_decimal_data"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_locale_core"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_locale_fallback"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_locale_fallback_data"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_normalizer"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_normalizer_data"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_plurals"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_plurals_data"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_properties"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_properties_data"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_provider"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_segmenter"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "icu_segmenter_data"
 version = "2.4.0"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "idna"
 version = "1.1.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/servo/rust-url/"
-texts = [4, 57]
+texts = [4, 60]
 
 [[crate]]
 name = "idna_adapter"
 version = "1.2.2"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/hsivonen/idna_adapter"
-texts = [4, 116]
+texts = [4, 118]
 
 [[crate]]
 name = "image"
 version = "0.25.10"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/image-rs/image"
-texts = [0, 77]
+texts = [0, 79]
 
 [[crate]]
 name = "image-webp"
 version = "0.2.5"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/image-rs/image-webp"
-texts = [0, 77]
+texts = [0, 79]
 
 [[crate]]
 name = "imagesize"
 version = "0.15.0"
 license = "MIT"
 repository = "https://github.com/Roughsketch/imagesize"
-texts = [117]
+texts = [119]
 
 [[crate]]
 name = "imgref"
 version = "1.12.3"
 license = "CC0-1.0 OR Apache-2.0"
 repository = "https://github.com/kornelski/imgref"
-texts = [14, 46]
+texts = [16, 48]
 
 [[crate]]
 name = "indexmap"
 version = "2.15.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/indexmap-rs/indexmap"
-texts = [4, 118]
+texts = [4, 120]
 
 [[crate]]
 name = "input"
 version = "0.10.0"
 license = "MIT"
 repository = "https://github.com/Drakulix/input.rs"
-texts = [94]
+texts = [96]
 
 [[crate]]
 name = "input-sys"
 version = "1.19.0"
 license = "MIT"
 repository = "https://github.com/Drakulix/input.rs/tree/master/input-sys"
-texts = [94]
+texts = [96]
 
 [[crate]]
 name = "io-lifetimes"
 version = "1.0.11"
 license = "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
 repository = "https://github.com/sunfishcode/io-lifetimes"
-texts = [119, 4, 120, 3]
+texts = [121, 4, 122, 3]
 
 [[crate]]
 name = "itertools"
 version = "0.15.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-itertools/itertools"
-texts = [4, 67]
+texts = [4, 51]
 
 [[crate]]
 name = "itoa"
@@ -1412,21 +1447,21 @@ name = "keyboard-types"
 version = "0.8.3"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-windowing/keyboard-types"
-texts = [4, 121]
+texts = [4, 123]
 
 [[crate]]
 name = "ksni"
 version = "0.3.9"
 license = "Unlicense"
 repository = "https://github.com/iovxw/ksni"
-texts = [36]
+texts = [38]
 
 [[crate]]
 name = "kurbo"
 version = "0.13.1"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/linebender/kurbo"
-texts = [14, 122]
+texts = [16, 124]
 
 [[crate]]
 name = "lazy_static"
@@ -1440,21 +1475,21 @@ name = "libc"
 version = "0.2.191"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/libc"
-texts = [6, 123]
+texts = [6, 125]
 
 [[crate]]
 name = "libloading"
 version = "0.8.9"
 license = "ISC"
 repository = "https://github.com/nagisa/rust_libloading/"
-texts = [124]
+texts = [126]
 
 [[crate]]
 name = "libm"
 version = "0.2.16"
 license = "MIT"
 repository = "https://github.com/rust-lang/compiler-builtins"
-texts = [125]
+texts = [127]
 
 [[crate]]
 name = "libseat"
@@ -1475,70 +1510,70 @@ name = "libsqlite3-sys"
 version = "0.41.0"
 license = "MIT"
 repository = "https://github.com/rusqlite/rusqlite"
-texts = [126]
+texts = [128]
 
 [[crate]]
 name = "libudev-sys"
 version = "0.1.4"
 license = "MIT"
 repository = "https://github.com/dcuddeback/libudev-sys"
-texts = [127]
+texts = [129]
 
 [[crate]]
 name = "linebender_resource_handle"
 version = "0.1.1"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/linebender/raw_resource_handle"
-texts = [0, 104]
+texts = [0, 106]
 
 [[crate]]
 name = "linux-raw-sys"
 version = "0.12.1"
 license = "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
 repository = "https://github.com/sunfishcode/linux-raw-sys"
-texts = [128, 4, 120, 3]
+texts = [130, 4, 122, 3]
 
 [[crate]]
 name = "linux-raw-sys"
 version = "0.4.15"
 license = "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
 repository = "https://github.com/sunfishcode/linux-raw-sys"
-texts = [128, 4, 120, 3]
+texts = [130, 4, 122, 3]
 
 [[crate]]
 name = "linux-raw-sys"
 version = "0.9.4"
 license = "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
 repository = "https://github.com/sunfishcode/linux-raw-sys"
-texts = [128, 4, 120, 3]
+texts = [130, 4, 122, 3]
 
 [[crate]]
 name = "litemap"
 version = "0.8.3"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "litrs"
 version = "1.1.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/LukasKalbertodt/litrs"
-texts = [6, 129]
+texts = [6, 131]
 
 [[crate]]
 name = "lock_api"
 version = "0.4.14"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Amanieu/parking_lot"
-texts = [4, 130]
+texts = [4, 132]
 
 [[crate]]
 name = "log"
 version = "0.4.35"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/log"
-texts = [4, 27]
+texts = [4, 29]
 
 [[crate]]
 name = "lyon_algorithms"
@@ -1569,109 +1604,137 @@ repository = "https://github.com/nical/lyon"
 texts = []
 
 [[crate]]
+name = "mach2"
+version = "0.6.0"
+license = "BSD-2-Clause OR MIT OR Apache-2.0"
+repository = "https://github.com/JohnTitor/mach2"
+texts = [6, 133, 134]
+
+[[crate]]
 name = "memchr"
 version = "2.8.4"
 license = "Unlicense OR MIT"
 repository = "https://github.com/BurntSushi/memchr"
-texts = [131, 35, 36]
+texts = [135, 37, 38]
 
 [[crate]]
 name = "memmap2"
 version = "0.9.12"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/RazrFalcon/memmap2-rs"
-texts = [132, 133]
+texts = [136, 137]
 
 [[crate]]
 name = "memoffset"
 version = "0.9.1"
 license = "MIT"
 repository = "https://github.com/Gilnaa/memoffset"
-texts = [134]
+texts = [138]
 
 [[crate]]
 name = "miniz_oxide"
 version = "0.8.9"
 license = "MIT OR Zlib OR Apache-2.0"
 repository = "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide"
-texts = [135, 0, 136, 137]
+texts = [139, 0, 140, 141]
 
 [[crate]]
 name = "miniz_oxide"
 version = "0.9.1"
 license = "MIT OR Zlib OR Apache-2.0"
 repository = "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide"
-texts = [135, 0, 136, 137]
+texts = [139, 0, 140, 141]
 
 [[crate]]
 name = "moxcms"
 version = "0.8.2"
 license = "BSD-3-Clause OR Apache-2.0"
 repository = "https://github.com/awxkee/moxcms.git"
-texts = [138, 139]
+texts = [142, 143]
 
 [[crate]]
 name = "muda"
 version = "0.21.2"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/tauri-apps/muda"
-texts = [4, 140, 141]
+texts = [4, 144, 145]
 
 [[crate]]
 name = "naga"
 version = "30.0.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gfx-rs/wgpu"
-texts = [0, 142]
+texts = [0, 146]
 
 [[crate]]
 name = "naga-types"
 version = "30.0.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gfx-rs/wgpu"
-texts = [0, 142]
+texts = [0, 146]
 
 [[crate]]
 name = "natord"
 version = "1.0.9"
 license = "MIT"
 repository = "https://github.com/lifthrasiir/rust-natord"
-texts = [143]
+texts = [147]
 
 [[crate]]
 name = "nix"
 version = "0.31.4"
 license = "MIT"
 repository = "https://github.com/nix-rust/nix"
-texts = [144]
+texts = [148]
 
 [[crate]]
 name = "nohash-hasher"
 version = "0.2.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/paritytech/nohash-hasher"
-texts = [14, 145]
+texts = [16, 149]
+
+[[crate]]
+name = "num-bigint"
+version = "0.4.8"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/rust-num/num-bigint"
+texts = [4, 29]
+
+[[crate]]
+name = "num-integer"
+version = "0.1.47"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/rust-num/num-integer"
+texts = [4, 29]
+
+[[crate]]
+name = "num-rational"
+version = "0.4.2"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/rust-num/num-rational"
+texts = [4, 29]
 
 [[crate]]
 name = "num-traits"
 version = "0.2.19"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-num/num-traits"
-texts = [4, 27]
+texts = [4, 29]
 
 [[crate]]
 name = "num_enum"
 version = "0.7.6"
 license = "BSD-3-Clause OR MIT OR Apache-2.0"
 repository = "https://github.com/illicitonion/num_enum"
-texts = [6, 146, 3]
+texts = [6, 150, 3]
 
 [[crate]]
 name = "num_enum_derive"
 version = "0.7.6"
 license = "BSD-3-Clause OR MIT OR Apache-2.0"
 repository = "https://github.com/illicitonion/num_enum"
-texts = [6, 146, 3]
+texts = [6, 150, 3]
 
 [[crate]]
 name = "objc-sys"
@@ -1703,6 +1766,27 @@ texts = []
 
 [[crate]]
 name = "objc2-app-kit"
+version = "0.3.2"
+license = "Zlib OR Apache-2.0 OR MIT"
+repository = "https://github.com/madsmtm/objc2"
+texts = []
+
+[[crate]]
+name = "objc2-audio-toolbox"
+version = "0.3.2"
+license = "Zlib OR Apache-2.0 OR MIT"
+repository = "https://github.com/madsmtm/objc2"
+texts = []
+
+[[crate]]
+name = "objc2-core-audio"
+version = "0.3.2"
+license = "Zlib OR Apache-2.0 OR MIT"
+repository = "https://github.com/madsmtm/objc2"
+texts = []
+
+[[crate]]
+name = "objc2-core-audio-types"
 version = "0.3.2"
 license = "Zlib OR Apache-2.0 OR MIT"
 repository = "https://github.com/madsmtm/objc2"
@@ -1818,21 +1902,21 @@ name = "openssl-probe"
 version = "0.2.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rustls/openssl-probe"
-texts = [4, 40]
+texts = [4, 42]
 
 [[crate]]
 name = "option-ext"
 version = "0.2.0"
 license = "MPL-2.0"
 repository = "https://github.com/soc/option-ext.git"
-texts = [147]
+texts = [151]
 
 [[crate]]
 name = "ordered-float"
 version = "5.5.1"
 license = "MIT"
 repository = "https://github.com/reem/rust-ordered-float"
-texts = [148]
+texts = [152]
 
 [[crate]]
 name = "ordered-stream"
@@ -1853,56 +1937,56 @@ name = "parking"
 version = "2.2.1"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/smol-rs/parking"
-texts = [4, 3, 149]
+texts = [4, 3, 153]
 
 [[crate]]
 name = "parking_lot"
 version = "0.12.5"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Amanieu/parking_lot"
-texts = [4, 130]
+texts = [4, 132]
 
 [[crate]]
 name = "parking_lot_core"
 version = "0.9.12"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Amanieu/parking_lot"
-texts = [4, 130]
+texts = [4, 132]
 
 [[crate]]
 name = "parlance"
 version = "0.1.2"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/linebender/parley"
-texts = [4, 150]
+texts = [4, 154]
 
 [[crate]]
 name = "parley"
 version = "0.12.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/linebender/parley"
-texts = [4, 150]
+texts = [4, 154]
 
 [[crate]]
 name = "parley_data"
 version = "0.12.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/linebender/parley"
-texts = [4, 150]
+texts = [4, 154]
 
 [[crate]]
 name = "parley_emoji"
 version = "0.12.0"
 license = "MIT"
 repository = "https://github.com/linebender/parley"
-texts = [151]
+texts = [155]
 
 [[crate]]
 name = "parley_engine"
 version = "0.12.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/linebender/parley"
-texts = [6, 152]
+texts = [6, 156]
 
 [[crate]]
 name = "pastey"
@@ -1916,7 +2000,7 @@ name = "percent-encoding"
 version = "2.3.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/servo/rust-url/"
-texts = [4, 57]
+texts = [4, 60]
 
 [[crate]]
 name = "pgn-reader"
@@ -1930,35 +2014,35 @@ name = "phf"
 version = "0.14.0"
 license = "MIT"
 repository = "https://github.com/rust-phf/rust-phf"
-texts = [153]
+texts = [157]
 
 [[crate]]
 name = "phf_generator"
 version = "0.14.0"
 license = "MIT"
 repository = "https://github.com/rust-phf/rust-phf"
-texts = [153]
+texts = [157]
 
 [[crate]]
 name = "phf_macros"
 version = "0.14.0"
 license = "MIT"
 repository = "https://github.com/rust-phf/rust-phf"
-texts = [153]
+texts = [157]
 
 [[crate]]
 name = "phf_shared"
 version = "0.14.0"
 license = "MIT"
 repository = "https://github.com/rust-phf/rust-phf"
-texts = [153]
+texts = [157]
 
 [[crate]]
 name = "pico-args"
 version = "0.5.0"
 license = "MIT"
 repository = "https://github.com/RazrFalcon/pico-args"
-texts = [154]
+texts = [158]
 
 [[crate]]
 name = "pin-project"
@@ -1986,14 +2070,14 @@ name = "pin-utils"
 version = "0.1.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-lang/pin-utils"
-texts = [155, 156]
+texts = [159, 160]
 
 [[crate]]
 name = "pin-weak"
 version = "1.1.0"
 license = "MIT"
 repository = "https://github.com/sixtyfpsui/pin-weak"
-texts = [64]
+texts = [67]
 
 [[crate]]
 name = "piper"
@@ -2007,7 +2091,7 @@ name = "png"
 version = "0.18.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/image-rs/image-png"
-texts = [4, 157]
+texts = [4, 161]
 
 [[crate]]
 name = "polling"
@@ -2021,14 +2105,14 @@ name = "pollster"
 version = "1.0.3"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/zesterer/pollster"
-texts = [4, 158]
+texts = [4, 162]
 
 [[crate]]
 name = "polycool"
 version = "0.4.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/linebender/kurbo"
-texts = [14, 122]
+texts = [16, 124]
 
 [[crate]]
 name = "portable-atomic"
@@ -2042,14 +2126,14 @@ name = "potential_utf"
 version = "0.1.6"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "presser"
 version = "0.3.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/EmbarkStudios/presser"
-texts = [24, 159]
+texts = [26, 163]
 
 [[crate]]
 name = "proc-macro-crate"
@@ -2077,28 +2161,28 @@ name = "pulldown-cmark"
 version = "0.13.6"
 license = "MIT"
 repository = "https://github.com/raphlinus/pulldown-cmark"
-texts = [160]
+texts = [164]
 
 [[crate]]
 name = "pxfm"
 version = "0.2.1"
 license = "BSD-3-Clause OR Apache-2.0"
 repository = "https://github.com/awxkee/pxfm"
-texts = [138, 139]
+texts = [142, 143]
 
 [[crate]]
 name = "quick-error"
 version = "2.0.1"
 license = "MIT/Apache-2.0"
 repository = "http://github.com/tailhook/quick-error"
-texts = [9, 161]
+texts = [11, 165]
 
 [[crate]]
 name = "quick-xml"
 version = "0.41.0"
 license = "MIT"
 repository = "https://github.com/tafia/quick-xml"
-texts = [162]
+texts = [166]
 
 [[crate]]
 name = "quote"
@@ -2112,77 +2196,84 @@ name = "range-alloc"
 version = "0.1.5"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gfx-rs/range-alloc"
-texts = [0, 163]
+texts = [0, 167]
 
 [[crate]]
 name = "raw-window-handle"
 version = "0.6.2"
 license = "MIT OR Apache-2.0 OR Zlib"
 repository = "https://github.com/rust-windowing/raw-window-handle"
-texts = [0, 164, 165]
+texts = [0, 168, 169]
 
 [[crate]]
 name = "raw-window-metal"
 version = "1.1.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-windowing/raw-window-metal"
-texts = [14, 166]
+texts = [16, 170]
 
 [[crate]]
 name = "rayon"
 version = "1.12.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rayon-rs/rayon"
-texts = [4, 167]
+texts = [4, 171]
 
 [[crate]]
 name = "rayon-core"
 version = "1.13.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rayon-rs/rayon"
-texts = [4, 167]
+texts = [4, 171]
 
 [[crate]]
 name = "read-fonts"
 version = "0.41.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/googlefonts/fontations"
-texts = [86, 87]
+texts = [88, 89]
 
 [[crate]]
 name = "renderdoc-sys"
 version = "1.1.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/ebkalderon/renderdoc-rs"
-texts = [4, 168]
+texts = [4, 172]
 
 [[crate]]
 name = "resvg"
 version = "0.49.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/linebender/resvg"
-texts = [0, 169]
+texts = [0, 173]
 
 [[crate]]
 name = "rfd"
 version = "0.18.0"
 license = "MIT"
 repository = "https://github.com/PolyMeilex/rfd"
-texts = [170]
+texts = [174]
 
 [[crate]]
 name = "rgb"
 version = "0.8.53"
 license = "MIT"
 repository = "https://github.com/kornelski/rust-rgb"
-texts = [171]
+texts = [175]
 
 [[crate]]
 name = "ring"
 version = "0.17.14"
 license = "Apache-2.0 AND ISC"
 repository = "https://github.com/briansmith/ring"
-texts = [172, 173, 174]
+texts = [176, 177, 178]
+
+[[crate]]
+name = "rodio"
+version = "0.23.0"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/RustAudio/rodio"
+texts = [0, 179]
 
 [[crate]]
 name = "rowan"
@@ -2196,7 +2287,7 @@ name = "roxmltree"
 version = "0.21.3"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/RazrFalcon/roxmltree"
-texts = [4, 175]
+texts = [4, 180]
 
 [[crate]]
 name = "rspolib"
@@ -2210,7 +2301,7 @@ name = "rusqlite"
 version = "0.44.0"
 license = "MIT"
 repository = "https://github.com/rusqlite/rusqlite"
-texts = [126]
+texts = [128]
 
 [[crate]]
 name = "rustc-hash"
@@ -2224,49 +2315,49 @@ name = "rustix"
 version = "0.38.44"
 license = "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
 repository = "https://github.com/bytecodealliance/rustix"
-texts = [176, 4, 120, 3]
+texts = [181, 4, 122, 3]
 
 [[crate]]
 name = "rustix"
 version = "1.1.6"
 license = "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
 repository = "https://github.com/bytecodealliance/rustix"
-texts = [176, 4, 120, 3]
+texts = [181, 4, 122, 3]
 
 [[crate]]
 name = "rustls"
 version = "0.23.49"
 license = "Apache-2.0 OR ISC OR MIT"
 repository = "https://github.com/rustls/rustls"
-texts = [4, 177, 178]
+texts = [4, 182, 183]
 
 [[crate]]
 name = "rustls-native-certs"
 version = "0.8.5"
 license = "Apache-2.0 OR ISC OR MIT"
 repository = "https://github.com/rustls/rustls-native-certs"
-texts = [179, 4, 177, 178]
+texts = [184, 4, 182, 183]
 
 [[crate]]
 name = "rustls-pki-types"
 version = "1.16.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rustls/pki-types"
-texts = [180, 181]
+texts = [185, 186]
 
 [[crate]]
 name = "rustls-platform-verifier"
 version = "0.7.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rustls/rustls-platform-verifier"
-texts = [14, 182]
+texts = [16, 187]
 
 [[crate]]
 name = "rustls-webpki"
 version = "0.103.17"
 license = "ISC"
 repository = "https://github.com/rustls/webpki"
-texts = [183]
+texts = [188]
 
 [[crate]]
 name = "rustversion"
@@ -2280,42 +2371,42 @@ name = "scoped-tls"
 version = "1.0.1"
 license = "MIT/Apache-2.0"
 repository = "https://github.com/alexcrichton/scoped-tls"
-texts = [4, 40]
+texts = [4, 42]
 
 [[crate]]
 name = "scoped-tls-hkt"
 version = "0.1.5"
 license = "MIT/Apache-2.0"
 repository = "https://github.com/Diggsey/scoped-tls-hkt"
-texts = [4, 184]
+texts = [4, 189]
 
 [[crate]]
 name = "scopeguard"
 version = "1.2.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/bluss/scopeguard"
-texts = [4, 185]
+texts = [4, 190]
 
 [[crate]]
 name = "sctk-adwaita"
 version = "0.10.1"
 license = "MIT"
 repository = "https://github.com/PolyMeilex/sctk-adwaita"
-texts = [170]
+texts = [174]
 
 [[crate]]
 name = "security-framework"
 version = "3.7.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/kornelski/rust-security-framework"
-texts = [4, 186]
+texts = [4, 191]
 
 [[crate]]
 name = "security-framework-sys"
 version = "2.17.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/kornelski/rust-security-framework"
-texts = [4, 186]
+texts = [4, 191]
 
 [[crate]]
 name = "serde"
@@ -2357,7 +2448,7 @@ name = "serde_spanned"
 version = "1.1.3"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/toml-rs/toml"
-texts = [7, 8]
+texts = [9, 10]
 
 [[crate]]
 name = "shakmaty"
@@ -2371,28 +2462,28 @@ name = "signal-hook-registry"
 version = "1.4.9"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/vorner/signal-hook"
-texts = [4, 187]
+texts = [4, 192]
 
 [[crate]]
 name = "simd-adler32"
 version = "0.3.10"
 license = "MIT"
 repository = "https://github.com/mcountryman/simd-adler32"
-texts = [188]
+texts = [193]
 
 [[crate]]
 name = "simplecss"
 version = "0.2.2"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/linebender/simplecss"
-texts = [4, 110]
+texts = [4, 112]
 
 [[crate]]
 name = "siphasher"
 version = "1.0.5"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/jedisct1/rust-siphash"
-texts = [189, 14, 166]
+texts = [194, 16, 170]
 
 [[crate]]
 name = "skia-bindings"
@@ -2413,14 +2504,14 @@ name = "skrifa"
 version = "0.44.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/googlefonts/fontations"
-texts = [86, 87]
+texts = [88, 89]
 
 [[crate]]
 name = "slab"
 version = "0.4.12"
 license = "MIT"
 repository = "https://github.com/tokio-rs/slab"
-texts = [190]
+texts = [195]
 
 [[crate]]
 name = "slint"
@@ -2441,35 +2532,35 @@ name = "slotmap"
 version = "1.1.1"
 license = "Zlib"
 repository = "https://github.com/orlp/slotmap"
-texts = [191]
+texts = [196]
 
 [[crate]]
 name = "smallvec"
 version = "1.16.6"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/smallvec/smallvec"
-texts = [4, 192]
+texts = [4, 197]
 
 [[crate]]
 name = "smithay-client-toolkit"
 version = "0.19.2"
 license = "MIT"
 repository = "https://github.com/smithay/client-toolkit"
-texts = [38]
+texts = [40]
 
 [[crate]]
 name = "smithay-client-toolkit"
 version = "0.20.0"
 license = "MIT"
 repository = "https://github.com/smithay/client-toolkit"
-texts = [38]
+texts = [40]
 
 [[crate]]
 name = "smithay-clipboard"
 version = "0.7.3"
 license = "MIT"
 repository = "https://github.com/smithay/smithay-clipboard"
-texts = [193]
+texts = [198]
 
 [[crate]]
 name = "smol_str"
@@ -2490,21 +2581,21 @@ name = "snafu"
 version = "0.8.9"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/shepmaster/snafu"
-texts = [194, 195]
+texts = [199, 200]
 
 [[crate]]
 name = "snafu-derive"
 version = "0.8.9"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/shepmaster/snafu"
-texts = [194, 195]
+texts = [199, 200]
 
 [[crate]]
 name = "softbuffer"
 version = "0.4.8"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rust-windowing/softbuffer"
-texts = [100, 196]
+texts = [102, 201]
 
 [[crate]]
 name = "spin_on"
@@ -2525,56 +2616,56 @@ name = "stable_deref_trait"
 version = "1.2.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/storyyeller/stable_deref_trait"
-texts = [4, 197]
+texts = [4, 202]
 
 [[crate]]
 name = "static_assertions"
 version = "1.1.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/nvzqz/static-assertions-rs"
-texts = [14, 198]
+texts = [16, 203]
 
 [[crate]]
 name = "strict-num"
 version = "0.1.1"
 license = "MIT"
 repository = "https://github.com/RazrFalcon/strict-num"
-texts = [199]
+texts = [204]
 
 [[crate]]
 name = "strum"
 version = "0.28.0"
 license = "MIT"
 repository = "https://github.com/Peternator7/strum"
-texts = [200]
+texts = [205]
 
 [[crate]]
 name = "strum_macros"
 version = "0.28.0"
 license = "MIT"
 repository = "https://github.com/Peternator7/strum"
-texts = [200]
+texts = [205]
 
 [[crate]]
 name = "subtle"
 version = "2.6.1"
 license = "BSD-3-Clause"
 repository = "https://github.com/dalek-cryptography/subtle"
-texts = [201]
+texts = [206]
 
 [[crate]]
 name = "svgtypes"
 version = "0.16.2"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/linebender/svgtypes"
-texts = [4, 202]
+texts = [4, 207]
 
 [[crate]]
 name = "swash"
 version = "0.2.10"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/dfrg/swash"
-texts = [4, 203]
+texts = [4, 208]
 
 [[crate]]
 name = "syn"
@@ -2595,14 +2686,14 @@ name = "synstructure"
 version = "0.14.0"
 license = "MIT"
 repository = "https://github.com/mystor/synstructure"
-texts = [204]
+texts = [209]
 
 [[crate]]
 name = "sys-locale"
 version = "0.3.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/1Password/sys-locale"
-texts = [14, 205]
+texts = [16, 210]
 
 [[crate]]
 name = "taffy"
@@ -2616,14 +2707,14 @@ name = "tar"
 version = "0.4.46"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/composefs/tar-rs"
-texts = [4, 206]
+texts = [4, 211]
 
 [[crate]]
 name = "task-local"
 version = "0.1.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/BugenZhao/task-local"
-texts = [207, 208, 209]
+texts = [212, 213, 214]
 
 [[crate]]
 name = "text-size"
@@ -2665,119 +2756,119 @@ name = "tiny-skia"
 version = "0.11.4"
 license = "BSD-3-Clause"
 repository = "https://github.com/RazrFalcon/tiny-skia"
-texts = [210]
+texts = [215]
 
 [[crate]]
 name = "tiny-skia"
 version = "0.12.0"
 license = "BSD-3-Clause"
 repository = "https://github.com/linebender/tiny-skia"
-texts = [210]
+texts = [215]
 
 [[crate]]
 name = "tiny-skia-path"
 version = "0.11.4"
 license = "BSD-3-Clause"
 repository = "https://github.com/RazrFalcon/tiny-skia/tree/master/path"
-texts = [210]
+texts = [215]
 
 [[crate]]
 name = "tiny-skia-path"
 version = "0.12.0"
 license = "BSD-3-Clause"
 repository = "https://github.com/linebender/tiny-skia/tree/master/path"
-texts = [210]
+texts = [215]
 
 [[crate]]
 name = "tiny-xlib"
 version = "0.2.5"
 license = "MIT OR Apache-2.0 OR Zlib"
 repository = "https://github.com/rust-windowing/tiny-xlib"
-texts = [0, 211, 212]
+texts = [0, 216, 217]
 
 [[crate]]
 name = "tinystr"
 version = "0.8.5"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "tinyvec"
 version = "1.13.3"
 license = "Zlib OR Apache-2.0 OR MIT"
 repository = "https://github.com/Lokathor/tinyvec"
-texts = [14, 53, 34]
+texts = [16, 56, 36]
 
 [[crate]]
 name = "toml"
 version = "1.2.3+spec-1.1.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/toml-rs/toml"
-texts = [7, 8]
+texts = [9, 10]
 
 [[crate]]
 name = "toml_datetime"
 version = "1.1.3+spec-1.1.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/toml-rs/toml"
-texts = [7, 8]
+texts = [9, 10]
 
 [[crate]]
 name = "toml_edit"
 version = "0.25.21+spec-1.1.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/toml-rs/toml"
-texts = [7, 8]
+texts = [9, 10]
 
 [[crate]]
 name = "toml_parser"
 version = "1.1.7+spec-1.1.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/toml-rs/toml"
-texts = [7, 8]
+texts = [9, 10]
 
 [[crate]]
 name = "toml_writer"
 version = "1.2.0+spec-1.1.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/toml-rs/toml"
-texts = [7, 8]
+texts = [9, 10]
 
 [[crate]]
 name = "tracing"
 version = "0.1.44"
 license = "MIT"
 repository = "https://github.com/tokio-rs/tracing"
-texts = [213]
+texts = [218]
 
 [[crate]]
 name = "tracing-attributes"
 version = "0.1.32"
 license = "MIT"
 repository = "https://github.com/tokio-rs/tracing"
-texts = [213]
+texts = [218]
 
 [[crate]]
 name = "tracing-core"
 version = "0.1.37"
 license = "MIT"
 repository = "https://github.com/tokio-rs/tracing"
-texts = [213]
+texts = [218]
 
 [[crate]]
 name = "ttf-parser"
 version = "0.25.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/harfbuzz/ttf-parser"
-texts = [4, 202]
+texts = [4, 207]
 
 [[crate]]
 name = "typed-index-collections"
 version = "3.5.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/zheland/typed-index-collections"
-texts = [6, 214]
+texts = [6, 219]
 
 [[crate]]
 name = "typed-path"
@@ -2791,112 +2882,112 @@ name = "udev"
 version = "0.9.3"
 license = "MIT"
 repository = "https://github.com/Smithay/udev-rs"
-texts = [127]
+texts = [129]
 
 [[crate]]
 name = "unicase"
 version = "2.10.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/seanmonstar/unicase"
-texts = [4, 215]
+texts = [4, 220]
 
 [[crate]]
 name = "unicode-bidi"
 version = "0.3.18"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/servo/unicode-bidi"
-texts = [216, 4, 108]
+texts = [221, 4, 110]
 
 [[crate]]
 name = "unicode-ident"
 version = "1.0.27"
 license = "(MIT OR Apache-2.0) AND Unicode-3.0"
 repository = "https://github.com/dtolnay/unicode-ident"
-texts = [6, 3, 217]
+texts = [6, 3, 222]
 
 [[crate]]
 name = "unicode-linebreak"
 version = "0.1.5"
 license = "Apache-2.0"
 repository = "https://github.com/axelf4/unicode-linebreak"
-texts = [14]
+texts = [16]
 
 [[crate]]
 name = "unicode-script"
 version = "0.5.9"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/unicode-rs/unicode-script"
-texts = [218, 219]
+texts = [223, 224]
 
 [[crate]]
 name = "unicode-segmentation"
 version = "1.14.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/unicode-rs/unicode-segmentation"
-texts = [220, 4, 108]
+texts = [225, 4, 110]
 
 [[crate]]
 name = "unicode-vo"
 version = "0.1.0"
 license = "MIT/Apache-2.0"
 repository = "https://github.com/RazrFalcon/unicode-vo"
-texts = [4, 110]
+texts = [4, 112]
 
 [[crate]]
 name = "unicode-width"
 version = "0.2.3"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/unicode-rs/unicode-width"
-texts = [220, 4, 108]
+texts = [225, 4, 110]
 
 [[crate]]
 name = "unicode-xid"
 version = "0.2.6"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/unicode-rs/unicode-xid"
-texts = [220, 4, 108]
+texts = [225, 4, 110]
 
 [[crate]]
 name = "untrusted"
 version = "0.9.0"
 license = "ISC"
 repository = "https://github.com/briansmith/untrusted"
-texts = [221]
+texts = [226]
 
 [[crate]]
 name = "unty"
 version = "0.0.4"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/bincode-org/unty"
-texts = [222, 223]
+texts = [227, 228]
 
 [[crate]]
 name = "ureq"
 version = "3.6.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/algesten/ureq"
-texts = [14, 224]
+texts = [16, 229]
 
 [[crate]]
 name = "ureq-proto"
 version = "0.7.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/algesten/ureq-proto"
-texts = [14, 225]
+texts = [16, 230]
 
 [[crate]]
 name = "url"
 version = "2.5.9"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/servo/rust-url"
-texts = [4, 57]
+texts = [4, 60]
 
 [[crate]]
 name = "usvg"
 version = "0.49.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/linebender/resvg"
-texts = [0, 169]
+texts = [0, 173]
 
 [[crate]]
 name = "utf8-zero"
@@ -2910,21 +3001,21 @@ name = "utf8_iter"
 version = "1.1.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/hsivonen/utf8_iter"
-texts = [226, 14, 227]
+texts = [231, 16, 232]
 
 [[crate]]
 name = "utf_types"
 version = "1.0.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/hsivonen/utf_types"
-texts = [228, 14, 227]
+texts = [233, 16, 232]
 
 [[crate]]
 name = "uuid"
 version = "1.29.3"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/uuid-rs/uuid"
-texts = [4, 229]
+texts = [4, 234]
 
 [[crate]]
 name = "vtable"
@@ -2945,287 +3036,287 @@ name = "wayland-backend"
 version = "0.3.17"
 license = "MIT"
 repository = "https://github.com/smithay/wayland-rs"
-texts = [230]
+texts = [235]
 
 [[crate]]
 name = "wayland-client"
 version = "0.31.15"
 license = "MIT"
 repository = "https://github.com/smithay/wayland-rs"
-texts = [230]
+texts = [235]
 
 [[crate]]
 name = "wayland-csd-frame"
 version = "0.3.0"
 license = "MIT"
 repository = "https://github.com/rust-windowing/wayland-csd-frame"
-texts = [55]
+texts = [58]
 
 [[crate]]
 name = "wayland-cursor"
 version = "0.31.14"
 license = "MIT"
 repository = "https://github.com/smithay/wayland-rs"
-texts = [230]
+texts = [235]
 
 [[crate]]
 name = "wayland-protocols"
 version = "0.32.13"
 license = "MIT"
 repository = "https://github.com/smithay/wayland-rs"
-texts = [230]
+texts = [235]
 
 [[crate]]
 name = "wayland-protocols-experimental"
 version = "20250721.0.1"
 license = "MIT"
 repository = "https://github.com/smithay/wayland-rs"
-texts = [230]
+texts = [235]
 
 [[crate]]
 name = "wayland-protocols-misc"
 version = "0.3.12"
 license = "MIT"
 repository = "https://github.com/smithay/wayland-rs"
-texts = [230]
+texts = [235]
 
 [[crate]]
 name = "wayland-protocols-plasma"
 version = "0.3.12"
 license = "MIT"
 repository = "https://github.com/smithay/wayland-rs"
-texts = [230]
+texts = [235]
 
 [[crate]]
 name = "wayland-protocols-wlr"
 version = "0.3.12"
 license = "MIT"
 repository = "https://github.com/smithay/wayland-rs"
-texts = [230]
+texts = [235]
 
 [[crate]]
 name = "wayland-scanner"
 version = "0.31.11"
 license = "MIT"
 repository = "https://github.com/smithay/wayland-rs"
-texts = [230]
+texts = [235]
 
 [[crate]]
 name = "wayland-sys"
 version = "0.31.11"
 license = "MIT"
 repository = "https://github.com/smithay/wayland-rs"
-texts = [230]
+texts = [235]
 
 [[crate]]
 name = "webbrowser"
 version = "1.2.8"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/amodm/webbrowser-rs"
-texts = [231, 232]
+texts = [236, 237]
 
 [[crate]]
 name = "weezl"
 version = "0.1.12"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/image-rs/weezl"
-texts = [4, 233]
+texts = [4, 238]
 
 [[crate]]
 name = "wgpu"
 version = "30.0.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gfx-rs/wgpu"
-texts = [0, 142]
+texts = [0, 146]
 
 [[crate]]
 name = "wgpu-core"
 version = "30.0.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gfx-rs/wgpu"
-texts = [0, 142]
+texts = [0, 146]
 
 [[crate]]
 name = "wgpu-core-deps-apple"
 version = "30.0.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gfx-rs/wgpu"
-texts = [0, 142]
+texts = [0, 146]
 
 [[crate]]
 name = "wgpu-core-deps-windows-linux-android"
 version = "30.0.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gfx-rs/wgpu"
-texts = [0, 142]
+texts = [0, 146]
 
 [[crate]]
 name = "wgpu-hal"
 version = "30.0.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gfx-rs/wgpu"
-texts = [0, 142]
+texts = [0, 146]
 
 [[crate]]
 name = "wgpu-naga-bridge"
 version = "30.0.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gfx-rs/wgpu"
-texts = [0, 142]
+texts = [0, 146]
 
 [[crate]]
 name = "wgpu-types"
 version = "30.0.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gfx-rs/wgpu"
-texts = [0, 142]
+texts = [0, 146]
 
 [[crate]]
 name = "windows"
 version = "0.62.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-collections"
 version = "0.3.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-core"
 version = "0.62.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-future"
 version = "0.3.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-implement"
 version = "0.60.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-interface"
 version = "0.59.3"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-link"
 version = "0.101.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-link"
 version = "0.2.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-numerics"
 version = "0.3.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-result"
 version = "0.4.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-strings"
 version = "0.5.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-sys"
 version = "0.101.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-sys"
 version = "0.52.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-sys"
 version = "0.61.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-targets"
 version = "0.52.6"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows-threading"
 version = "0.2.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "windows_x86_64_msvc"
 version = "0.52.6"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/microsoft/windows-rs"
-texts = [234, 235]
+texts = [239, 240]
 
 [[crate]]
 name = "winit"
 version = "0.30.13"
 license = "Apache-2.0"
 repository = "https://github.com/rust-windowing/winit"
-texts = [9]
+texts = [11]
 
 [[crate]]
 name = "winnow"
 version = "1.0.5"
 license = "MIT"
 repository = "https://github.com/winnow-rs/winnow"
-texts = [236]
+texts = [241]
 
 [[crate]]
 name = "write-fonts"
 version = "0.50.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/googlefonts/fontations"
-texts = [86, 87]
+texts = [88, 89]
 
 [[crate]]
 name = "writeable"
 version = "0.6.4"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "x11-dl"
@@ -3239,91 +3330,91 @@ name = "x11rb"
 version = "0.13.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/psychon/x11rb"
-texts = [14, 237]
+texts = [16, 242]
 
 [[crate]]
 name = "x11rb-protocol"
 version = "0.13.2"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/psychon/x11rb"
-texts = [14, 237]
+texts = [16, 242]
 
 [[crate]]
 name = "xattr"
 version = "1.7.0"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Stebalien/xattr"
-texts = [4, 238]
+texts = [4, 243]
 
 [[crate]]
 name = "xcursor"
 version = "0.3.12"
 license = "MIT"
 repository = "https://github.com/esposm03/xcursor-rs"
-texts = [239]
+texts = [244]
 
 [[crate]]
 name = "xkbcommon"
 version = "0.9.0"
 license = "MIT"
 repository = "https://github.com/rust-x-bindings/xkbcommon-rs"
-texts = [240]
+texts = [245]
 
 [[crate]]
 name = "xkbcommon-dl"
 version = "0.4.2"
 license = "MIT"
 repository = "https://github.com/rust-windowing/xkbcommon-dl"
-texts = [241]
+texts = [246]
 
 [[crate]]
 name = "xkeysym"
 version = "0.2.1"
 license = "MIT OR Apache-2.0 OR Zlib"
 repository = "https://github.com/notgull/xkeysym"
-texts = [242, 243, 244]
+texts = [247, 248, 249]
 
 [[crate]]
 name = "xmlwriter"
 version = "0.1.0"
 license = "MIT"
 repository = "https://github.com/RazrFalcon/xmlwriter"
-texts = [245]
+texts = [250]
 
 [[crate]]
 name = "yazi"
 version = "0.2.2"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/dfrg/yazi"
-texts = [4, 246]
+texts = [4, 251]
 
 [[crate]]
 name = "yeslogic-fontconfig-sys"
 version = "6.0.2"
 license = "MIT"
 repository = "https://github.com/yeslogic/fontconfig-rs"
-texts = [247]
+texts = [252]
 
 [[crate]]
 name = "yoke"
 version = "0.8.4"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "yoke-derive"
 version = "0.8.4"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "zbus"
 version = "5.19.0"
 license = "MIT"
 repository = "https://github.com/z-galaxy/zbus/"
-texts = [248]
+texts = [253]
 
 [[crate]]
 name = "zbus-lockstep"
@@ -3344,112 +3435,112 @@ name = "zbus_macros"
 version = "5.19.0"
 license = "MIT"
 repository = "https://github.com/z-galaxy/zbus/"
-texts = [248]
+texts = [253]
 
 [[crate]]
 name = "zbus_names"
 version = "4.3.5"
 license = "MIT"
 repository = "https://github.com/z-galaxy/zbus/"
-texts = [248]
+texts = [253]
 
 [[crate]]
 name = "zbus_xml"
 version = "5.2.1"
 license = "MIT"
 repository = "https://github.com/z-galaxy/zbus/"
-texts = [248]
+texts = [253]
 
 [[crate]]
 name = "zcheapstr"
 version = "1.4.0"
 license = "MIT"
 repository = "https://github.com/z-galaxy/zcheapstr/"
-texts = [249]
+texts = [254]
 
 [[crate]]
 name = "zeno"
 version = "0.3.3"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/dfrg/zeno"
-texts = [4, 203]
+texts = [4, 208]
 
 [[crate]]
 name = "zerocopy"
 version = "0.8.66"
 license = "BSD-2-Clause OR Apache-2.0 OR MIT"
 repository = "https://github.com/google/zerocopy"
-texts = [250, 251, 252]
+texts = [255, 256, 257]
 
 [[crate]]
 name = "zerocopy-derive"
 version = "0.8.66"
 license = "BSD-2-Clause OR Apache-2.0 OR MIT"
 repository = "https://github.com/google/zerocopy"
-texts = [250, 251, 252]
+texts = [255, 256, 257]
 
 [[crate]]
 name = "zerofrom"
 version = "0.1.8"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "zerofrom-derive"
 version = "0.1.8"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "zeroize"
 version = "1.9.2"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/RustCrypto/utils"
-texts = [14, 253]
+texts = [16, 258]
 
 [[crate]]
 name = "zeroize_derive"
 version = "1.5.0"
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/RustCrypto/utils"
-texts = [14, 254]
+texts = [16, 259]
 
 [[crate]]
 name = "zerotrie"
 version = "0.2.5"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "zerovec"
 version = "0.11.9"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "zerovec-derive"
 version = "0.11.7"
 license = "Unicode-3.0"
 repository = "https://github.com/unicode-org/icu4x"
-texts = [81]
+texts = [83]
 
 [[crate]]
 name = "zip"
 version = "9.9.0"
 license = "MIT"
 repository = "https://github.com/zip-rs/zip2"
-texts = [255]
+texts = [260]
 
 [[crate]]
 name = "zlib-rs"
 version = "0.6.9"
 license = "Zlib"
 repository = "https://github.com/trifectatechfoundation/zlib-rs"
-texts = [256]
+texts = [261]
 
 [[crate]]
 name = "zmij"
@@ -3463,35 +3554,35 @@ name = "zopfli"
 version = "0.8.4"
 license = "Apache-2.0"
 repository = "https://github.com/zopfli-rs/zopfli"
-texts = [257]
+texts = [262]
 
 [[crate]]
 name = "zune-core"
 version = "0.5.4"
 license = "MIT OR Apache-2.0 OR Zlib"
 repository = "https://github.com/etemesi254/zune-image"
-texts = [14, 258, 259]
+texts = [16, 263, 264]
 
 [[crate]]
 name = "zune-jpeg"
 version = "0.5.15"
 license = "MIT OR Apache-2.0 OR Zlib"
 repository = "https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg"
-texts = [14, 258, 259]
+texts = [16, 263, 264]
 
 [[crate]]
 name = "zvariant"
 version = "5.15.1"
 license = "MIT"
 repository = "https://github.com/z-galaxy/zbus/"
-texts = [248]
+texts = [253]
 
 [[crate]]
 name = "zvariant_derive"
 version = "5.15.1"
 license = "MIT"
 repository = "https://github.com/z-galaxy/zbus/"
-texts = [248]
+texts = [253]
 
 [[crate]]
 name = "zvariant_utils"
@@ -3520,6 +3611,12 @@ body = "Copyright (c) 2018 Tom Kaitchuck\n\nPermission is hereby granted, free o
 
 [[text]]
 body = "Apache License\n                        Version 2.0, January 2004\n                     http://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n   \"License\" shall mean the terms and conditions for use, reproduction,\n   and distribution as defined by Sections 1 through 9 of this document.\n\n   \"Licensor\" shall mean the copyright owner or entity authorized by\n   the copyright owner that is granting the License.\n\n   \"Legal Entity\" shall mean the union of the acting entity and all\n   other entities that control, are controlled by, or are under common\n   control with that entity. For the purposes of this definition,\n   \"control\" means (i) the power, direct or indirect, to cause the\n   direction or management of such entity, whether by contract or\n   otherwise, or (ii) ownership of fifty percent (50%) or more of the\n   outstanding shares, or (iii) beneficial ownership of such entity.\n\n   \"You\" (or \"Your\") shall mean an individual or Legal Entity\n   exercising permissions granted by this License.\n\n   \"Source\" form shall mean the preferred form for making modifications,\n   including but not limited to software source code, documentation\n   source, and configuration files.\n\n   \"Object\" form shall mean any form resulting from mechanical\n   transformation or translation of a Source form, including but\n   not limited to compiled object code, generated documentation,\n   and conversions to other media types.\n\n   \"Work\" shall mean the work of authorship, whether in Source or\n   Object form, made available under the License, as indicated by a\n   copyright notice that is included in or attached to the work\n   (an example is provided in the Appendix below).\n\n   \"Derivative Works\" shall mean any work, whether in Source or Object\n   form, that is based on (or derived from) the Work and for which the\n   editorial revisions, annotations, elaborations, or other modifications\n   represent, as a whole, an original work of authorship. For the purposes\n   of this License, Derivative Works shall not include works that remain\n   separable from, or merely link (or bind by name) to the interfaces of,\n   the Work and Derivative Works thereof.\n\n   \"Contribution\" shall mean any work of authorship, including\n   the original version of the Work and any modifications or additions\n   to that Work or Derivative Works thereof, that is intentionally\n   submitted to Licensor for inclusion in the Work by the copyright owner\n   or by an individual or Legal Entity authorized to submit on behalf of\n   the copyright owner. For the purposes of this definition, \"submitted\"\n   means any form of electronic, verbal, or written communication sent\n   to the Licensor or its representatives, including but not limited to\n   communication on electronic mailing lists, source code control systems,\n   and issue tracking systems that are managed by, or on behalf of, the\n   Licensor for the purpose of discussing and improving the Work, but\n   excluding communication that is conspicuously marked or otherwise\n   designated in writing by the copyright owner as \"Not a Contribution.\"\n\n   \"Contributor\" shall mean Licensor and any individual or Legal Entity\n   on behalf of whom a Contribution has been received by Licensor and\n   subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   copyright license to reproduce, prepare Derivative Works of,\n   publicly display, publicly perform, sublicense, and distribute the\n   Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   (except as stated in this section) patent license to make, have made,\n   use, offer to sell, sell, import, and otherwise transfer the Work,\n   where such license applies only to those patent claims licensable\n   by such Contributor that are necessarily infringed by their\n   Contribution(s) alone or by combination of their Contribution(s)\n   with the Work to which such Contribution(s) was submitted. If You\n   institute patent litigation against any entity (including a\n   cross-claim or counterclaim in a lawsuit) alleging that the Work\n   or a Contribution incorporated within the Work constitutes direct\n   or contributory patent infringement, then any patent licenses\n   granted to You under this License for that Work shall terminate\n   as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the\n   Work or Derivative Works thereof in any medium, with or without\n   modifications, and in Source or Object form, provided that You\n   meet the following conditions:\n\n   (a) You must give any other recipients of the Work or\n       Derivative Works a copy of this License; and\n\n   (b) You must cause any modified files to carry prominent notices\n       stating that You changed the files; and\n\n   (c) You must retain, in the Source form of any Derivative Works\n       that You distribute, all copyright, patent, trademark, and\n       attribution notices from the Source form of the Work,\n       excluding those notices that do not pertain to any part of\n       the Derivative Works; and\n\n   (d) If the Work includes a \"NOTICE\" text file as part of its\n       distribution, then any Derivative Works that You distribute must\n       include a readable copy of the attribution notices contained\n       within such NOTICE file, excluding those notices that do not\n       pertain to any part of the Derivative Works, in at least one\n       of the following places: within a NOTICE text file distributed\n       as part of the Derivative Works; within the Source form or\n       documentation, if provided along with the Derivative Works; or,\n       within a display generated by the Derivative Works, if and\n       wherever such third-party notices normally appear. The contents\n       of the NOTICE file are for informational purposes only and\n       do not modify the License. You may add Your own attribution\n       notices within Derivative Works that You distribute, alongside\n       or as an addendum to the NOTICE text from the Work, provided\n       that such additional attribution notices cannot be construed\n       as modifying the License.\n\n   You may add Your own copyright statement to Your modifications and\n   may provide additional or different license terms and conditions\n   for use, reproduction, or distribution of Your modifications, or\n   for any such Derivative Works as a whole, provided Your use,\n   reproduction, and distribution of the Work otherwise complies with\n   the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise,\n   any Contribution intentionally submitted for inclusion in the Work\n   by You to the Licensor shall be under the terms and conditions of\n   this License, without any additional terms or conditions.\n   Notwithstanding the above, nothing herein shall supersede or modify\n   the terms of any separate license agreement you may have executed\n   with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade\n   names, trademarks, service marks, or product names of the Licensor,\n   except as required for reasonable and customary use in describing the\n   origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or\n   agreed to in writing, Licensor provides the Work (and each\n   Contributor provides its Contributions) on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n   implied, including, without limitation, any warranties or conditions\n   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n   PARTICULAR PURPOSE. You are solely responsible for determining the\n   appropriateness of using or redistributing the Work and assume any\n   risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory,\n   whether in tort (including negligence), contract, or otherwise,\n   unless required by applicable law (such as deliberate and grossly\n   negligent acts) or agreed to in writing, shall any Contributor be\n   liable to You for damages, including any direct, indirect, special,\n   incidental, or consequential damages of any character arising as a\n   result of this License or out of the use or inability to use the\n   Work (including but not limited to damages for loss of goodwill,\n   work stoppage, computer failure or malfunction, or any and all\n   other commercial damages or losses), even if such Contributor\n   has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing\n   the Work or Derivative Works thereof, You may choose to offer,\n   and charge a fee for, acceptance of support, warranty, indemnity,\n   or other liability obligations and/or rights consistent with this\n   License. However, in accepting such obligations, You may act only\n   on Your own behalf and on Your sole responsibility, not on behalf\n   of any other Contributor, and only if You agree to indemnify,\n   defend, and hold each Contributor harmless for any liability\n   incurred by, or claims asserted against, such Contributor by reason\n   of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n"
+
+[[text]]
+body = "MIT License\n\nCopyright (c) 2015-2021 David Henningsson, and other contributors.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+
+[[text]]
+body = "MIT License\n\nCopyright (c) 2018 diwic\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
 
 [[text]]
 body = "Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"{}\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright Individual contributors\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n"
@@ -3648,6 +3745,9 @@ body = "Permission is hereby granted, free of charge, to any person obtaining a\
 body = "MIT License\n\nCopyright (c) 2025 rutrum\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
 
 [[text]]
+body = "Copyright (c) 2015\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n"
+
+[[text]]
 body = "MIT License\n\nCopyright (c) 2018 Sam Rijs, Alex Crichton and contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
 
 [[text]]
@@ -3700,9 +3800,6 @@ body = "Copyright (c) 2020 Ashish Myles and contributors\n\nPermission is hereby
 
 [[text]]
 body = "rust-lang/libm as a whole is available for use under the MIT license:\n\n------------------------------------------------------------------------------\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n------------------------------------------------------------------------------\n\nThis Rust library contains the following copyrights:\n\n    Copyright (c) 2018 Jorge Aparicio\n\nPortions of this software are derived from third-party works licensed under\nterms compatible with the above MIT license:\n\n* musl libc https://www.musl-libc.org/. This library contains the following\n  copyright:\n\n      Copyright © 2005-2020 Rich Felker, et al.\n\n* The CORE-MATH project https://core-math.gitlabpages.inria.fr/. CORE-MATH\n  routines are available under the MIT license on a per-file basis.\n\nThe musl libc COPYRIGHT file also includes the following notice relevant to\nmath portions of the library:\n\n------------------------------------------------------------------------------\nMuch of the math library code (src/math/* and src/complex/*) is\nCopyright © 1993,2004 Sun Microsystems or\nCopyright © 2003-2011 David Schultz or\nCopyright © 2003-2009 Steven G. Kargl or\nCopyright © 2003-2009 Bruce D. Evans or\nCopyright © 2008 Stephen L. Moshier or\nCopyright © 2017-2018 Arm Limited\nand labelled as such in comments in the individual source files. All\nhave been licensed under extremely permissive terms.\n------------------------------------------------------------------------------\n"
-
-[[text]]
-body = "Copyright (c) 2015\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n"
 
 [[text]]
 body = "Apache License\n\nVersion 2.0, January 2004\n\nhttp://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n\"License\" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.\n\n\"Licensor\" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.\n\n\"Legal Entity\" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, \"control\" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.\n\n\"You\" (or \"Your\") shall mean an individual or Legal Entity exercising permissions granted by this License.\n\n\"Source\" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.\n\n\"Object\" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.\n\n\"Work\" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).\n\n\"Derivative Works\" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.\n\n\"Contribution\" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, \"submitted\" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\"Contributor\" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:\n\nYou must give any other recipients of the Work or Derivative Works a copy of this License; and\nYou must cause any modified files to carry prominent notices stating that You changed the files; and\nYou must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and\nIf the Work includes a \"NOTICE\" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License. \n\nYou may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.\n5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS\n\n\nCopyright 2017-2023 Maik Klein, Maja Kądziołka\n\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\n\n    http://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.\n"
@@ -3894,6 +3991,12 @@ body = "Copyright (c) 2020 Project Developers\n\nPermission is hereby granted, f
 body = "Copyright (c) 2016 The Rust Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n"
 
 [[text]]
+body = "Copyright (c) 2019 Nick Fitzgerald, 2021 Yuki Okushi\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification,\nare permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND\nANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED\nWARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR\nANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES\n(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;\nLOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON\nANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS\nSOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n"
+
+[[text]]
+body = "Copyright (c) 2019 Nick Fitzgerald, 2021 Yuki Okushi\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n"
+
+[[text]]
 body = "This project is dual-licensed under the Unlicense and MIT licenses.\n\nYou may use this code under the terms of either license.\n"
 
 [[text]]
@@ -4024,6 +4127,9 @@ body = "Apache License\n                           Version 2.0, January 2004\n  
 
 [[text]]
 body = "Copyright 2015-2025 Brian Smith.\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY\nSPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION\nOF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN\nCONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n"
+
+[[text]]
+body = "Copyright (c) The Rodio Project Contributors\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n"
 
 [[text]]
 body = "The MIT License (MIT)\n\nCopyright (c) 2018 Yevhenii Reizner\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"

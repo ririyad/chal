@@ -2,6 +2,13 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## Unreleased
+
+### Board
+
+- **Move sounds.** Every move on the board plays a wooden click, and captures a heavier one (Lichess's standard sounds), when you play, step through or click a move. "Play move sounds" in Settings turns them off.
+- **Review marks on the board.** After a review, the last move's two squares take the colour of its judgement, red for a blunder and green for the best move, as on Chess.com, and a badge with its symbol (★, !!, !, ?!, ?, ??) sits on the corner of the square the piece went to. Unjudged moves keep the usual yellow highlight.
+
 ## 1.1.0
 
 A new Game page: less empty space, more of the game in view, and the details that matter set out as chips.

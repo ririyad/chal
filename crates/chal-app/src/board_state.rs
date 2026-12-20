@@ -18,6 +18,8 @@ pub struct SquareState {
     /// A legal destination of the selected piece.
     pub target: bool,
     pub last_move: bool,
+    /// The square the last move went to, where a review's badge goes.
+    pub last_move_to: bool,
 }
 
 #[derive(Debug)]
@@ -88,6 +90,33 @@ impl BoardState {
 
     pub fn go_to_end(&mut self) {
         self.go_to(self.game.line_end(self.current));
+    }
+
+    /// The move to make a sound for after the board went from `before` (a
+    /// node whose position had `before_fen`) to the current node: the move
+    /// taken back when stepping back, otherwise the move now shown. `None`
+    /// when nothing moved or another game was loaded.
+    pub fn moved_san(&self, before: NodeId, before_fen: &str) -> Option<&str> {
+        if before == self.current
+            || before.0 >= self.game.len()
+            || self.game.node(before).position.fen() != before_fen
+        {
+            return None;
+        }
+        let mut back = before;
+        let went_back = loop {
+            match self.game.previous(back) {
+                Some(parent) if parent == self.current => break true,
+                Some(parent) => back = parent,
+                None => break false,
+            }
+        };
+        let voiced = if went_back { before } else { self.current };
+        self.game
+            .node(voiced)
+            .played
+            .as_ref()
+            .map(|played| played.san.as_str())
     }
 
     /// FEN of the position on the board, for the engine.
@@ -224,6 +253,7 @@ impl BoardState {
                     target: square.is_some_and(|sq| targets.contains(&sq)),
                     last_move: last_move
                         .is_some_and(|(from, to)| Some(from) == square || Some(to) == square),
+                    last_move_to: last_move.is_some_and(|(_, to)| Some(to) == square),
                 }
             })
             .collect()
@@ -311,6 +341,43 @@ mod tests {
         assert!(squares[idx(Square::G1)].last_move && squares[idx(Square::F3)].last_move);
         assert!(squares.iter().all(|sq| !sq.selected && !sq.target));
         assert_eq!(state.status(), "To move");
+    }
+
+    #[test]
+    fn only_the_destination_is_marked_as_last_move_to() {
+        let mut game = Game::default();
+        game.add_san(Game::ROOT, "Nf3").unwrap();
+        let mut state = BoardState::with_game(game);
+        state.step_forward();
+        let squares = state.squares();
+        assert!(squares[idx(Square::F3)].last_move_to);
+        assert!(!squares[idx(Square::G1)].last_move_to);
+    }
+
+    #[test]
+    fn sounds_follow_the_move_shown_or_taken_back() {
+        let mut game = Game::default();
+        let e4 = game.add_san(Game::ROOT, "e4").unwrap();
+        let d5 = game.add_san(e4, "d5").unwrap();
+        game.add_san(d5, "exd5").unwrap();
+        let mut state = BoardState::with_game(game);
+
+        let fen = state.fen();
+        state.go_to_end();
+        assert_eq!(state.moved_san(Game::ROOT, &fen), Some("exd5"));
+
+        let (before, fen) = (state.current(), state.fen());
+        state.step_back();
+        assert_eq!(state.moved_san(before, &fen), Some("exd5"));
+
+        let (before, fen) = (state.current(), state.fen());
+        assert_eq!(state.moved_san(before, &fen), None);
+
+        // A node id from a game that has since been replaced is silent.
+        let other = state.fen();
+        state.go_to_start();
+        assert_eq!(state.moved_san(d5, "8/8/8/8/8/8/8/8 w - - 0 1"), None);
+        assert_ne!(other, state.fen());
     }
 
     #[test]

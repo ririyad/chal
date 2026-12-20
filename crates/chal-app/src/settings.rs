@@ -21,6 +21,8 @@ pub struct Settings {
     pub review_depth: u32,
     /// …or for this many milliseconds, whichever comes first.
     pub review_ms: u32,
+    /// Play a sound for each move on the board.
+    pub sounds: bool,
 }
 
 /// Hash sizes offered in Settings, in MB.
@@ -39,6 +41,7 @@ impl Default for Settings {
             lines: 3,
             review_depth: 18,
             review_ms: 1000,
+            sounds: true,
         }
     }
 }
@@ -141,6 +144,7 @@ mod tests {
             lines: 2,
             review_depth: 22,
             review_ms: 3000,
+            sounds: false,
         };
         settings.save_to(&path).unwrap();
         assert_eq!(Settings::load_from(&path), settings);
@@ -168,6 +172,7 @@ mod tests {
         assert_eq!(settings.review_depth, 18);
         assert_eq!(settings.review_ms, 1000);
         assert_eq!(settings.lines, 3);
+        assert!(settings.sounds);
     }
 
     #[test]
@@ -179,6 +184,7 @@ mod tests {
             lines: 9,
             review_depth: 99,
             review_ms: 1,
+            sounds: true,
         }
         .clamped();
         assert_eq!(settings.threads, 1);

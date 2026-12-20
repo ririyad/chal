@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Settings page: engine threads, hash and lines, and how deep a game
-//! review searches. Changes are saved at once and restart a running live
+//! The Settings page: engine threads, hash and lines, how deep a game
+//! review searches, and move sounds. Changes are saved at once and restart a running live
 //! analysis so they take effect.
 
 use slint::{ModelRc, SharedString, VecModel};
@@ -37,6 +37,8 @@ fn fill(window: &MainWindow, settings: &Settings) {
     window.set_setting_lines(to_int(settings.lines));
     window.set_setting_depth(to_int(settings.review_depth));
     window.set_setting_time(index_of(&REVIEW_TIMES, settings.review_ms));
+    window.set_setting_sounds(settings.sounds);
+    crate::sounds::set_enabled(settings.sounds);
 }
 
 /// The page's values on top of `saved`, which keeps the engine path.
@@ -47,6 +49,7 @@ fn from_page(window: &MainWindow, saved: Settings) -> Settings {
         lines: to_u32(window.get_setting_lines()),
         review_depth: to_u32(window.get_setting_depth()),
         review_ms: pick(&REVIEW_TIMES, window.get_setting_time(), saved.review_ms),
+        sounds: window.get_setting_sounds(),
         ..saved
     }
 }

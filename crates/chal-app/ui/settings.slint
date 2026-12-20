@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Settings page of the side panel: the engine and game review.
 
-import { ComboBox, SpinBox } from "std-widgets.slint";
+import { CheckBox, ComboBox, SpinBox } from "std-widgets.slint";
 import { PanelButton } from "database.slint";
 
 component Heading inherits Text {
@@ -43,6 +43,7 @@ export component SettingsPage inherits VerticalLayout {
     in-out property <int> lines;
     in-out property <int> depth;
     in-out property <int> time;
+    in-out property <bool> sounds;
     // A newer release to offer, such as "sf_20", and what the check found.
     in property <string> stockfish-update;
     in property <string> update-status;
@@ -146,6 +147,14 @@ export component SettingsPage inherits VerticalLayout {
     }
     Hint {
         text: "Each position is searched to this depth or for this time, whichever comes first. Deeper reviews are more accurate and take longer.";
+    }
+
+    Rectangle { height: 6px; }
+    Heading { text: "Board"; }
+    CheckBox {
+        text: "Play move sounds";
+        checked <=> root.sounds;
+        toggled => { root.changed(); }
     }
 
     Rectangle { height: 6px; }
