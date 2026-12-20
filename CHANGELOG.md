@@ -2,12 +2,24 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
-## Unreleased
+## 1.2.0
+
+Sounds and Chess.com-style review marks on the board.
 
 ### Board
 
 - **Move sounds.** Every move on the board plays a wooden click, and captures a heavier one (Lichess's standard sounds), when you play, step through or click a move. "Play move sounds" in Settings turns them off.
 - **Review marks on the board.** After a review, the last move's two squares take the colour of its judgement, red for a blunder and green for the best move, as on Chess.com, and a badge with its symbol (★, !!, !, ?!, ?, ??) sits on the corner of the square the piece went to. Unjudged moves keep the usual yellow highlight.
+
+### Downloads
+
+| System | File |
+| --- | --- |
+| Windows | `.msi` or `-setup.exe` (or the Microsoft Store, once listed) |
+| macOS (Apple Silicon) | `.dmg` or `.app.zip` |
+| Linux | `.deb` or `.AppImage` |
+
+The macOS build is not signed or notarized. On first launch, right-click Chal and choose Open, or run `xattr -cr /Applications/Chal.app`. Windows may show a SmartScreen warning for the same reason: choose More info, then Run anyway.
 
 ## 1.1.0
 
