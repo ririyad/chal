@@ -8,13 +8,19 @@ English, all on your own computer, with no account and no subscription.
 Chal is a native app written in Rust with a [Slint](https://slint.dev) UI: no
 browser engine inside.
 
-![A reviewed game in Chal: the game's chips in the top bar, the board with engine arrows and the evaluation graph, the engine's lines, the explanation of the current move, the review table, and the move list with each move judged](docs/screenshot.png)
+![A reviewed game in Chal: Morphy's Opera Game at 10.Nxb5, marked brilliant on the board with teal squares and a !! badge, with engine arrows and lines, the explanation of the move, the review table, the evaluation graph and the move list with each move judged](docs/screenshot.png)
 
 ## What it does
 
-- **Review your games.** Stockfish checks every move and marks it Best, Good,
-  Inaccuracy, Mistake or Blunder. Each move gets a plain-English explanation:
-  what it did, what it changed, the tactic you missed and the better move.
+- **Review your games.** Stockfish checks every move and marks it Brilliant,
+  Great, Best, Good, Inaccuracy, Mistake or Blunder. Each move gets a
+  plain-English explanation: what it did, what it changed, the tactic you
+  missed and the better move.
+- **See the verdict on the board.** After a review, the last move's squares
+  take its judgement's colour, red for a blunder and green for the best move,
+  with a badge (★, !!, !, ?!, ?, ??) on the square the piece went to. Moves and
+  captures play a wooden click as you step through a game (switch it off in
+  Settings).
 - **Keep a database.** Import PGN files into **My games** and a separate
   **Masters** database. Filter by player, result, date, opening or speed, and
   find every game that reaches the position on the board.
@@ -22,6 +28,8 @@ browser engine inside.
   playing style and score your openings against the masters.
 - **Analyse live.** An eval bar, the engine's best lines and arrows on the
   board follow every position you look at.
+
+![A blunder in Chal: Ding Liren's 55.Rf2 in game 14 of the 2024 World Championship, its squares red with a ?? badge, and the explanation saying that Black's best answer Rxf2 wins the rook and that Ra4 was better](docs/screenshot-blunder.png)
 
 ## Install
 
