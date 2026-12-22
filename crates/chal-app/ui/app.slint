@@ -143,6 +143,15 @@ export component MainWindow inherits Window {
     // or -1 when there is no row.
     callback list-step(int) -> int;
     callback list-open();
+    // Choosing games to remove: the rows show tick boxes.
+    in property <bool> selecting-games;
+    in property <int> ticked-games;
+    callback select-games(bool);
+    // A row's index, and whether Shift extends from the last one.
+    callback game-ticked(int, bool);
+    callback tick-all-games();
+    // Asks, then removes the ticked games, or the highlighted one.
+    callback remove-games();
     in-out property <length> list-viewport-y;
     in-out property <length> list-height;
     in property <string> import-status;
@@ -261,6 +270,14 @@ export component MainWindow inherits Window {
                 }
                 if (event.text == Key.Return) {
                     root.list-open();
+                    return accept;
+                }
+                if (root.list-source != "file" && (event.text == Key.Delete || event.text == Key.Backspace)) {
+                    root.remove-games();
+                    return accept;
+                }
+                if (event.text == Key.Escape && root.selecting-games) {
+                    root.select-games(false);
                     return accept;
                 }
             }
@@ -803,11 +820,48 @@ export component MainWindow inherits Window {
                         speed <=> root.filter-speed;
                         changed => { root.filter-changed(); }
                     }
-                    Text {
-                        text: root.games-status != "" ? root.games-status : "Open a PGN file to list its games.";
-                        wrap: word-wrap;
-                        font-size: 12px;
-                        color: #a0a0a0;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: root.games-status != "" ? root.games-status : "Open a PGN file to list its games.";
+                            wrap: word-wrap;
+                            font-size: 12px;
+                            color: #a0a0a0;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        if root.list-source != "Openings" && root.list-source != "file" && !root.selecting-games: PanelButton {
+                            text: "Select games";
+                            enabled: root.games.length > 0;
+                            clicked => {
+                                root.select-games(true);
+                                keys.focus();
+                            }
+                        }
+                        if root.selecting-games: PanelButton {
+                            text: root.ticked-games == root.games.length ? "Select none" : "Select all " + root.games.length;
+                            enabled: root.games.length > 0;
+                            clicked => {
+                                root.tick-all-games();
+                                keys.focus();
+                            }
+                        }
+                        if root.selecting-games: PanelButton {
+                            text: root.ticked-games == 0 ? "Remove…" : root.ticked-games == 1 ? "Remove 1 game…" : "Remove " + root.ticked-games + " games…";
+                            enabled: root.ticked-games > 0 && !root.importing;
+                            danger: true;
+                            clicked => {
+                                root.remove-games();
+                                keys.focus();
+                            }
+                        }
+                        if root.selecting-games: PanelButton {
+                            text: "Cancel";
+                            clicked => {
+                                root.select-games(false);
+                                keys.focus();
+                            }
+                        }
                     }
                     if root.list-source == "Openings": ListView {
                         vertical-stretch: 1;
@@ -838,9 +892,14 @@ export component MainWindow inherits Window {
                         content-y <=> root.list-viewport-y;
                         changed height => { root.list-height = self.height; }
                         init => { root.list-height = self.height; }
-                        for game in root.games: GameRowView {
+                        for game[index] in root.games: GameRowView {
                             game: game;
                             selected: root.selected-game == game.number;
+                            selecting: root.selecting-games;
+                            toggled(range) => {
+                                root.game-ticked(index, range);
+                                keys.focus();
+                            }
                             clicked => {
                                 root.selected-game = game.number;
                                 root.panel = "game";

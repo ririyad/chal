@@ -84,6 +84,16 @@ pub fn forget_source() {
     SOURCE.with(|source| source.borrow_mut().take());
 }
 
+/// Forgets where the board's game came from if it was just removed from
+/// database `name`, so a review is not saved under a freed id.
+pub fn forget_removed(name: &str, ids: &[i64]) {
+    SOURCE.with(|source| {
+        source
+            .borrow_mut()
+            .take_if(|(from, id)| from == name && ids.contains(id));
+    });
+}
+
 /// Saves a finished review with the database game it belongs to, if the
 /// reviewed main line is still that game's main line.
 fn save(game: &Game, review: &GameReview, engine_id: &str) -> Option<String> {

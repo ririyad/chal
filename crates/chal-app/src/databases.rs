@@ -186,7 +186,7 @@ fn import_file(
 }
 
 /// Shows each database's game count on its source button.
-fn refresh_status(window: &MainWindow) {
+pub fn refresh_status(window: &MainWindow) {
     let count = |name: &str| {
         OPEN.with(|open| {
             open.borrow()
