@@ -2,6 +2,12 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## Unreleased
+
+### Database
+
+- **Remove games.** "Select games" on the Database page puts a tick box on every game: click to tick, Shift-click for a range, or tick all the games listed. "Remove" then asks in your system's own dialog before anything goes. Without ticking, Delete or Backspace removes the highlighted game, after the same question. Saved reviews go with their games, and a removed game can be imported again.
+
 ## 1.2.0
 
 Sounds and Chess.com-style review marks on the board.

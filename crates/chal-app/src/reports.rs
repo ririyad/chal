@@ -41,6 +41,16 @@ pub fn open(main: &MainWindow) {
     }
 }
 
+/// Counts again after games were removed, if the window is showing. Until
+/// then its entries open nothing, because their games may be gone.
+pub fn refresh_if_open(main: &MainWindow) {
+    ENTRIES.with(|list| list.borrow_mut().clear());
+    let report = WINDOW.with(|window| window.borrow().as_ref().map(ComponentHandle::clone_strong));
+    if let Some(report) = report.filter(|report| report.window().is_visible()) {
+        refresh(main, &report);
+    }
+}
+
 fn create(main: Weak<MainWindow>) -> Option<ReportWindow> {
     let report = ReportWindow::new().ok()?;
     let weak = main.clone();

@@ -23,7 +23,8 @@ browser engine inside.
   Settings).
 - **Keep a database.** Import PGN files into **My games** and a separate
   **Masters** database. Filter by player, result, date, opening or speed, and
-  find every game that reaches the position on the board.
+  find every game that reaches the position on the board. Remove the games you
+  no longer want, one or many at a time.
 - **See your patterns.** Reports list your recurring errors, describe your
   playing style and score your openings against the masters.
 - **Analyse live.** An eval bar, the engine's best lines and arrows on the

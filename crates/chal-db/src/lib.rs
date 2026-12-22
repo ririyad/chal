@@ -10,6 +10,7 @@ mod analyses;
 mod import;
 mod opening;
 mod query;
+mod remove;
 
 use std::path::{Path, PathBuf};
 

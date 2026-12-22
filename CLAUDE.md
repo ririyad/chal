@@ -523,3 +523,10 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   (red for a blunder, green for best, ...) and a round badge with its
   symbol (★, !!, !, ?!, ?, ??) sits on the destination's corner. Linux
   builds need `libasound2-dev`.
+- 2026-12-22: Remove games (owner's request): "Select games" on the
+  Database page shows tick boxes (Shift-click for a range, "Select all" for
+  the listed rows) and "Remove N games…"; Delete or Backspace removes the
+  highlighted game. Both ask first in a native dialog (`rfd`).
+  `Database::remove_games` deletes in one transaction, and `positions` and
+  `analyses` cascade. Ids can be reused after a removal, so the open game and the
+  report entries let go of removed ones. Not possible during an import.

@@ -38,6 +38,8 @@ pub fn open(window: &MainWindow, path: PathBuf) {
     window.set_selected_game(0);
     let rows = Rc::new(VecModel::<GameRow>::default());
     window.set_games(ModelRc::from(Rc::clone(&rows)));
+    crate::remove_games::set_selecting(window, false);
+    crate::remove_games::listed(window, "file");
     window.set_games_status(format!("Reading {}…", file_name(&path)).into());
 
     let weak = window.as_weak();
@@ -159,6 +161,7 @@ impl RowParts<'_> {
             result: result_text(self.result).into(),
             details: self.details.into(),
             reviewed: self.reviewed,
+            ticked: false,
         }
     }
 }

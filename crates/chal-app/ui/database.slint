@@ -16,6 +16,8 @@ export struct GameRow {
     result: string,
     details: string,
     reviewed: bool,
+    // Chosen for removal while selecting games.
+    ticked: bool,
 }
 
 // One move of the opening tree, with how it did in each database. The
@@ -37,12 +39,15 @@ export component PanelButton inherits Rectangle {
     in property <string> text;
     in property <bool> checked;
     in property <bool> enabled: true;
+    // Red, for a button that removes something.
+    in property <bool> danger;
     callback clicked();
     min-width: label.preferred-width + 20px;
     height: 32px;
     border-radius: 5px;
     background: root.checked ? (area.has-hover ? #3a80c4 : #2f6fb2)
         : !root.enabled ? #2e2e2e
+        : root.danger ? (area.has-hover ? #c4453d : #a83a33)
         : area.pressed ? #303030 : area.has-hover ? #4a4a4a : #3c3c3c;
     border-width: 1px;
     border-color: root.checked ? #3a80c4 : #4c4c4c;
@@ -226,21 +231,56 @@ component Disc inherits Rectangle {
     border-color: #8a8a8a;
 }
 
+component TickBox inherits Rectangle {
+    in property <bool> ticked;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    background: root.ticked ? #2f6fb2 : #1e1e1e;
+    border-width: 1px;
+    border-color: root.ticked ? #3a80c4 : #6a6a6a;
+    if root.ticked: Path {
+        width: 10px;
+        height: 8px;
+        viewbox-width: 10;
+        viewbox-height: 8;
+        commands: "M 1 4 L 4 7 L 9 1";
+        stroke: #ffffff;
+        stroke-width: 2px;
+    }
+}
+
 // One game: both players with colour discs, a result badge, the details.
 export component GameRowView inherits Rectangle {
     in property <GameRow> game;
     in property <bool> selected;
+    // Shows a tick box; clicks tick the game instead of opening it.
+    in property <bool> selecting;
     callback clicked();
+    // The argument is true for a Shift-click.
+    callback toggled(bool);
     height: 52px;
-    background: root.selected ? #3f4f5f : area.has-hover ? #353535 : transparent;
+    background: (root.selecting ? root.game.ticked : root.selected) ? #3f4f5f : area.has-hover ? #353535 : transparent;
     border-radius: 4px;
     area := TouchArea {
-        clicked => { root.clicked(); }
+        property <bool> shift;
+        pointer-event(event) => { self.shift = event.modifiers.shift; }
+        clicked => {
+            if (root.selecting) {
+                root.toggled(self.shift);
+            } else {
+                root.clicked();
+            }
+        }
     }
     HorizontalLayout {
         padding-left: 8px;
         padding-right: 8px;
         spacing: 8px;
+        if root.selecting: VerticalLayout {
+            alignment: center;
+            TickBox { ticked: root.game.ticked; }
+        }
         VerticalLayout {
             alignment: center;
             spacing: 3px;

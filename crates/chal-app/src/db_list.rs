@@ -80,6 +80,7 @@ pub fn choose(window: &MainWindow, source: &str) {
         crate::game_list::reopen(window);
         return;
     }
+    crate::remove_games::set_selecting(window, false);
     window.set_list_source(source.into());
     window.set_selected_game(0);
     refresh(window);
@@ -101,6 +102,7 @@ pub fn refresh(window: &MainWindow) {
     let name = window.get_list_source().to_string();
     let Some(path) = databases::path_of(&name) else {
         window.set_games(ModelRc::default());
+        crate::remove_games::listed(window, &name);
         window.set_games_status(format!("{name} is not open.").into());
         return;
     };
@@ -131,9 +133,11 @@ pub fn refresh(window: &MainWindow) {
                     window.set_games_status(status.into());
                     let rows: Vec<GameRow> = games.iter().map(game_row).collect();
                     window.set_games(ModelRc::new(VecModel::from(rows)));
+                    crate::remove_games::listed(&window, &name);
                 }
                 Err(error) => {
                     window.set_games(ModelRc::default());
+                    crate::remove_games::listed(&window, &name);
                     window.set_games_status(format!("Could not search {name}: {error}").into());
                 }
             }

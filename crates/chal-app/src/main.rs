@@ -18,6 +18,7 @@ mod move_list;
 mod openings;
 mod pieces;
 mod players;
+mod remove_games;
 mod reports;
 mod review;
 mod settings;
@@ -181,6 +182,30 @@ fn main() -> Result<(), slint::PlatformError> {
     window.on_list_open(move || {
         if let Some(window) = weak.upgrade() {
             db_list::list_open(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_select_games(move |selecting| {
+        if let Some(window) = weak.upgrade() {
+            remove_games::set_selecting(&window, selecting);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_game_ticked(move |index, range| {
+        if let Some(window) = weak.upgrade() {
+            remove_games::row_clicked(&window, index, range);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_tick_all_games(move || {
+        if let Some(window) = weak.upgrade() {
+            remove_games::toggle_all(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_remove_games(move || {
+        if let Some(window) = weak.upgrade() {
+            remove_games::ask(&window);
         }
     });
     window.on_open_about(about::open);
