@@ -2,11 +2,23 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
-## Unreleased
+## 1.2.1
+
+Remove the games you no longer want from your databases.
 
 ### Database
 
 - **Remove games.** "Select games" on the Database page puts a tick box on every game: click to tick, Shift-click for a range, or tick all the games listed. "Remove" then asks in your system's own dialog before anything goes. Without ticking, Delete or Backspace removes the highlighted game, after the same question. Saved reviews go with their games, and a removed game can be imported again.
+
+### Downloads
+
+| System | File |
+| --- | --- |
+| Windows | `.msi` or `-setup.exe` (or the Microsoft Store, once listed) |
+| macOS (Apple Silicon) | `.dmg` or `.app.zip` |
+| Linux | `.deb` or `.AppImage` |
+
+The macOS build is not signed or notarized. On first launch, right-click Chal and choose Open, or run `xattr -cr /Applications/Chal.app`. Windows may show a SmartScreen warning for the same reason: choose More info, then Run anyway.
 
 ## 1.2.0
 
