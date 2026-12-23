@@ -9,7 +9,6 @@ use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel}
 use slint::{ComponentHandle, Model};
 
 use crate::databases;
-use crate::game_list::known;
 use crate::ui::{GameRow, MainWindow};
 
 const REMOVE: &str = "Remove";
@@ -32,9 +31,7 @@ pub fn listed(window: &MainWindow, name: &str) {
     window.set_ticked_games(0);
 }
 
-/// Starts or ends choosing games in the list.
-pub fn set_selecting(window: &MainWindow, selecting: bool) {
-    window.set_selecting_games(selecting);
+pub fn untick(window: &MainWindow) {
     tick_rows(window, |_, _| false);
     ANCHOR.with(|anchor| anchor.set(None));
 }
@@ -103,7 +100,7 @@ fn span(a: usize, b: usize) -> (usize, usize) {
     (a.min(b), a.max(b))
 }
 
-/// Asks, then removes the ticked games or, when not choosing games, the
+/// Asks, then removes the ticked games or, with none ticked, the
 /// highlighted one.
 pub fn ask(window: &MainWindow) {
     let name = window.get_list_source().to_string();
@@ -118,13 +115,13 @@ pub fn ask(window: &MainWindow) {
         window.set_sync_status("Games can be removed once the sync has finished.".into());
         return;
     }
-    let selecting = window.get_selecting_games();
+    let ticked = window.get_ticked_games() > 0;
     let highlighted = window.get_selected_game();
     let rows: Vec<GameRow> = window
         .get_games()
         .iter()
         .filter(|row| {
-            if selecting {
+            if ticked {
                 row.ticked
             } else {
                 row.number == highlighted
@@ -162,13 +159,22 @@ fn question(name: &str, rows: &[GameRow]) -> (String, String) {
             } else {
                 ""
             };
-            let mut details = game.details.to_string();
-            if known(&details) {
-                details.insert(0, '\n');
-            }
+            let moves = match game.moves.as_str() {
+                "1" => "1 move".to_owned(),
+                moves => format!("{moves} moves"),
+            };
+            let details: Vec<&str> = [game.date.as_str(), game.event.as_str(), &moves]
+                .into_iter()
+                .filter(|detail| !detail.is_empty())
+                .collect();
             (
                 format!("Remove this game from {name}?"),
-                format!("{} – {}{details}\n\n{GONE}{review}", game.white, game.black),
+                format!(
+                    "{} – {}\n{}\n\n{GONE}{review}",
+                    game.white,
+                    game.black,
+                    details.join(" · ")
+                ),
             )
         }
         _ => {
@@ -255,14 +261,29 @@ fn finish(window: &MainWindow, name: &str, ids: &[i64]) {
     crate::sync::forget_removed(name, ids);
     crate::refresh_side_lines(window);
     if window.get_list_source() == name {
-        set_selecting(window, false);
-        if ids.contains(&i64::from(window.get_selected_game())) {
-            window.set_selected_game(0);
-        }
+        let rows: Vec<i64> = window
+            .get_games()
+            .iter()
+            .map(|row| i64::from(row.number))
+            .collect();
+        let next = left_over(&rows, ids, i64::from(window.get_selected_game()));
+        window.set_selected_game(i32::try_from(next).unwrap_or(0));
     }
     databases::refresh_status(window);
     crate::db_list::refresh_if_showing(window, name);
-    crate::reports::refresh_if_open(window);
+    crate::reports::games_removed(window);
+}
+
+/// The game to highlight once `removed` are gone: `selected` if it stays,
+/// else the next one that does, else the last; 0 when none is left.
+fn left_over(rows: &[i64], removed: &[i64], selected: i64) -> i64 {
+    let stays = |id: &&i64| !removed.contains(*id);
+    let at = rows.iter().position(|&id| id == selected).unwrap_or(0);
+    let (before, after) = rows.split_at(at);
+    let next = after.iter().find(stays);
+    next.or_else(|| before.iter().rev().find(stays))
+        .copied()
+        .unwrap_or(0)
 }
 
 fn removed_text(name: &str, count: usize) -> String {
@@ -278,7 +299,8 @@ mod tests {
         GameRow {
             white: white.into(),
             black: "Friend".into(),
-            details: "2026.12.01 · 4 moves".into(),
+            date: "2026.12.01".into(),
+            moves: "4".into(),
             reviewed,
             ..GameRow::default()
         }
@@ -305,6 +327,16 @@ mod tests {
             detail,
             "This can't be undone. 2 of them have saved reviews, which go too."
         );
+    }
+
+    #[test]
+    fn the_highlight_moves_to_a_game_that_is_left() {
+        let rows = [4, 7, 9, 2];
+        assert_eq!(left_over(&rows, &[4], 7), 7);
+        assert_eq!(left_over(&rows, &[7, 9], 7), 2);
+        assert_eq!(left_over(&rows, &[2, 9], 2), 7);
+        assert_eq!(left_over(&rows, &rows, 7), 0);
+        assert_eq!(left_over(&[], &[7], 7), 0);
     }
 
     #[test]

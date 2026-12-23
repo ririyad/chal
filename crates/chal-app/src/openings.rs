@@ -1,122 +1,391 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The opening tree: the moves played from the board's position in My
-//! games (with the list's filters) beside the same moves in Masters.
-//! Clicking a move plays it, and the tree follows the board.
+//! The Openings page: the moves played from its board's position in My
+//! games beside the same moves in Masters, and the games that reach it. The
+//! board is the page's own, so looking around leaves the Game page alone.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
-use chal_core::Color;
-use chal_db::{Database, GameFilter, INDEXED_PLIES, MoveStats};
-use slint::{ComponentHandle, ModelRc, VecModel};
+use chal_core::{Color, Game, NodeId, Role};
+use chal_db::{Database, GameFilter, GameListing, INDEXED_PLIES, MoveStats, SortBy};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use crate::databases;
-use crate::ui::{MainWindow, OpeningRow};
+use crate::board_state::BoardState;
+use crate::board_view::{PieceLayer, promotion_colour, squares};
+use crate::people::{self, Person};
+use crate::ui::{MainWindow, OpeningGame, OpeningRow, OpeningScore, Openings, PathMove};
+use crate::{databases, db_list, sounds};
 
-/// The game list's source name while it shows the tree.
-pub const SOURCE: &str = "Openings";
+pub const PAGE: &str = "openings";
+const MY_GAMES: &str = "My games";
+const MASTERS: &str = "Masters";
 
 /// Most moves shown; rarer ones are left out.
 const ROWS: usize = 40;
+/// Most games listed under the moves; "Show in Database" lists the rest.
+const GAMES: usize = 200;
 
 thread_local! {
+    static BOARD: RefCell<BoardState> = RefCell::new(BoardState::default());
+    static PIECES: PieceLayer = PieceLayer::default();
+    /// The line on the board, also past the current move after going back.
+    static PATH: RefCell<Vec<NodeId>> = const { RefCell::new(Vec::new()) };
     /// Counts lookups, so a slow one that finishes late is dropped.
     static LOOKUP: Cell<u64> = const { Cell::new(0) };
-    /// The tree's moves, in row order, so a click can play the right one.
-    static MOVES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The moves listed, in row order, so a click can play the right one.
+    static MOVES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Wires the page's callbacks.
+pub fn connect(window: &MainWindow) {
+    let page = window.global::<Openings>();
+    let weak = window.as_weak();
+    page.on_square_pressed(move |index| {
+        if let (Some(window), Ok(index)) = (weak.upgrade(), usize::try_from(index)) {
+            update(&window, true, |board| board.press(index));
+        }
+    });
+    let weak = window.as_weak();
+    page.on_square_released(move |index| {
+        if let Some(window) = weak.upgrade() {
+            // A dragged piece is where it was dropped; no need to slide it.
+            update(&window, false, |board| {
+                board.release(usize::try_from(index).ok());
+            });
+        }
+    });
+    let weak = window.as_weak();
+    page.on_promotion_chosen(move |letter| {
+        if let Some(window) = weak.upgrade() {
+            let role: Option<Role> = crate::promotion_role(&letter);
+            update(&window, true, |board| board.promote(role));
+        }
+    });
+    let weak = window.as_weak();
+    page.on_step(move |kind| {
+        if let Some(window) = weak.upgrade() {
+            step(&window, &kind);
+        }
+    });
+    let weak = window.as_weak();
+    page.on_go_to(move |index| {
+        if let Some(window) = weak.upgrade() {
+            let node = usize::try_from(index)
+                .ok()
+                .and_then(|index| PATH.with(|path| path.borrow().get(index).copied()))
+                .unwrap_or(Game::ROOT);
+            update(&window, true, |board| board.go_to(node));
+        }
+    });
+    let weak = window.as_weak();
+    page.on_play(move |index| {
+        let san = usize::try_from(index)
+            .ok()
+            .and_then(|index| MOVES.with(|moves| moves.borrow().get(index).cloned()));
+        if let (Some(window), Some(san)) = (weak.upgrade(), san) {
+            update(&window, true, |board| board.play_san(&san));
+        }
+    });
+    let weak = window.as_weak();
+    page.on_open_game(move |id| {
+        if let Some(window) = weak.upgrade() {
+            open_game(&window, i64::from(id));
+        }
+    });
+    let weak = window.as_weak();
+    page.on_show_in_database(move || {
+        if let Some(window) = weak.upgrade() {
+            let zobrist = BOARD.with(|board| board.borrow().position().zobrist());
+            let person = people::current();
+            let colour = colour(&window, &person);
+            db_list::show_position(&window, zobrist, person, colour);
+        }
+    });
+    let weak = window.as_weak();
+    page.on_follow_game(move || {
+        if let Some(window) = weak.upgrade() {
+            follow_game(&window);
+        }
+    });
+    let weak = window.as_weak();
+    page.on_changed(move || {
+        if let Some(window) = weak.upgrade() {
+            refresh(&window);
+        }
+    });
+    page.set_pieces(PIECES.with(PieceLayer::model));
+    redraw(window, false);
 }
 
 pub fn showing(window: &MainWindow) -> bool {
-    window.get_list_source() == SOURCE
+    window.get_page() == PAGE
 }
 
-/// Looks the board's position up again if the tree is showing.
-pub fn position_changed(window: &MainWindow) {
-    if showing(window) {
+/// The page was opened: looks everything up again.
+pub fn opened(window: &MainWindow) {
+    let game_shown = crate::line_on_board().1 > 0;
+    window.global::<Openings>().set_can_follow_game(game_shown);
+    people::refresh(window, refresh);
+}
+
+/// Changes the page's board, then looks the new position up if it moved.
+fn update(window: &MainWindow, animate: bool, change: impl FnOnce(&mut BoardState)) {
+    let moved = BOARD.with(|board| {
+        let mut board = board.borrow_mut();
+        let (before, fen) = (board.current(), board.fen());
+        change(&mut board);
+        if let Some(san) = board.moved_san(before, &fen) {
+            sounds::play(sounds::Sound::for_san(san));
+        }
+        PATH.with(|path| extend(&mut path.borrow_mut(), board.game(), board.current()));
+        board.current() != before
+    });
+    redraw(window, animate || !moved);
+    if moved {
         refresh(window);
     }
 }
 
-/// Plays the move on row `index` of the tree.
-pub fn row_clicked(window: &MainWindow, index: i32) {
-    let san = MOVES.with(|moves| {
-        usize::try_from(index)
-            .ok()
-            .and_then(|i| moves.borrow().get(i).cloned())
+/// Keeps `path` while `current` is on it, so that the user can go forward
+/// again after going back; otherwise it becomes the line to `current`.
+fn extend(path: &mut Vec<NodeId>, game: &Game, current: NodeId) {
+    if current == Game::ROOT || path.contains(&current) {
+        return;
+    }
+    *path = std::iter::successors(Some(current), |&id| game.previous(id))
+        .take_while(|&id| id != Game::ROOT)
+        .collect();
+    path.reverse();
+}
+
+fn step(window: &MainWindow, kind: &str) {
+    let node = BOARD.with(|board| {
+        let current = board.borrow().current();
+        PATH.with(|path| {
+            let path = path.borrow();
+            let at = path.iter().position(|&id| id == current);
+            let index = match (kind, at) {
+                ("start", _) => None,
+                ("back", at) => at.and_then(|at| at.checked_sub(1)),
+                ("forward", None) => Some(0),
+                ("forward", Some(at)) => Some(at + 1),
+                _ => path.len().checked_sub(1),
+            };
+            index.map_or(Some(Game::ROOT), |index| path.get(index).copied())
+        })
     });
-    if let Some(san) = san {
-        crate::update_board(window, |state| state.play_san(&san));
+    if let Some(node) = node {
+        update(window, true, |board| board.go_to(node));
     }
 }
 
-/// Looks up the board's position in both databases on a worker thread.
+/// Puts the Game page's line, up to its current move, on this board.
+fn follow_game(window: &MainWindow) {
+    let (game, _) = crate::line_on_board();
+    let end = game.line_end(Game::ROOT);
+    let mut state = BoardState::with_game(game);
+    state.go_to(end);
+    BOARD.with(|board| {
+        PATH.with(|path| {
+            let mut path = path.borrow_mut();
+            path.clear();
+            extend(&mut path, state.game(), end);
+        });
+        *board.borrow_mut() = state;
+    });
+    redraw(window, true);
+    refresh(window);
+}
+
+fn redraw(window: &MainWindow, animate: bool) {
+    let page = window.global::<Openings>();
+    BOARD.with(|board| {
+        let board = board.borrow();
+        let squares = squares(&board);
+        PIECES.with(|pieces| pieces.show(&squares, animate));
+        page.set_squares(ModelRc::new(VecModel::from(squares)));
+        page.set_promotion_colour(promotion_colour(&board).into());
+        let path = PATH.with(|path| path_moves(board.game(), &path.borrow(), board.current()));
+        page.set_path(ModelRc::new(VecModel::from(path)));
+    });
+}
+
+/// "1. e4", "c5", "2. Nf3", with Black's first move as "1... c5" when the
+/// line starts there.
+fn path_moves(game: &Game, path: &[NodeId], current: NodeId) -> Vec<PathMove> {
+    let at = path.iter().position(|&id| id == current);
+    path.iter()
+        .enumerate()
+        .filter_map(|(index, &id)| {
+            let node = game.node(id);
+            let san = &node.played.as_ref()?.san;
+            let before = &game.node(node.parent?).position;
+            let number = before.fullmove_number();
+            let text = match before.side_to_move() {
+                Color::White => format!("{number}. {san}"),
+                Color::Black if index == 0 => format!("{number}... {san}"),
+                Color::Black => san.clone(),
+            };
+            Some(PathMove {
+                text: text.into(),
+                current: at == Some(index),
+                ahead: at.is_none_or(|at| index > at),
+            })
+        })
+        .collect()
+}
+
+/// The colour box, which only means something for one player.
+fn colour(window: &MainWindow, person: &Person) -> Option<Color> {
+    if person.is_everyone() {
+        return None;
+    }
+    match window.global::<Openings>().get_colour() {
+        1 => Some(Color::White),
+        2 => Some(Color::Black),
+        _ => None,
+    }
+}
+
+struct Found {
+    mine: Vec<MoveStats>,
+    masters: Vec<MoveStats>,
+    games: Vec<GameListing>,
+    total: u64,
+}
+
+/// Looks the board's position up in both databases on a worker thread.
 pub fn refresh(window: &MainWindow) {
-    let zobrist = crate::current_zobrist();
-    let side = crate::current_side();
+    if !showing(window) {
+        return;
+    }
+    let (zobrist, side) = BOARD.with(|board| {
+        let board = board.borrow();
+        (board.position().zobrist(), board.position().side_to_move())
+    });
+    let person = people::current();
     let filter = GameFilter {
-        position: None,
-        ..crate::db_list::filter_from(window)
+        names: person.names.clone(),
+        colour: colour(window, &person),
+        ..GameFilter::default()
     };
-    let filtered = filter != GameFilter::default();
-    let mine = databases::path_of("My games");
-    let masters = databases::path_of("Masters");
+    let mine = databases::path_of(MY_GAMES);
+    let masters = databases::path_of(MASTERS);
     let lookup = LOOKUP.with(|count| {
         count.set(count.get() + 1);
         count.get()
     });
-    window.set_games_status("Looking up the position…".into());
     let weak = window.as_weak();
     std::thread::spawn(move || {
-        let stats = |path: Option<std::path::PathBuf>, filter: &GameFilter| {
-            path.map_or(Ok(Vec::new()), |path| {
-                Database::open_another(&path).and_then(|db| db.opening_moves(zobrist, filter))
-            })
-        };
-        let found = stats(mine, &filter)
-            .and_then(|mine| Ok((mine, stats(masters, &GameFilter::default())?)));
+        let found = look_up(mine.as_deref(), masters.as_deref(), zobrist, &filter);
         let _ = weak.upgrade_in_event_loop(move |window| {
-            if LOOKUP.with(Cell::get) != lookup || !showing(&window) {
+            if LOOKUP.with(Cell::get) != lookup {
                 return;
             }
             match found {
-                Ok((mine, masters)) => show(&window, side, &mine, &masters, filtered),
+                Ok(found) => show(&window, side, &found, &person, filter.colour),
                 Err(error) => {
-                    window.set_opening_rows(ModelRc::default());
-                    window.set_games_status(format!("Could not read the tree: {error}").into());
+                    let page = window.global::<Openings>();
+                    page.set_rows(ModelRc::default());
+                    page.set_games(ModelRc::default());
+                    page.set_games_text("".into());
+                    page.set_status(format!("Could not read the moves: {error}").into());
                 }
             }
         });
     });
 }
 
-fn show(
-    window: &MainWindow,
-    side: Color,
-    mine: &[MoveStats],
-    masters: &[MoveStats],
-    filtered: bool,
-) {
-    let rows = merge(mine, masters);
+fn look_up(
+    mine: Option<&std::path::Path>,
+    masters: Option<&std::path::Path>,
+    zobrist: u64,
+    filter: &GameFilter,
+) -> Result<Found, chal_db::DbError> {
+    let mut found = Found {
+        mine: Vec::new(),
+        masters: Vec::new(),
+        games: Vec::new(),
+        total: 0,
+    };
+    if let Some(path) = mine {
+        let db = Database::open_another(path)?;
+        found.mine = db.opening_moves(zobrist, filter)?;
+        let reaching = GameFilter {
+            position: Some(zobrist),
+            ..filter.clone()
+        };
+        (found.games, found.total) = db.find_games(&reaching, SortBy::NEWEST, GAMES)?;
+    }
+    if let Some(path) = masters {
+        let db = Database::open_another(path)?;
+        found.masters = db.opening_moves(zobrist, &GameFilter::default())?;
+    }
+    Ok(found)
+}
+
+fn show(window: &MainWindow, side: Color, found: &Found, person: &Person, colour: Option<Color>) {
+    let page = window.global::<Openings>();
+    let rows = merge(&found.mine, &found.masters);
     MOVES.with(|moves| *moves.borrow_mut() = rows.iter().map(|(san, _, _)| san.clone()).collect());
-    let model: Vec<OpeningRow> = rows
+    page.set_status(if rows.is_empty() {
+        format!(
+            "No games go on from here. The page covers the first {INDEXED_PLIES} plies of each game."
+        )
+        .into()
+    } else {
+        SharedString::default()
+    });
+    let rows: Vec<OpeningRow> = rows
         .iter()
-        .map(|(san, mine, masters)| {
-            let [mine_white, mine_draw, mine_black] = shares(*mine);
-            let [masters_white, masters_draw, masters_black] = shares(*masters);
-            OpeningRow {
-                san: san.into(),
-                mine: column("Mine", *mine, side).into(),
-                mine_white,
-                mine_draw,
-                mine_black,
-                masters: column("Masters", *masters, side).into(),
-                masters_white,
-                masters_draw,
-                masters_black,
-            }
+        .map(|(san, mine, masters)| OpeningRow {
+            san: san.into(),
+            mine: score(*mine, side),
+            masters: score(*masters, side),
         })
         .collect();
-    window.set_games_status(status_text(side, rows.len(), filtered).into());
-    window.set_opening_rows(ModelRc::new(VecModel::from(model)));
+    page.set_rows(ModelRc::new(VecModel::from(rows)));
+    let games: Vec<OpeningGame> = found.games.iter().map(game_line).collect();
+    page.set_games(ModelRc::new(VecModel::from(games)));
+    page.set_games_text(games_text(found.total, person, colour).into());
+}
+
+fn game_line(game: &GameListing) -> OpeningGame {
+    let row = db_list::game_row(game, false);
+    OpeningGame {
+        number: row.number,
+        white: row.white,
+        black: row.black,
+        result: row.result,
+        date: row.date,
+    }
+}
+
+/// "12 of Carlsen's games with White reach this position".
+fn games_text(total: u64, person: &Person, colour: Option<Color>) -> String {
+    let side = match colour {
+        Some(Color::White) => " with White",
+        Some(Color::Black) => " with Black",
+        None => "",
+    };
+    let verb = if total == 1 { "reaches" } else { "reach" };
+    let count = match total {
+        0 => "None".to_owned(),
+        _ => databases::count_text(Some(total)),
+    };
+    format!("{count} of {}{side} {verb} this position", person.games())
+}
+
+/// Opens a listed game on the Game page where it reaches this position.
+fn open_game(window: &MainWindow, id: i64) {
+    let zobrist = BOARD.with(|board| board.borrow().position().zobrist());
+    crate::open_page(window, "game");
+    db_list::load_game_from(window, MY_GAMES, id, 0);
+    let game = crate::played_game();
+    let node = std::iter::successors(Some(Game::ROOT), |&id| game.next(id))
+        .find(|&id| game.node(id).position.zobrist() == zobrist);
+    if let Some(node) = node {
+        crate::update_board(window, |state| state.go_to(node));
+    }
 }
 
 type Row<'a> = (String, Option<&'a MoveStats>, Option<&'a MoveStats>);
@@ -144,12 +413,37 @@ fn merge<'a>(mine: &'a [MoveStats], masters: &'a [MoveStats]) -> Vec<Row<'a>> {
     rows
 }
 
-/// White wins, draws and Black wins as shares of the decided games, for
-/// the score bar; all zero when there are none.
-fn shares(stats: Option<&MoveStats>) -> [f32; 3] {
+/// A move's games, the score of the side that plays it, the rating of the
+/// players it was played against, and the bar.
+fn score(stats: Option<&MoveStats>, side: Color) -> OpeningScore {
     let Some(stats) = stats else {
-        return [0.0; 3];
+        return OpeningScore::default();
     };
+    let [white, draw, black] = shares(stats);
+    let mut detail = Vec::new();
+    if let Some(score) = stats.score(side) {
+        let name = match side {
+            Color::White => "White",
+            Color::Black => "Black",
+        };
+        detail.push(format!("{name} scores {score:.0}%"));
+    }
+    if let Some(elo) = stats.elo(side.other()) {
+        detail.push(format!("against {elo:.0}"));
+    }
+    let games = databases::count_text(Some(stats.games));
+    OpeningScore {
+        games: format!("{games} game{}", if stats.games == 1 { "" } else { "s" }).into(),
+        detail: detail.join(" ").into(),
+        white,
+        draw,
+        black,
+    }
+}
+
+/// White wins, draws and Black wins as shares of the decided games; all
+/// zero when there are none.
+fn shares(stats: &MoveStats) -> [f32; 3] {
     let decided = stats.white_wins + stats.draws + stats.black_wins;
     if decided == 0 {
         return [0.0; 3];
@@ -160,43 +454,6 @@ fn shares(stats: Option<&MoveStats>) -> [f32; 3] {
         share(stats.draws),
         share(stats.black_wins),
     ]
-}
-
-/// "Mine 12 · 58% · opp 1650": games, the score for the side to move, and
-/// the rating of the players they faced.
-fn column(name: &str, stats: Option<&MoveStats>, side: Color) -> String {
-    let Some(stats) = stats else {
-        return format!("{name} –");
-    };
-    let mut text = format!("{name} {}", stats.games);
-    if let Some(score) = stats.score(side) {
-        text.push_str(&format!(" · {score:.0}%"));
-    }
-    if let Some(elo) = stats.elo(side.other()) {
-        text.push_str(&format!(" · opp {elo:.0}"));
-    }
-    text
-}
-
-fn status_text(side: Color, rows: usize, filtered: bool) -> String {
-    let side = match side {
-        Color::White => "White",
-        Color::Black => "Black",
-    };
-    if rows == 0 {
-        return format!(
-            "No games reach this position. The tree covers the first {INDEXED_PLIES} plies \
-             of each game."
-        );
-    }
-    let mine = if filtered {
-        "My games (filtered)"
-    } else {
-        "My games"
-    };
-    format!(
-        "Moves from this position in {mine} and Masters. Scores are {side}'s. Click a move to play it."
-    )
 }
 
 #[cfg(test)]
@@ -227,15 +484,38 @@ mod tests {
     }
 
     #[test]
-    fn columns_read_plainly() {
-        let mine = stats("e4", 4, 3, Some(1650.4));
+    fn scores_read_plainly() {
+        let e4 = stats("e4", 1204, 903, Some(1650.4));
+        let white = score(Some(&e4), Color::White);
+        assert_eq!(white.games, "1,204 games");
+        assert_eq!(white.detail, "White scores 75% against 1650");
+        assert_eq!((white.white, white.draw, white.black), (0.75, 0.0, 0.25));
+        assert_eq!(score(Some(&e4), Color::Black).detail, "Black scores 25%");
+        assert_eq!(score(None, Color::White), OpeningScore::default());
         assert_eq!(
-            column("Mine", Some(&mine), Color::White),
-            "Mine 4 · 75% · opp 1650"
+            games_text(1, &Person::default(), None),
+            "1 of My games reaches this position"
         );
-        assert_eq!(column("Mine", Some(&mine), Color::Black), "Mine 4 · 25%");
-        assert_eq!(column("Masters", None, Color::White), "Masters –");
-        assert_eq!(shares(Some(&mine)), [0.75, 0.0, 0.25]);
-        assert_eq!(shares(None), [0.0; 3]);
+    }
+
+    #[test]
+    fn going_back_keeps_the_line_until_another_move_is_played() {
+        let mut board = BoardState::default();
+        let mut path = Vec::new();
+        for san in ["e4", "c5", "Nf3"] {
+            board.play_san(san);
+            extend(&mut path, board.game(), board.current());
+        }
+        board.step_back();
+        extend(&mut path, board.game(), board.current());
+        let moves = path_moves(board.game(), &path, board.current());
+        let texts: Vec<&str> = moves.iter().map(|m| m.text.as_str()).collect();
+        assert_eq!(texts, ["1. e4", "c5", "2. Nf3"]);
+        assert!(moves[1].current && moves[2].ahead && !moves[0].ahead);
+        board.play_san("d4");
+        extend(&mut path, board.game(), board.current());
+        let moves = path_moves(board.game(), &path, board.current());
+        assert_eq!(moves[2].text, "2. d4");
+        assert_eq!(moves.len(), 3);
     }
 }

@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The reports window: the error report and the style profile. Layout and
-// bindings only; Rust counts.
+// The Reports page: where a player's errors happen, with each one on a
+// small board, and how they play. Layout and bindings only; Rust counts and
+// fills `Reports`.
 
-import { Button, ListView } from "std-widgets.slint";
+import { ComboBox, ListView, ScrollView } from "std-widgets.slint";
+import { People } from "openings.slint";
+import { PreviewData, PreviewPanel } from "preview.slint";
 import { ReviewMarks } from "review.slint";
+import { Card, EmptyPage, PanelButton, Segments, Theme } from "widgets.slint";
 
 // One row of a count table, such as "Middlegame: 4 ?!, 2 ?, 1 ??".
 export struct ReportCount {
@@ -13,11 +17,21 @@ export struct ReportCount {
     blunders: int,
 }
 
+// Rows that are compared with each other.
+export struct ReportTable {
+    title: string,
+    rows: [ReportCount],
+    // The largest row's total, which fills the width.
+    most: int,
+}
+
 // One weak move: where it was and what went wrong.
 export struct ReportEntry {
-    title: string,
-    detail: string,
+    move: string,
     class: string,
+    players: string,
+    phase: string,
+    wrong: string,
 }
 
 // One measure of the style profile.
@@ -27,197 +41,343 @@ export struct StyleRow {
     reading: string,
 }
 
-component CountTable inherits VerticalLayout {
-    in property <string> title;
-    in property <[ReportCount]> rows;
-    spacing: 2px;
-    HorizontalLayout {
-        Text {
-            text: root.title;
-            font-weight: 600;
-            color: #f0f0f0;
-            horizontal-stretch: 1;
-        }
-        for mark in ["?!", "?", "??"]: Text {
-            text: mark;
-            width: 36px;
-            horizontal-alignment: right;
-            color: mark == "??" ? ReviewMarks.colour("blunder") : mark == "?" ? ReviewMarks.colour("mistake") : ReviewMarks.colour("inaccuracy");
-        }
+export global Reports {
+    // 0 errors, 1 style.
+    in-out property <int> mode;
+    // An index of the choices in "Games".
+    in-out property <int> amount;
+    in property <string> summary;
+    in property <ReportCount> totals;
+    in property <[ReportTable]> tables;
+    in property <[ReportEntry]> entries;
+    in property <int> selected: -1;
+    in property <PreviewData> preview;
+    in property <[StyleRow]> style-rows;
+    // Why there is nothing to show; empty when there is.
+    in property <string> nothing-title;
+    in property <string> nothing-text;
+    in property <string> nothing-action;
+    callback changed();
+    callback mode-changed();
+    callback entry-selected(int);
+    callback entry-opened(int);
+    callback open-database();
+}
+
+component BarTable inherits VerticalLayout {
+    in property <ReportTable> table;
+    spacing: 4px;
+    Text {
+        text: root.table.title;
+        color: Theme.muted;
+        font-size: 12px;
+        font-weight: 600;
     }
-    for row in root.rows: HorizontalLayout {
+    for row in root.table.rows: HorizontalLayout {
+        property <int> total: row.inaccuracies + row.mistakes + row.blunders;
+        height: 21px;
+        spacing: 8px;
         Text {
+            width: 172px;
             text: row.label;
-            color: #c8c8c8;
+            color: Theme.ink;
+            font-size: 13px;
+            vertical-alignment: center;
             overflow: elide;
-            horizontal-stretch: 1;
         }
-        for n in [row.inaccuracies, row.mistakes, row.blunders]: Text {
-            text: n;
-            width: 36px;
+        Rectangle {
+            horizontal-stretch: 1;
+            bar := Rectangle {
+                property <length> unit: root.table.most > 0 ? self.width / root.table.most : 0px;
+                y: (parent.height - self.height) / 2;
+                height: 10px;
+                border-radius: 2px;
+                clip: true;
+                Rectangle {
+                    x: 0;
+                    width: row.inaccuracies * bar.unit;
+                    background: ReviewMarks.colour("inaccuracy");
+                }
+                Rectangle {
+                    x: row.inaccuracies * bar.unit;
+                    width: row.mistakes * bar.unit;
+                    background: ReviewMarks.colour("mistake");
+                }
+                Rectangle {
+                    x: (row.inaccuracies + row.mistakes) * bar.unit;
+                    width: row.blunders * bar.unit;
+                    background: ReviewMarks.colour("blunder");
+                }
+            }
+        }
+        Text {
+            width: 32px;
+            text: total;
+            color: total > 0 ? Theme.ink : Theme.faint;
+            font-size: 13px;
             horizontal-alignment: right;
-            color: n > 0 ? #f0f0f0 : #707070;
+            vertical-alignment: center;
         }
     }
 }
 
-export component ReportWindow inherits Window {
-    title: "Chal: reports";
-    icon: @image-url("../icons/256x256.png");
-    preferred-width: 760px;
-    preferred-height: 640px;
-    background: #2b2b2b;
+component Total inherits VerticalLayout {
+    in property <int> count;
+    in property <string> label;
+    in property <string> class;
+    horizontal-stretch: 1;
+    Text {
+        text: root.count;
+        color: ReviewMarks.colour(root.class);
+        font-size: 28px;
+        font-weight: 700;
+        horizontal-alignment: center;
+    }
+    Text {
+        text: root.label;
+        color: Theme.muted;
+        font-size: 12px;
+        horizontal-alignment: center;
+    }
+}
 
-    // "errors" or "style".
-    in-out property <string> mode: "errors";
-    in property <string> heading;
-    in property <string> summary;
-    in property <[ReportCount]> phases;
-    in property <[ReportCount]> colours;
-    in property <[ReportCount]> clocks;
-    in property <[ReportCount]> tags;
-    in property <[ReportEntry]> entries;
-    in property <string> style-heading;
-    in property <string> style-summary;
-    in property <[StyleRow]> style-rows;
-    callback entry-clicked(int);
-    callback refresh();
+component EntryLine inherits Rectangle {
+    in property <ReportEntry> entry;
+    in property <bool> heading;
+    in property <bool> selected;
+    in property <bool> striped;
+    callback clicked();
+    callback opened();
+    property <length> free: root.width - 24px - 40px - 84px - 92px - 86px;
+    height: root.heading ? 32px : 30px;
+    background: root.heading ? Theme.raised : root.selected ? Theme.selected : area.has-hover ? Theme.row-hover : root.striped ? Theme.stripe : transparent;
+    area := TouchArea {
+        enabled: !root.heading;
+        clicked => { root.clicked(); }
+        double-clicked => { root.opened(); }
+    }
+    HorizontalLayout {
+        x: 0;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        for part in [
+            { text: root.entry.move, width: 84px, ink: Theme.ink, bold: true },
+            { text: root.entry.class == "" ? "Judged" : ReviewMarks.label(root.entry.class), width: 92px, ink: root.entry.class == "" ? Theme.soft : ReviewMarks.colour(root.entry.class), bold: false },
+            { text: root.entry.players, width: root.free * 0.45, ink: Theme.soft, bold: false },
+            { text: root.entry.phase, width: 86px, ink: Theme.muted, bold: false },
+            { text: root.entry.wrong, width: root.free * 0.55, ink: Theme.muted, bold: false },
+        ]: Text {
+            width: part.width;
+            text: part.text;
+            color: root.heading ? #c2c7cd : part.ink;
+            font-size: root.heading ? 12px : 13px;
+            font-weight: part.bold && !root.heading ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+export component ReportsPage inherits Rectangle {
+    // Gives the arrow keys back to the page after a click.
+    callback used();
+    // Keeps row `index` of the errors in view.
+    public function show-row(index: int) {
+        if (index >= 0) {
+            entries.ensure-row-visible(index, ScrollBehavior.instant);
+        }
+    }
 
     VerticalLayout {
-        padding: 16px;
+        x: 0;
+        padding: 12px;
         spacing: 12px;
         HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
-            Button {
-                text: "Errors";
-                checkable: true;
-                checked: root.mode == "errors";
-                clicked => { root.mode = "errors"; }
+            height: 34px;
+            spacing: 12px;
+            Segments {
+                labels: ["Errors", "Style"];
+                current <=> Reports.mode;
+                chosen => {
+                    Reports.mode-changed();
+                    root.used();
+                }
             }
-            Button {
-                text: "Style";
-                checkable: true;
-                checked: root.mode == "style";
-                clicked => { root.mode = "style"; }
+            Text {
+                text: "Player";
+                color: Theme.muted;
+                font-size: 13px;
+                vertical-alignment: center;
             }
-            Button {
-                text: "Count again";
-                clicked => { root.refresh(); }
+            ComboBox {
+                y: 1px;
+                width: 220px;
+                height: 32px;
+                model: People.names;
+                current-index <=> People.current;
+                selected => {
+                    People.chosen();
+                    root.used();
+                }
+            }
+            Text {
+                text: "Games";
+                color: Theme.muted;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+            ComboBox {
+                y: 1px;
+                width: 116px;
+                height: 32px;
+                model: ["Last 50", "Last 200", "All"];
+                current-index <=> Reports.amount;
+                selected => {
+                    Reports.changed();
+                    root.used();
+                }
+            }
+            Text {
+                text: Reports.summary;
+                color: Theme.muted;
+                font-size: 13px;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
             }
         }
-        if root.mode == "errors": HorizontalLayout {
-            spacing: 20px;
-            VerticalLayout {
-                width: 300px;
-                spacing: 12px;
-                Text {
-                    text: root.heading;
-                    font-size: 18px;
-                    font-weight: 700;
-                    color: #f0f0f0;
-                    wrap: word-wrap;
-                }
-                Text {
-                    text: root.summary;
-                    color: #a0a0a0;
-                    wrap: word-wrap;
-                }
-                CountTable {
-                    title: "By phase";
-                    rows: root.phases;
-                }
-                CountTable {
-                    title: "By colour";
-                    rows: root.colours;
-                }
-                if root.clocks.length > 0: CountTable {
-                    title: "By time left";
-                    rows: root.clocks;
-                }
-                CountTable {
-                    title: "What went wrong";
-                    rows: root.tags;
-                }
-                Rectangle { }
+
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 120px;
+            if Reports.nothing-title != "": EmptyPage {
+                width: 100%;
+                height: 100%;
+                title: Reports.nothing-title;
+                text: Reports.nothing-text;
+                action: Reports.nothing-action;
+                acted => { Reports.open-database(); }
             }
-            VerticalLayout {
-                spacing: 8px;
-                Text {
-                    text: "Every error (click to open it on the board)";
-                    font-weight: 600;
-                    color: #f0f0f0;
-                }
-                ListView {
-                    vertical-stretch: 1;
-                    for entry[index] in root.entries: Rectangle {
-                        height: 44px;
-                        background: area.has-hover ? #353535 : transparent;
-                        area := TouchArea {
-                            clicked => { root.entry-clicked(index); }
-                        }
-                        VerticalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            padding-top: 4px;
-                            padding-bottom: 4px;
-                            Text {
-                                text: entry.title + ReviewMarks.symbol(entry.class);
-                                color: ReviewMarks.colour(entry.class);
-                                font-weight: 600;
-                                overflow: elide;
+
+            errors := HorizontalLayout {
+                visible: Reports.nothing-title == "" && Reports.mode == 0;
+                width: 100%;
+                height: 100%;
+                spacing: 12px;
+                Card {
+                    width: 312px;
+                    ScrollView {
+                        x: 14px;
+                        y: 12px;
+                        width: parent.width - 18px;
+                        height: parent.height - 24px;
+                        content-width: self.visible-width;
+                        content-height: max(counts.preferred-height, self.visible-height);
+                        counts := VerticalLayout {
+                            width: parent.width - 10px;
+                            alignment: start;
+                            spacing: 14px;
+                            HorizontalLayout {
+                                Total {
+                                    count: Reports.totals.inaccuracies;
+                                    label: "Inaccuracies";
+                                    class: "inaccuracy";
+                                }
+                                Total {
+                                    count: Reports.totals.mistakes;
+                                    label: "Mistakes";
+                                    class: "mistake";
+                                }
+                                Total {
+                                    count: Reports.totals.blunders;
+                                    label: "Blunders";
+                                    class: "blunder";
+                                }
                             }
-                            Text {
-                                text: entry.detail;
-                                color: #a0a0a0;
-                                font-size: 11px;
-                                overflow: elide;
+                            for table in Reports.tables: BarTable {
+                                table: table;
                             }
                         }
                     }
                 }
+                Card {
+                    horizontal-stretch: 1;
+                    clip: true;
+                    VerticalLayout {
+                        EntryLine {
+                            heading: true;
+                            entry: { move: "Move", players: "Game", phase: "Phase", wrong: "What went wrong" };
+                        }
+                        entries := ListView {
+                            vertical-stretch: 1;
+                            for entry[index] in Reports.entries: EntryLine {
+                                entry: entry;
+                                striped: mod(index, 2) == 1;
+                                selected: Reports.selected == index;
+                                clicked => {
+                                    Reports.entry-selected(index);
+                                    root.used();
+                                }
+                                opened => { Reports.entry-opened(index); }
+                            }
+                        }
+                    }
+                }
+                if root.width >= 1000px: Card {
+                    width: 312px;
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 8px;
+                        PreviewPanel {
+                            vertical-stretch: 1;
+                            steps: false;
+                            data: Reports.preview;
+                            empty-text: "Choose an error to see it here.";
+                        }
+                        if Reports.preview.shown: PanelButton {
+                            text: "Open on the board";
+                            checked: true;
+                            clicked => { Reports.entry-opened(Reports.selected); }
+                        }
+                    }
+                }
             }
-        }
-        if root.mode == "style": VerticalLayout {
-            spacing: 12px;
-            Text {
-                text: root.style-heading;
-                font-size: 18px;
-                font-weight: 700;
-                color: #f0f0f0;
-                wrap: word-wrap;
-            }
-            Text {
-                text: root.style-summary;
-                color: #a0a0a0;
-                wrap: word-wrap;
-            }
-            ListView {
-                vertical-stretch: 1;
-                for row in root.style-rows: VerticalLayout {
-                    padding-top: 6px;
-                    padding-bottom: 6px;
-                    spacing: 2px;
-                    HorizontalLayout {
-                        spacing: 12px;
+
+            if Reports.nothing-title == "" && Reports.mode == 1: cards := ScrollView {
+                property <length> card-width: (self.visible-width - 24px) / 3;
+                width: 100%;
+                height: 100%;
+                content-width: self.visible-width;
+                content-height: ceil(Reports.style-rows.length / 3) * 162px;
+                for row[index] in Reports.style-rows: Card {
+                    x: mod(index, 3) * (cards.card-width + 12px);
+                    y: floor(index / 3) * 162px;
+                    width: cards.card-width;
+                    height: 150px;
+                    VerticalLayout {
+                        padding: 14px;
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        spacing: 6px;
+                        alignment: start;
                         Text {
                             text: row.name;
-                            width: 160px;
+                            color: Theme.muted;
+                            font-size: 12px;
                             font-weight: 600;
-                            color: #f0f0f0;
                         }
                         Text {
                             text: row.value;
-                            color: #e0e0e0;
+                            color: Theme.ink;
+                            font-size: 18px;
+                            font-weight: 700;
                             wrap: word-wrap;
-                            horizontal-stretch: 1;
                         }
-                    }
-                    HorizontalLayout {
-                        padding-left: 172px;
                         Text {
                             text: row.reading;
-                            color: #a0a0a0;
+                            color: Theme.muted;
+                            font-size: 13px;
                             wrap: word-wrap;
                         }
                     }

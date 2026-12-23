@@ -2,8 +2,8 @@
 // The About window: what Chal is, its licence and credits, and a Licenses
 // page listing every library built into it with its licence text.
 
-import { ListView, LineEdit, TextEdit } from "std-widgets.slint";
-import { PanelButton } from "database.slint";
+import { ListView, LineEdit, Palette, TextEdit } from "std-widgets.slint";
+import { PanelButton, Theme } from "widgets.slint";
 
 export struct LicenseRow {
     name: string,
@@ -17,12 +17,12 @@ component Credit inherits VerticalLayout {
     spacing: 2px;
     Text {
         text: root.title;
-        color: #f0f0f0;
+        color: Theme.ink;
         font-weight: 600;
     }
     Text {
         text: root.body;
-        color: #a8a8a8;
+        color: Theme.muted;
         wrap: word-wrap;
     }
 }
@@ -32,7 +32,7 @@ component LicenseRowView inherits Rectangle {
     in property <bool> selected;
     callback clicked();
     height: 30px;
-    background: root.selected ? #2f6fb2 : area.has-hover ? #383838 : transparent;
+    background: root.selected ? Theme.accent : area.has-hover ? Theme.raised : transparent;
     border-radius: 4px;
     area := TouchArea {
         clicked => { root.clicked(); }
@@ -43,20 +43,20 @@ component LicenseRowView inherits Rectangle {
         spacing: 8px;
         Text {
             text: root.item.name;
-            color: #f0f0f0;
+            color: Theme.ink;
             vertical-alignment: center;
             overflow: elide;
             horizontal-stretch: 1;
         }
         Text {
             text: root.item.version;
-            color: #a0a0a0;
+            color: Theme.muted;
             vertical-alignment: center;
             width: 64px;
         }
         Text {
             text: root.item.license;
-            color: #a0a0a0;
+            color: Theme.muted;
             vertical-alignment: center;
             overflow: elide;
             width: 150px;
@@ -69,7 +69,9 @@ export component AboutWindow inherits Window {
     icon: @image-url("../icons/256x256.png");
     preferred-width: 760px;
     preferred-height: 600px;
-    background: #2b2b2b;
+    background: Theme.page;
+    // The ready-made controls must be dark too, whatever the system prefers.
+    init => { Palette.color-scheme = ColorScheme.dark; }
 
     // "about" or "licenses".
     in-out property <string> mode: "about";
@@ -116,11 +118,11 @@ export component AboutWindow inherits Window {
                     text: "Chal " + root.version;
                     font-size: 26px;
                     font-weight: 700;
-                    color: #f0f0f0;
+                    color: Theme.ink;
                 }
                 Text {
                     text: "A free and open-source chess database and analysis app. Chal (চাল) is Bangla for \"a chess move\".";
-                    color: #d0d0d0;
+                    color: Theme.soft;
                     wrap: word-wrap;
                 }
                 Credit {

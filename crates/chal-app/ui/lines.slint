@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The user's own moves: the bar under the move list, and what to export.
 
-import { TickBox } from "database.slint";
-import { ToolButton } from "game.slint";
+import { Card, PanelButton, Theme, TickBox } from "widgets.slint";
 
 // Whether the moves added on the board are kept, and what can be done with
 // them. Always the same height, so the move list keeps its place.
-export component LineBar inherits Rectangle {
+export component LineBar inherits Card {
     in property <string> status;
     in property <bool> can-delete;
     in property <bool> can-undo;
@@ -16,40 +15,36 @@ export component LineBar inherits Rectangle {
     callback undo();
     callback save();
     callback export();
-    height: 68px;
-    background: #262626;
-    border-radius: 8px;
-    border-width: 1px;
-    border-color: #313131;
+    height: 72px;
     VerticalLayout {
         padding: 7px;
         spacing: 5px;
         Text {
             height: 18px;
             text: root.status;
-            color: #b4b4b4;
+            color: Theme.soft;
             font-size: 12px;
             overflow: elide;
             vertical-alignment: center;
         }
         HorizontalLayout {
             spacing: 6px;
-            if root.can-delete && !root.can-undo: ToolButton {
+            if root.can-delete && !root.can-undo: PanelButton {
                 // Three buttons only fit with short names.
                 text: root.can-save ? "Delete" : "Delete from here";
                 clicked => { root.delete(); }
             }
-            if root.can-undo: ToolButton {
+            if root.can-undo: PanelButton {
                 text: "Undo";
                 clicked => { root.undo(); }
             }
-            if root.can-save: ToolButton {
+            if root.can-save: PanelButton {
                 text: "Save game";
-                active: true;
+                checked: true;
                 clicked => { root.save(); }
             }
             Rectangle { horizontal-stretch: 1; }
-            ToolButton {
+            PanelButton {
                 text: "Export…";
                 enabled: root.can-export;
                 clicked => { root.export(); }
@@ -71,7 +66,7 @@ component TickRow inherits TouchArea {
         }
         Text {
             text: root.text;
-            color: #f0f0f0;
+            color: Theme.ink;
             vertical-alignment: center;
         }
     }
@@ -93,10 +88,10 @@ export component ExportDialog inherits Rectangle {
     Rectangle {
         width: 400px;
         height: content.preferred-height;
-        background: #2a2a2a;
+        background: Theme.card;
         border-radius: 10px;
         border-width: 1px;
-        border-color: #444444;
+        border-color: Theme.edge;
         content := VerticalLayout {
             padding: 18px;
             spacing: 12px;
@@ -104,11 +99,11 @@ export component ExportDialog inherits Rectangle {
                 text: root.title;
                 font-size: 17px;
                 font-weight: 700;
-                color: #f0f0f0;
+                color: Theme.ink;
             }
             Text {
                 text: "The moves always go in. Also include:";
-                color: #b4b4b4;
+                color: Theme.soft;
             }
             TickRow {
                 text: "Side lines";
@@ -125,13 +120,13 @@ export component ExportDialog inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: end;
-                ToolButton {
+                PanelButton {
                     text: "Cancel";
                     clicked => { root.cancelled(); }
                 }
-                ToolButton {
+                PanelButton {
                     text: "Save file…";
-                    active: true;
+                    checked: true;
                     clicked => { root.chosen(); }
                 }
             }

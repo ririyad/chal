@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Pieces of the game view: chips, player bars beside the board, the engine
-// card, the move list's rows and the navigation buttons. Layout and
-// bindings only.
+// Pieces of the game view: player bars beside the board, the engine card,
+// the move list's rows and the navigation buttons. Layout and bindings only.
 
 import { ReviewMarks } from "review.slint";
+import { Card, Chip, Disc, PanelButton, Switch, Theme } from "widgets.slint";
 
 // A player as the bars show them.
 export struct PlayerInfo {
@@ -45,33 +45,6 @@ export struct MoveToken {
     class: string,
 }
 
-// A small solid label, vertically centred in the space it is given.
-export component Chip inherits Rectangle {
-    in property <string> text;
-    in property <color> text-color: #d4d4d4;
-    in property <color> fill: #303030;
-    in property <color> edge: #3e3e3e;
-    in property <int> weight: 500;
-    in property <length> size: 12px;
-    in property <length> chip-height: 24px;
-    min-width: label.preferred-width + 16px;
-    max-width: self.min-width;
-    Rectangle {
-        y: (parent.height - self.height) / 2;
-        height: root.chip-height;
-        border-radius: 5px;
-        background: root.fill;
-        border-width: 1px;
-        border-color: root.edge;
-        label := Text {
-            text: root.text;
-            color: root.text-color;
-            font-size: root.size;
-            font-weight: root.weight;
-        }
-    }
-}
-
 // A player's name with chips for rating, accuracy, material lead and
 // whose turn it is, and their score from the result.
 export component PlayerBar inherits Rectangle {
@@ -84,8 +57,10 @@ export component PlayerBar inherits Rectangle {
     in property <int> lead;
     // "To move", "In check", "Checkmated" or "Stalemate", for the side to move.
     in property <string> state;
+    // A small board: the name needs the room more than the accuracy does.
+    in property <bool> narrow;
     height: 34px;
-    background: #262626;
+    background: Theme.card;
     border-radius: 6px;
 
     // Marks whose turn it is.
@@ -98,22 +73,15 @@ export component PlayerBar inherits Rectangle {
         padding-left: 12px;
         padding-right: 4px;
         spacing: 8px;
-        Rectangle {
-            width: 14px;
-            Rectangle {
-                y: (parent.height - self.height) / 2;
-                height: 14px;
-                border-radius: 7px;
-                background: root.white ? #f4f4f4 : #121212;
-                border-width: 1px;
-                border-color: #8a8a8a;
-            }
+        Disc {
+            white: root.white;
+            size: 14px;
         }
         Text {
             text: root.player.name;
             font-size: 14px;
             font-weight: 600;
-            color: #f0f0f0;
+            color: Theme.ink;
             vertical-alignment: center;
             overflow: elide;
             horizontal-stretch: 0;
@@ -122,7 +90,7 @@ export component PlayerBar inherits Rectangle {
             text: root.player.rating;
             chip-height: 22px;
         }
-        if root.accuracy != "": Chip {
+        if root.accuracy != "" && !root.narrow: Chip {
             text: "Accuracy " + root.accuracy;
             chip-height: 22px;
         }
@@ -149,7 +117,7 @@ export component PlayerBar inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 height: 26px;
                 border-radius: 5px;
-                background: root.player.score == "1" ? #2f7d46 : #3d3d3d;
+                background: root.player.score == "1" ? #2f7d46 : Theme.hover;
                 Text {
                     text: root.player.score;
                     font-size: 14px;
@@ -161,89 +129,54 @@ export component PlayerBar inherits Rectangle {
     }
 }
 
-// A button with a label, solid blue while `active`.
-export component ToolButton inherits Rectangle {
-    in property <string> text;
-    in property <bool> active;
-    in property <bool> enabled: true;
-    callback clicked();
-    min-width: label.preferred-width + 24px;
-    height: 30px;
-    border-radius: 6px;
-    background: root.active ? (area.has-hover ? #3a7cc6 : #2f6db5)
-        : !root.enabled ? #262626
-        : area.pressed ? #303030 : area.has-hover ? #3a3a3a : #2c2c2c;
-    border-width: 1px;
-    border-color: root.active ? #2f6db5 : #3c3c3c;
-    area := TouchArea {
-        enabled: root.enabled;
-        clicked => { root.clicked(); }
-    }
-    label := Text {
-        text: root.text;
-        color: root.enabled ? #f0f0f0 : #808080;
-        font-size: 13px;
-        font-weight: root.active ? 600 : 500;
-    }
-}
-
-// Live analysis: the Analyse/Stop button, depth, eval and the engine's
-// lines. Its height doesn't depend on the engine's output.
-export component EngineCard inherits Rectangle {
+// Live analysis: the switch, and while it is on the eval, depth and the
+// engine's lines. Its height doesn't depend on the engine's output.
+export component EngineCard inherits Card {
     in property <bool> analysing;
     in property <string> eval-text;
+    // How deep the search is, or why it stopped or could not start.
     in property <string> depth;
     in property <[AnalysisLine]> lines;
-    // How many line rows live analysis shows.
-    in property <int> rows: 3;
-    in property <string> engine-status;
     in property <bool> engine-missing;
     in property <bool> engine-downloading;
     callback toggle();
     callback download();
-    background: #262626;
-    border-radius: 8px;
-    border-width: 1px;
-    border-color: #313131;
 
     VerticalLayout {
-        padding: 10px;
+        padding: 9px;
         padding-left: 12px;
         padding-right: 12px;
-        spacing: 6px;
+        spacing: 7px;
         HorizontalLayout {
             height: 32px;
-            spacing: 8px;
-            ToolButton {
-                y: 1px;
-                text: root.analysing ? "■  Stop" : "▶  Analyse";
-                active: root.analysing;
-                clicked => { root.toggle(); }
+            spacing: 10px;
+            Switch {
+                y: 3px;
+                height: 26px;
+                text: root.width < 285px ? "Analysis" : "Live analysis";
+                on: root.analysing;
+                enabled: !root.engine-missing && !root.engine-downloading;
+                toggled => { root.toggle(); }
             }
-            if root.analysing && root.depth != "": Chip {
-                text: root.depth;
-            }
-            if !root.analysing: Text {
-                // Why analysis stopped or could not start, if it did.
-                text: root.depth != "" ? root.depth : root.engine-status;
-                color: root.depth != "" ? #e8913a : #9a9a9a;
+            Text {
+                text: root.depth != "" ? root.depth : root.engine-missing || root.engine-downloading ? "" : "Space";
+                color: !root.analysing && root.depth != "" ? Theme.warning : Theme.muted;
                 font-size: 12px;
                 vertical-alignment: center;
+                horizontal-alignment: right;
                 overflow: elide;
                 horizontal-stretch: 1;
             }
-            if root.analysing: Rectangle {
-                horizontal-stretch: 1;
-            }
             if root.analysing: Text {
+                width: 64px;
                 text: root.eval-text;
                 font-size: 20px;
                 font-weight: 700;
-                color: #f4f4f4;
+                color: Theme.ink;
                 vertical-alignment: center;
+                horizontal-alignment: right;
             }
-            if !root.analysing && (root.engine-missing || root.engine-downloading): ToolButton {
-                y: 1px;
+            if root.engine-missing || root.engine-downloading: PanelButton {
                 text: root.engine-downloading ? "Downloading…" : "Download Stockfish";
                 enabled: !root.engine-downloading;
                 clicked => { root.download(); }
@@ -257,34 +190,24 @@ export component EngineCard inherits Rectangle {
                 Rectangle {
                     width: 54px;
                     border-radius: 4px;
-                    background: line.score == "" ? #2e2e2e : line.black-ahead ? #151515 : #e9e9e9;
+                    background: line.score == "" ? Theme.raised : line.black-ahead ? #101214 : #eceef0;
                     border-width: 1px;
-                    border-color: line.score == "" ? #3a3a3a : line.black-ahead ? #4a4a4a : #e9e9e9;
+                    border-color: line.score == "" ? Theme.line : line.black-ahead ? #4a5057 : #eceef0;
                     Text {
                         text: line.score;
                         font-size: 12px;
                         font-weight: 700;
-                        color: line.black-ahead ? #f0f0f0 : #1b1b1b;
+                        color: line.black-ahead ? Theme.ink : #15171a;
                     }
                 }
                 Text {
                     text: line.moves;
-                    color: #d2d2d2;
+                    color: Theme.soft;
                     font-size: 13px;
                     vertical-alignment: center;
                     overflow: elide;
                     horizontal-stretch: 1;
                 }
-            }
-        }
-        if !root.analysing: Rectangle {
-            height: root.rows * 24px + (root.rows - 1) * 4px;
-            border-radius: 4px;
-            background: #232323;
-            Text {
-                text: "Press Analyse or Space for live analysis.";
-                color: #8f8f8f;
-                font-size: 12px;
             }
         }
     }
@@ -293,10 +216,12 @@ export component EngineCard inherits Rectangle {
 // One move in the move list, coloured by its review verdict.
 component MoveCell inherits Rectangle {
     in property <MoveToken> token;
+    // No room for the evaluation.
+    in property <bool> narrow;
     callback clicked(int);
     height: 26px;
     border-radius: 5px;
-    background: root.token.current ? #3f6489 : root.token.node >= 0 && area.has-hover ? #353535 : transparent;
+    background: root.token.current ? Theme.accent : root.token.node >= 0 && area.has-hover ? Theme.row-hover : transparent;
     area := TouchArea {
         enabled: root.token.node >= 0;
         clicked => { root.clicked(root.token.node); }
@@ -312,13 +237,13 @@ component MoveCell inherits Rectangle {
             vertical-alignment: center;
             color: root.token.current ? #ffffff
                 : root.token.class != "" && root.token.class != "good" ? ReviewMarks.colour(root.token.class)
-                : root.token.node < 0 ? #808080 : #f0f0f0;
+                : root.token.node < 0 ? Theme.faint : Theme.ink;
             horizontal-stretch: 0;
         }
         Text {
-            text: root.token.eval;
+            text: root.narrow ? "" : root.token.eval;
             font-size: 11px;
-            color: root.token.current ? #dbe8f6 : #8f8f8f;
+            color: root.token.current ? #dbe8f6 : Theme.muted;
             vertical-alignment: center;
             horizontal-alignment: right;
             horizontal-stretch: 1;
@@ -330,9 +255,10 @@ component MoveCell inherits Rectangle {
 export component MoveRow inherits Rectangle {
     in property <[MoveToken]> tokens;
     in property <bool> shaded;
+    in property <bool> narrow;
     callback clicked(int);
     height: 30px;
-    background: root.shaded ? #282828 : transparent;
+    background: root.shaded ? Theme.stripe : transparent;
     HorizontalLayout {
         padding-left: 4px;
         padding-right: 4px;
@@ -342,13 +268,14 @@ export component MoveRow inherits Rectangle {
             if index == 0: Text {
                 x: 4px;
                 text: token.text;
-                color: #808080;
+                color: Theme.faint;
                 font-size: 13px;
                 vertical-alignment: center;
             }
             if index > 0: MoveCell {
                 y: 2px;
                 token: token;
+                narrow: root.narrow;
                 clicked(node) => { root.clicked(node); }
             }
         }
@@ -360,11 +287,11 @@ export component MoveRow inherits Rectangle {
 export component NavButton inherits Rectangle {
     in property <string> kind;
     callback clicked();
-    height: 40px;
+    preferred-height: 40px;
     border-radius: 6px;
-    background: area.pressed ? #262626 : area.has-hover ? #3a3a3a : #2c2c2c;
+    background: area.pressed ? Theme.card : area.has-hover ? Theme.hover : Theme.raised;
     border-width: 1px;
-    border-color: #3c3c3c;
+    border-color: Theme.edge;
     area := TouchArea {
         clicked => { root.clicked(); }
     }
@@ -374,25 +301,25 @@ export component NavButton inherits Rectangle {
         if root.kind == "start": Path {
             viewbox-width: 16;
             viewbox-height: 14;
-            fill: #f0f0f0;
+            fill: Theme.ink;
             commands: "M 0 0 L 2.5 0 L 2.5 14 L 0 14 Z M 16 0 L 16 14 L 4 7 Z";
         }
         if root.kind == "back": Path {
             viewbox-width: 16;
             viewbox-height: 14;
-            fill: #f0f0f0;
+            fill: Theme.ink;
             commands: "M 13 0 L 13 14 L 3 7 Z";
         }
         if root.kind == "forward": Path {
             viewbox-width: 16;
             viewbox-height: 14;
-            fill: #f0f0f0;
+            fill: Theme.ink;
             commands: "M 3 0 L 3 14 L 13 7 Z";
         }
         if root.kind == "end": Path {
             viewbox-width: 16;
             viewbox-height: 14;
-            fill: #f0f0f0;
+            fill: Theme.ink;
             commands: "M 0 0 L 12 7 L 0 14 Z M 13.5 0 L 16 0 L 16 14 L 13.5 14 Z";
         }
     }
@@ -401,7 +328,7 @@ export component NavButton inherits Rectangle {
         height: 18px;
         viewbox-width: 24;
         viewbox-height: 24;
-        stroke: #e6e6e6;
+        stroke: Theme.ink;
         stroke-width: 2px;
         commands: "M 7 20 L 7 4 M 3 8 L 7 4 L 11 8 M 17 4 L 17 20 M 13 16 L 17 20 L 21 16";
     }
@@ -410,7 +337,7 @@ export component NavButton inherits Rectangle {
         height: 18px;
         viewbox-width: 24;
         viewbox-height: 24;
-        stroke: #e6e6e6;
+        stroke: Theme.ink;
         stroke-width: 2px;
         commands: "M 6 4 L 18 4 Q 20 4 20 6 L 20 18 Q 20 20 18 20 L 6 20 Q 4 20 4 18 L 4 6 Q 4 4 6 4 Z M 12 8 L 12 16 M 8 12 L 16 12";
     }

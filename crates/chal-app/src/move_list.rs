@@ -26,9 +26,10 @@ pub struct Token {
     pub eval: Option<Eval>,
 }
 
+/// The rows for `game`. A comment before the first move is not among them:
+/// the explanation card shows it at the start position.
 pub fn lines(game: &Game) -> Vec<Line> {
     let mut out = Vec::new();
-    push_comment(&mut out, 0, &game.node(Game::ROOT).comment);
     emit_line(game, Game::ROOT, None, 0, &mut out);
     out
 }

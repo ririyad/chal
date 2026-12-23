@@ -18,6 +18,7 @@ use std::rc::Rc;
 
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
 
+use crate::board_state::BoardState;
 use crate::settings::Settings;
 use crate::ui::{GraphMark, MainWindow, ReviewRow};
 
@@ -179,10 +180,15 @@ fn move_accuracy(node: NodeId) -> Option<f64> {
     JUDGED.with(|judged| judged.borrow().get(&node).map(|&(_, accuracy)| accuracy))
 }
 
-/// Starts a review, or cancels the one running.
+/// Starts a review, or stops the one running.
 pub fn toggle(window: &MainWindow) {
     if RUNNING.with(Cell::get).is_some() {
-        cancel(window);
+        clear(window);
+        // An earlier review of this game is still there.
+        if let Some((name, id)) = source() {
+            open_stored(window, &name, id);
+        }
+        window.set_review_status("Review stopped.".into());
         return;
     }
     let Some(path) = crate::engine_setup::engine_path() else {
@@ -204,6 +210,7 @@ pub fn toggle(window: &MainWindow) {
     RUNNING.with(|running| running.set(Some(run.id)));
     CANCEL.with(|cancel| *cancel.borrow_mut() = Some(Arc::clone(&run.cancel)));
     window.set_reviewing(true);
+    window.set_review_progress(0.0);
     window.set_review_status("Starting the engine…".into());
 
     let weak = window.as_weak();
@@ -227,9 +234,17 @@ pub fn toggle(window: &MainWindow) {
     });
 }
 
-/// Stops a running review and forgets the last one's judgements, because
-/// the board is about to show a different game.
-pub fn cancel(window: &MainWindow) {
+/// Forgets the review, because the board is about to show another game.
+/// One that is still running stops.
+pub fn leave(window: &MainWindow) {
+    if clear(window) {
+        window.set_review_status("The other game's review was stopped.".into());
+    }
+}
+
+/// Stops a running review and forgets the last one's judgements. True if
+/// one was running.
+fn clear(window: &MainWindow) -> bool {
     JUDGED.with(|judged| judged.borrow_mut().clear());
     EXPLAINED.with(|explained| explained.borrow_mut().clear());
     REVIEWED.with(|reviewed| reviewed.borrow_mut().take());
@@ -243,10 +258,8 @@ pub fn cancel(window: &MainWindow) {
     if let Some(flag) = CANCEL.with(|cancel| cancel.borrow_mut().take()) {
         flag.store(true, Ordering::Relaxed);
     }
-    if RUNNING.with(|running| running.take()).is_some() {
-        window.set_review_status("Review cancelled.".into());
-    }
     window.set_reviewing(false);
+    RUNNING.with(|running| running.take()).is_some()
 }
 
 fn is_current(id: u64) -> bool {
@@ -256,7 +269,8 @@ fn is_current(id: u64) -> bool {
 fn show_progress(weak: &Weak<MainWindow>, id: u64, done: usize, total: usize) {
     let _ = weak.upgrade_in_event_loop(move |window| {
         if is_current(id) {
-            window.set_review_status(format!("Reviewing… {done} of {total} positions").into());
+            window.set_review_status(format!("{done} of {total} positions").into());
+            window.set_review_progress(done as f32 / total.max(1) as f32);
         }
     });
 }
@@ -283,6 +297,10 @@ fn finish(
                 show_review(&window, &game, &review);
                 if let Some(saved) = save(&game, &review, &engine_id) {
                     window.set_review_status(saved.into());
+                    // The list marks the game as reviewed.
+                    if let Some((name, _)) = source() {
+                        crate::db_list::refresh_if_showing(&window, &name);
+                    }
                 } else {
                     FINISHED.with(|f| *f.borrow_mut() = Some((review, engine_id)));
                 }
@@ -359,6 +377,25 @@ fn show_graph(window: &MainWindow, review: &GameReview, judgements: &[MoveJudgem
     });
 }
 
+/// Says how long a review of the board's game can take.
+pub fn show_offer(window: &MainWindow, state: &BoardState) {
+    let ms = crate::settings_page::review_ms(window);
+    window.set_review_offer(offer_text(state.played_plies(), ms).into());
+}
+
+/// "Takes up to 2 minutes." The engine often reaches its depth sooner.
+fn offer_text(plies: usize, ms: u32) -> String {
+    let positions = u64::try_from(plies).unwrap_or(u64::MAX).saturating_add(1);
+    let seconds = positions.saturating_mul(u64::from(ms)).div_ceil(1000);
+    if seconds <= 60 {
+        return "Takes up to a minute.".to_owned();
+    }
+    match seconds.div_ceil(60) {
+        minutes @ ..=99 => format!("Takes up to {minutes} minutes."),
+        minutes => format!("Takes up to {} hours.", minutes.div_ceil(60)),
+    }
+}
+
 /// Points the graph, the judgement label and the engine line at `node`.
 pub fn show(window: &MainWindow, node: NodeId) {
     let (index, line) = REVIEWED.with(|reviewed| {
@@ -391,7 +428,7 @@ pub fn node_at(index: usize) -> Option<NodeId> {
 }
 
 /// "84.2", or "–" for a side that made no moves.
-fn accuracy_text(summary: &Summary) -> String {
+pub fn accuracy_text(summary: &Summary) -> String {
     summary
         .accuracy
         .map_or_else(|| "–".to_owned(), |a| format!("{a:.1}"))
@@ -447,6 +484,13 @@ mod tests {
             accuracy,
             best_move: None,
         }
+    }
+
+    #[test]
+    fn the_offer_says_how_long_it_can_take() {
+        assert_eq!(offer_text(40, 1000), "Takes up to a minute.");
+        assert_eq!(offer_text(80, 1000), "Takes up to 2 minutes.");
+        assert_eq!(offer_text(300, 10_000), "Takes up to 51 minutes.");
     }
 
     #[test]

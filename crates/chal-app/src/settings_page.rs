@@ -31,6 +31,11 @@ pub fn changed(window: &MainWindow) {
     }
 }
 
+/// How long a review may take for each position, in milliseconds.
+pub fn review_ms(window: &MainWindow) -> u32 {
+    pick(&REVIEW_TIMES, window.get_setting_time(), 1000)
+}
+
 fn fill(window: &MainWindow, settings: &Settings) {
     window.set_setting_threads(to_int(settings.threads));
     window.set_setting_hash(index_of(&HASH_SIZES, settings.hash_mb));

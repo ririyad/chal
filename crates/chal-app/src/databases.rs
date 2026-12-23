@@ -84,7 +84,7 @@ pub fn with_database<T>(name: &str, read: impl FnOnce(&Database) -> T) -> Option
 }
 
 /// The database an import goes to: the one listed, or My games while a
-/// PGN file is listed. Keep in step with the button text in `app.slint`.
+/// PGN file is listed. Keep in step with the button text in `database.slint`.
 fn import_target(list_source: &str) -> &'static str {
     match list_source {
         "Masters" => "Masters",
@@ -201,6 +201,8 @@ pub fn refresh_status(window: &MainWindow) {
     };
     window.set_my_games_count(count("My games").into());
     window.set_masters_count(count("Masters").into());
+    let games = with_database("My games", |db| db.game_count().ok()).flatten();
+    window.set_my_games_empty(games == Some(0));
 }
 
 /// How far an import is, 0 to 1 by bytes read; full while the index is
