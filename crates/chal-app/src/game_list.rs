@@ -126,6 +126,7 @@ fn game_row(game: &GameSummary) -> GameRow {
         result: &game.result,
         details: details_text(game),
         reviewed: false,
+        is_new: false,
     }
     .row()
 }
@@ -140,6 +141,7 @@ pub(crate) struct RowParts<'a> {
     pub result: &'a str,
     pub details: String,
     pub reviewed: bool,
+    pub is_new: bool,
 }
 
 impl RowParts<'_> {
@@ -161,6 +163,7 @@ impl RowParts<'_> {
             result: result_text(self.result).into(),
             details: self.details.into(),
             reviewed: self.reviewed,
+            is_new: self.is_new,
             ticked: false,
         }
     }

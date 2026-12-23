@@ -1,0 +1,22 @@
+[package]
+name = "chal-sync"
+description = "Chal's Lichess and Chess.com clients for the user's own games"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chal-core = { path = "../chal-core" }
+chal-pgn = { path = "../chal-pgn" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+# Set up like chal-engine's Stockfish download: ring needs no CMake or NASM
+# on Windows, and the platform verifier trusts the system's certificates.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+ureq = { version = "3", default-features = false, features = ["gzip", "platform-verifier", "rustls-no-provider"] }
+
+[lints]
+workspace = true

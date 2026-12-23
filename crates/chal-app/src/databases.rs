@@ -99,6 +99,9 @@ pub fn import_clicked(window: &MainWindow) {
         window.set_import_status("Stopping the import…".into());
         return;
     }
+    if window.get_syncing() {
+        return;
+    }
     let name = import_target(&window.get_list_source());
     let Some(target) = OPEN.with(|open| {
         let open = open.borrow();
@@ -270,7 +273,7 @@ fn write_error_log(log: &Path, source: &Path, report: &ImportReport) -> std::io:
     std::fs::write(log, text)
 }
 
-fn plural(count: usize, noun: &str) -> String {
+pub(crate) fn plural(count: usize, noun: &str) -> String {
     if count == 1 {
         format!("1 {noun}")
     } else {
@@ -279,7 +282,7 @@ fn plural(count: usize, noun: &str) -> String {
 }
 
 /// "35,275", or "?" when the count cannot be read.
-fn count_text(games: Option<u64>) -> String {
+pub(crate) fn count_text(games: Option<u64>) -> String {
     let Some(games) = games else {
         return "?".to_owned();
     };

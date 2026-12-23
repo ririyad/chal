@@ -16,6 +16,7 @@ chal-analysis = { path = "../chal-analysis" }
 chal-core = { path = "../chal-core" }
 chal-engine = { path = "../chal-engine" }
 chal-db = { path = "../chal-db" }
+chal-sync = { path = "../chal-sync" }
 directories = "6"
 serde = { version = "1", features = ["derive"] }
 toml = "1"

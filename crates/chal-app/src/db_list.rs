@@ -132,7 +132,13 @@ pub fn refresh(window: &MainWindow) {
                         ));
                     }
                     window.set_games_status(status.into());
-                    let rows: Vec<GameRow> = games.iter().map(game_row).collect();
+                    let rows: Vec<GameRow> = games
+                        .iter()
+                        .map(|game| {
+                            let is_new = name == "My games" && crate::sync::is_new(game.id);
+                            game_row(game, is_new)
+                        })
+                        .collect();
                     window.set_games(ModelRc::new(VecModel::from(rows)));
                     crate::remove_games::listed(&window, &name);
                 }
@@ -182,6 +188,7 @@ pub fn load_game_from(window: &MainWindow, name: &str, id: i64) {
 pub(crate) fn filter_from(window: &MainWindow) -> GameFilter {
     GameFilter {
         player: window.get_filter_player().to_string(),
+        names: Vec::new(),
         colour: match window.get_filter_colour() {
             1 => Some(Color::White),
             2 => Some(Color::Black),
@@ -224,6 +231,10 @@ fn status_text(name: &str, shown: usize, total: u64, filtered: bool) -> String {
         format!("{name}: showing the first {shown} of {total} {games}.")
     } else if total == 0 && filtered {
         format!("{name}: no games match.")
+    } else if total == 0 && name == "My games" {
+        "My games has no games yet. Import a PGN file to add some. If you play on Lichess \
+         or Chess.com, you can also sync your games from there; see Settings."
+            .to_owned()
     } else if total == 0 {
         format!("{name} has no games yet. Import a PGN file to add some.")
     } else {
@@ -231,7 +242,7 @@ fn status_text(name: &str, shown: usize, total: u64, filtered: bool) -> String {
     }
 }
 
-fn game_row(game: &GameListing) -> GameRow {
+fn game_row(game: &GameListing, is_new: bool) -> GameRow {
     crate::game_list::RowParts {
         number: game.id,
         white: &game.white,
@@ -241,6 +252,7 @@ fn game_row(game: &GameListing) -> GameRow {
         result: &game.result,
         details: details_text(game),
         reviewed: game.reviewed,
+        is_new,
     }
     .row()
 }
@@ -272,8 +284,8 @@ mod tests {
             "My games: no games match."
         );
         assert_eq!(
-            status_text("My games", 0, 0, false),
-            "My games has no games yet. Import a PGN file to add some."
+            status_text("Masters", 0, 0, false),
+            "Masters has no games yet. Import a PGN file to add some."
         );
     }
 
@@ -291,7 +303,7 @@ mod tests {
             ply_count: 7,
             ..GameListing::default()
         };
-        let row = game_row(&game);
+        let row = game_row(&game, false);
         assert_eq!(row.number, 7);
         assert_eq!(
             (row.white.as_str(), row.white_elo.as_str()),

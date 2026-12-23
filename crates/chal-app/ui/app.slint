@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Main window. Layout and bindings only; logic lives in Rust (see CLAUDE.md).
 
-import { Button, ListView } from "std-widgets.slint";
+import { Button, ListView, Palette, ScrollView } from "std-widgets.slint";
 import { Board, BoardArrow, PieceImage, PieceSprite, SquareData } from "board.slint";
 import { GameFilters, GameRow, GameRowView, OpeningRow, OpeningRowView, PanelButton, ProgressBar, SortHeader, SourcePicker } from "database.slint";
 import { ExportDialog, LineBar } from "lines.slint";
@@ -9,9 +9,9 @@ import { EvalGraph, ExplanationPanel, GraphMark, ReviewMarks, ReviewRow, ReviewT
 import { ReportCount, ReportEntry, ReportWindow, StyleRow } from "report.slint";
 import { AnalysisLine, Chip, EngineCard, GameInfo, MoveRow, MoveToken, NavButton, PlayerBar, PlayerInfo, ToolButton } from "game.slint";
 import { AboutWindow, LicenseRow } from "about.slint";
-import { SettingsPage } from "settings.slint";
+import { AccountRow, SettingsPage } from "settings.slint";
 
-export { AboutWindow, AnalysisLine, BoardArrow, GameInfo, GameRow, GraphMark, LicenseRow, MoveToken, OpeningRow, PieceSprite, PlayerInfo, ReportCount, ReportEntry, ReportWindow, ReviewRow, SquareData, StyleRow }
+export { AboutWindow, AccountRow, AnalysisLine, BoardArrow, GameInfo, GameRow, GraphMark, LicenseRow, MoveToken, OpeningRow, PieceSprite, PlayerInfo, ReportCount, ReportEntry, ReportWindow, ReviewRow, SquareData, StyleRow }
 
 // One row of the move list: either tokens or a comment.
 export struct MoveLine {
@@ -158,6 +158,20 @@ export component MainWindow inherits Window {
     in property <string> import-status;
     in property <bool> importing;
     callback import-pgn();
+    // Copying games from Lichess and Chess.com: only for users who added a
+    // username in Settings, and only when they press the button.
+    in property <[AccountRow]> accounts;
+    in property <bool> has-accounts;
+    in property <bool> syncing;
+    in property <string> sync-status;
+    // The last sync, or part of it, did not work.
+    in property <bool> sync-problem;
+    // 0 to 1, or -1 when the site does not say how much there is.
+    in property <float> sync-progress: -1;
+    callback settings-opened();
+    callback add-account(int, string);
+    callback remove-account(int);
+    callback sync-clicked();
     // Where the game list comes from: "file", "My games" or "Masters".
     in property <string> list-source: "file";
     in property <bool> has-file;
@@ -263,6 +277,10 @@ export component MainWindow inherits Window {
             root.list-viewport-y = root.list-height - (index + 1) * 52px;
         }
     }
+
+    // The window's own colours are dark, so the ready-made controls must be
+    // too, whatever the system prefers.
+    init => { Palette.color-scheme = ColorScheme.dark; }
 
     forward-focus: keys;
     keys := FocusScope {
@@ -379,6 +397,7 @@ export component MainWindow inherits Window {
                                     checked: root.panel == "settings";
                                     clicked => {
                                         root.panel = "settings";
+                                        root.settings-opened();
                                         keys.focus();
                                     }
                                 }
@@ -770,8 +789,27 @@ export component MainWindow inherits Window {
                     width: parent.width - self.x - 10px;
                     height: parent.height - 20px;
                     spacing: 8px;
-                if root.panel == "settings": SettingsPage {
+                if root.panel == "settings": settings-scroll := ScrollView {
                     vertical-stretch: 1;
+                    viewport-width: self.visible-width;
+                    viewport-height: max(settings-page.preferred-height, self.visible-height);
+                    settings-page := SettingsPage {
+                    width: settings-scroll.visible-width - 14px;
+                    accounts: root.accounts;
+                    has-accounts: root.has-accounts;
+                    syncing: root.syncing;
+                    importing: root.importing;
+                    sync-status: root.sync-status;
+                    sync-problem: root.sync-problem;
+                    add-account(index, username) => { root.add-account(index, username); }
+                    remove-account(index) => {
+                        root.remove-account(index);
+                        keys.focus();
+                    }
+                    sync => {
+                        root.sync-clicked();
+                        keys.focus();
+                    }
                     engine-status: root.engine-status;
                     engine-missing: root.engine-missing;
                     engine-downloading: root.engine-downloading;
@@ -791,6 +829,7 @@ export component MainWindow inherits Window {
                     choose-engine => { root.choose-engine(); }
                     download-engine => { root.download-engine(); }
                     open-about => { root.open-about(); }
+                    }
                 }
 
                 if root.panel == "database": VerticalLayout {
@@ -808,11 +847,29 @@ export component MainWindow inherits Window {
                         PanelButton {
                             text: root.importing ? "Stop import" : root.list-source == "Masters" ? "Import into Masters…" : "Import into My games…";
                             horizontal-stretch: 1;
+                            enabled: !root.syncing;
                             clicked => {
                                 root.import-pgn();
                                 keys.focus();
                             }
                         }
+                        if root.has-accounts: PanelButton {
+                            text: root.syncing ? "Stop sync" : "Sync now";
+                            enabled: !root.importing;
+                            clicked => {
+                                root.sync-clicked();
+                                keys.focus();
+                            }
+                        }
+                    }
+                    if root.syncing && root.sync-progress >= 0: ProgressBar {
+                        fraction: root.sync-progress;
+                    }
+                    if root.sync-status != "": Text {
+                        text: root.sync-status;
+                        color: root.sync-problem ? #e8913a : #c8c8c8;
+                        font-size: 12px;
+                        wrap: word-wrap;
                     }
                     if root.importing && root.import-progress >= 0: ProgressBar {
                         fraction: root.import-progress;
@@ -914,7 +971,7 @@ export component MainWindow inherits Window {
                         }
                         if root.selecting-games: PanelButton {
                             text: root.ticked-games == 0 ? "Remove…" : root.ticked-games == 1 ? "Remove 1 game…" : "Remove " + root.ticked-games + " games…";
-                            enabled: root.ticked-games > 0 && !root.importing;
+                            enabled: root.ticked-games > 0 && !root.importing && !root.syncing;
                             danger: true;
                             clicked => {
                                 root.remove-games();

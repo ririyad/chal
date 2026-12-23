@@ -1,0 +1,64 @@
+[Event "Rated blitz game"]
+[Site "https://lichess.org/game/q7ZvsdUF"]
+[Date "2026.12.01"]
+[Round "-"]
+[White "Rook_Fan"]
+[Black "Rooster983"]
+[Result "1-0"]
+[GameId "q7ZvsdUF"]
+[UTCDate "2026.12.01"]
+[UTCTime "19:02:11"]
+[WhiteElo "1650"]
+[BlackElo "1600"]
+[WhiteRatingDiff "+5"]
+[BlackRatingDiff "-5"]
+[Variant "Standard"]
+[TimeControl "300+3"]
+[ECO "C50"]
+[Opening "Italian Game"]
+[Termination "Normal"]
+
+1. e4 { [%eval 0.18] [%clk 0:05:00] } 1... e5 { [%eval 0.21] [%clk 0:05:00] } 2. Nf3 { [%eval 0.13] [%clk 0:05:01] } 2... Nc6 { [%eval 0.18] [%clk 0:05:00] } 3. Bc4 { [%eval 0.12] [%clk 0:05:02] } 3... Nd4 { [%eval 0.95] [%clk 0:04:58] } 4. O-O { [%eval 0.7] [%clk 0:05:01] } 1-0
+
+
+[Event "Coach LM Lance5500 simul"]
+[Site "https://lichess.org/game/iet0Heir"]
+[Date "2026.12.01"]
+[Round "-"]
+[White "Lance5500"]
+[Black "Rook_Fan"]
+[Result "1-0"]
+[GameId "iet0Heir"]
+[UTCDate "2026.12.01"]
+[UTCTime "20:16:35"]
+[WhiteElo "2550"]
+[BlackElo "1600"]
+[WhiteTitle "LM"]
+[Variant "Standard"]
+[TimeControl "300+0"]
+[ECO "C00"]
+[Opening "French Defense: Normal Variation"]
+[Termination "Normal"]
+
+1. e4 { [%clk 0:05:00] } 1... e6 { [%clk 0:05:00] } 2. d4 { [%clk 0:04:58] } 2... Nf6 { [%clk 0:04:57] } 3. e5 { [%clk 0:04:55] } 3... Nd5 { [%clk 0:04:50] } 1-0
+
+
+[Event "Casual rapid game"]
+[Site "https://lichess.org/game/n0m0ves1"]
+[Date "2026.12.01"]
+[Round "-"]
+[White "Rook_Fan"]
+[Black "Anonymous"]
+[Result "0-1"]
+[GameId "n0m0ves1"]
+[UTCDate "2026.12.01"]
+[UTCTime "20:36:40"]
+[WhiteElo "1655"]
+[BlackElo "?"]
+[Variant "Standard"]
+[TimeControl "600+0"]
+[Termination "Abandoned"]
+
+0-1
+
+

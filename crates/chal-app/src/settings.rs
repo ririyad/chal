@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use chal_sync::Site;
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +24,10 @@ pub struct Settings {
     pub review_ms: u32,
     /// Play a sound for each move on the board.
     pub sounds: bool,
+    /// The user's Lichess and Chess.com usernames, if they want to sync;
+    /// empty until they add one.
+    pub lichess_username: String,
+    pub chesscom_username: String,
 }
 
 /// Hash sizes offered in Settings, in MB.
@@ -42,6 +47,8 @@ impl Default for Settings {
             review_depth: 18,
             review_ms: 1000,
             sounds: true,
+            lichess_username: String::new(),
+            chesscom_username: String::new(),
         }
     }
 }
@@ -64,6 +71,24 @@ impl Settings {
     /// unreadable, so a bad file never stops the app from starting.
     pub fn load() -> Self {
         settings_file().map_or_else(Self::default, |path| Self::load_from(&path))
+    }
+
+    /// The username to sync from `site`, if the user added one.
+    pub fn account(&self, site: Site) -> Option<&str> {
+        let username = match site {
+            Site::Lichess => &self.lichess_username,
+            Site::ChessCom => &self.chesscom_username,
+        };
+        Some(username.as_str()).filter(|name| !name.is_empty())
+    }
+
+    /// Sets the username to sync from `site`; empty for none.
+    pub fn set_account(&mut self, site: Site, username: &str) {
+        let slot = match site {
+            Site::Lichess => &mut self.lichess_username,
+            Site::ChessCom => &mut self.chesscom_username,
+        };
+        username.clone_into(slot);
     }
 
     pub fn save(&self) -> std::io::Result<()> {
@@ -145,6 +170,8 @@ mod tests {
             review_depth: 22,
             review_ms: 3000,
             sounds: false,
+            lichess_username: "rook_fan".to_owned(),
+            chesscom_username: String::new(),
         };
         settings.save_to(&path).unwrap();
         assert_eq!(Settings::load_from(&path), settings);
@@ -173,6 +200,11 @@ mod tests {
         assert_eq!(settings.review_ms, 1000);
         assert_eq!(settings.lines, 3);
         assert!(settings.sounds);
+        assert!(
+            Site::ALL
+                .iter()
+                .all(|&site| settings.account(site).is_none())
+        );
     }
 
     #[test]
@@ -184,7 +216,7 @@ mod tests {
             lines: 9,
             review_depth: 99,
             review_ms: 1,
-            sounds: true,
+            ..Settings::default()
         }
         .clamped();
         assert_eq!(settings.threads, 1);

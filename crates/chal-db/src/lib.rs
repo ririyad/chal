@@ -12,6 +12,7 @@ mod import;
 mod opening;
 mod query;
 mod remove;
+mod sync;
 
 use std::path::{Path, PathBuf};
 
@@ -23,6 +24,7 @@ pub use edits::BoardGame;
 pub use import::{INDEXED_PLIES, ImportProgress, ImportReport, content_hash};
 pub use opening::MoveStats;
 pub use query::{GameFilter, GameListing, GameResult, SortBy, Speed};
+pub use sync::{SyncPoint, SyncReport};
 
 /// The schema, one SQL file per step. Never edit a released step: add a new
 /// file instead, so existing databases can be brought forward.
@@ -31,6 +33,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0002_speed.sql"),
     include_str!("../migrations/0003_second_line.sql"),
     include_str!("../migrations/0004_edited_pgn.sql"),
+    include_str!("../migrations/0005_sync.sql"),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -195,7 +198,14 @@ mod tests {
         assert_eq!(db.schema_version().unwrap(), latest_schema_version());
         assert_eq!(
             tables(&db),
-            ["analyses", "games", "positions", "sync_state"]
+            [
+                "analyses",
+                "games",
+                "positions",
+                "removed_games",
+                "sync_state",
+                "synced_accounts"
+            ]
         );
         assert_eq!(db.game_count().unwrap(), 0);
     }
@@ -262,7 +272,18 @@ mod tests {
         let mut conn = Connection::open_in_memory().unwrap();
         migrate_to(&mut conn, 1).unwrap();
         let controls = [
-            "60+0", "180+2", "300+3", "600+5", "900+10", "1800+0", "1/259200", "-", "", "?",
+            "60+0",
+            "180+2",
+            "300+3",
+            "600+5",
+            "900+10",
+            "1800+0",
+            "1/259200",
+            "-",
+            "",
+            "?",
+            "1 day per move",
+            "3 days per move",
         ];
         for (n, tc) in controls.iter().enumerate() {
             conn.execute(

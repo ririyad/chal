@@ -1,0 +1,21 @@
+[Event "Rated correspondence game"]
+[Site "https://lichess.org/game/c0rrGame"]
+[Date "2026.03.10"]
+[Round "-"]
+[White "SlowPlayer"]
+[Black "Rook_Fan"]
+[Result "1/2-1/2"]
+[GameId "c0rrGame"]
+[UTCDate "2026.03.10"]
+[UTCTime "08:00:00"]
+[WhiteElo "1700"]
+[BlackElo "1690"]
+[Variant "Standard"]
+[TimeControl "3 days per move"]
+[ECO "D30"]
+[Opening "Queen's Gambit Declined"]
+[Termination "Normal"]
+
+1. d4 d5 2. c4 e6 3. Nf3 Nf6 1/2-1/2
+
+

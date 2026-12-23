@@ -35,6 +35,18 @@ Milestones), one branch and one pull request per slice.
      game review, but with **no animated character**.
 8. The owner works on Chal about 10 hours a week and builds it mostly with
    Claude Code from this file, so slices must be small and self-contained.
+9. **Offline first** (2026-12-23): Chal is an offline app. It goes online only
+   when the user presses a button that says so, never at startup, on a timer
+   or in the background. **Sync is optional**: until the user adds a username
+   in Settings there is no sync button outside Settings and no nagging, and
+   everything else works without it.
+10. **2.0 scope** (chosen 2026-12-23):
+   - **Lichess and Chess.com sync**, moved here from v1.
+   - **Review many games in one go**, so that reports have reviewed games to
+     count.
+   - **Progress over time**: a report on whether the user is getting better.
+   - **Play it out**: Stockfish finishes a resigned game from its final
+     position.
 
 ## Out of scope for v1 (Proposal)
 
@@ -96,7 +108,9 @@ depends on Slint.
     position search. Built for the first N plies (Proposal: 30) by default.
   - `analyses`: game_id, ply, engine_id, depth, score_cp, score_mate,
     best_move, pv, classification, explanation.
-  - `sync_state`: source, username, last_game_time.
+  - `sync_state`: source (a stream of games, such as
+    `lichess-correspondence`), username, last_game_time.
+  - `removed_games`: source, source_id of synced games the user removed.
 - Schema migrations are numbered SQL files applied at startup.
 - Imports use batched transactions. Target (Proposal): 1 million master games
   imported in under 10 minutes on an M-series Mac, position index included.
@@ -121,17 +135,24 @@ depends on Slint.
 
 ### chal-sync (Proposal: blocking HTTP with `ureq` and rustls)
 
-- **Lichess**: export a user's games as PGN (or NDJSON) from the public games
-  export API with `since` for incremental sync, clocks, evals and opening
-  included. Optional personal API token for higher rate limits. Make one
-  request at a time; on HTTP 429 wait at least a minute.
+- **Lichess**: export a user's games as PGN from the public games export API,
+  oldest first in pages of 300, with `since` for incremental sync, clocks,
+  evals and opening included, variants left out. No API token: without one
+  Lichess sends about 25 games a second. Make one request at a time; on HTTP
+  429 wait at least a minute. Lichess lists games by when they started, so
+  each sync looks back a day, and a year for correspondence games, to find
+  those that have finished since.
 - **Chess.com**: the public PubAPI. List the user's monthly archives, then
-  download each month as PGN. Only re-download the current month and months
-  newer than the last sync. Requests run one at a time.
+  download each month as JSON (it carries each game's PGN, address and rules;
+  only standard chess is kept). Only re-download the month of the last sync
+  and newer ones. Requests run one at a time. The API can be up to 12 to 24
+  hours behind the site.
 - Send a generic User-Agent such as `Chal/<version> (+https://github.com/ririyad/chal)`.
   Never put the user's email or other personal data in requests.
 - Sync is incremental and idempotent: games are de-duplicated by source and
-  source id, then by content hash.
+  source id, then by content hash. Each batch is saved together with how far
+  the sync got, so a stopped sync goes on from there. A synced game the user
+  removed is not brought back (`removed_games`).
 - No network access in tests: store recorded responses as fixtures.
 
 ### chal-analysis
@@ -181,6 +202,32 @@ classification icon and the engine line. No animated character.
 - **Opening stats**: a tree from any position built from the `positions`
   index: moves played, games, score, average opponent rating, and the user's
   own results in that line compared with the Masters database.
+
+- **Progress over time** (Proposal, from the prototype the owner saw): the
+  last 1, 3 or 6 months against the same length of time before, for one speed
+  at a time.
+  - Measures: mistakes and blunders per 100 of the user's moves (the main
+    one), mean accuracy, share of games without a blunder, and mean rating.
+    Rating is kept separate per site and speed. Win rate is left out: sites
+    pair players so that it stays near 50%.
+  - Only reviewed games count, except for rating.
+  - "Better" or "Worse" needs at least 20 games in both periods and a change
+    of more than 2 standard errors (for rating, 50 points). Otherwise it says
+    "Too few games" or "No clear change".
+  - Also accuracy by phase and errors per 100 moves by tag, now and before.
+
+**Play it out** (behaviour from the prototype the owner liked; the numbers are
+Proposals)
+
+- For a game with a winner whose last position is not checkmate, Stockfish
+  plays both sides from that position, about 0.5 s a move, until mate, a draw
+  or 100 added moves. If there is no mate, Chal says so.
+- Send the engine `position fen ... moves ...`, not only the current FEN, so
+  that it sees repetitions. With a FEN alone, a test on 45 great games had one
+  won game drift into a threefold repetition; the other 44 reached mate.
+- The added moves are the engine's, never part of the game: shown under their
+  own heading in their own colour, not saved, not counted in reviews or
+  reports, and cleared by "Remove".
 
 ### chal-app (Slint UI)
 
@@ -242,11 +289,6 @@ lands.
 - [x] 4.5 Tactic tags (fork, pin, skewer, discovered attack, back rank).
 - [x] 4.6 Review screen: move list with icons, explanation panel, eval graph.
 
-**M5: Sync**
-- [ ] 5.1 Lichess client with recorded fixtures.
-- [ ] 5.2 Chess.com client with recorded fixtures.
-- [ ] 5.3 Accounts in Settings, "Sync now", incremental state, de-duplication.
-
 **M6: Reports**
 - [x] 6.1 Opening stats tree with My games vs Masters comparison.
 - [x] 6.2 Error report across a selection of games.
@@ -255,7 +297,48 @@ lands.
 **M7: Release**
 - [x] 7.1 App icon, About box, licenses screen for dependencies.
 - [ ] 7.2 macOS `.app` (Apple Silicon) and Windows build artifacts from CI.
-- [ ] 7.3 v1.0 release notes.
+- [x] 7.3 v1.0 release notes.
+
+### 2.0
+
+Build in this order. M10 does not depend on the others and can move earlier.
+Show the owner a prototype before building a new screen; M9 and M10 have one.
+
+**M5: Sync**
+- [x] 5.1 Lichess client in `chal-sync` with fixtures.
+- [x] 5.2 Chess.com client with fixtures.
+- [x] 5.3 Store synced games: source and source id, incremental state in
+  `sync_state`, de-duplication (also against games imported as PGN).
+- [x] 5.4 Accounts in Settings, "Sync now" with progress and Stop. The
+  reports use the account names as "you" when the Player box is empty.
+
+**M8: Review many games**
+- [ ] 8.1 Review queue: review a list of database games one after another in
+  the background, saving each as it finishes; skips games already reviewed,
+  can be stopped, and one failed game does not end the run.
+- [ ] 8.2 Database page: "Review" for the ticked games or for every listed game
+  not reviewed yet, with progress, time left and Stop.
+- [ ] 8.3 The queue is remembered, so a run continues after Chal is closed.
+
+**M9: Progress over time**
+- [ ] 9.1 Measures by month and period in `chal-analysis`, with tests.
+- [ ] 9.2 "Better", "Worse", "No clear change" and "Too few games", by the
+  rules under Reports.
+- [ ] 9.3 Progress page in the Reports window: speed and period switches, the
+  four measures and the summary sentence.
+- [ ] 9.4 Chart by month, accuracy by phase and errors by tag.
+
+**M10: Play it out**
+- [ ] 10.1 `chal-engine`: search from a start position plus moves.
+- [ ] 10.2 The playout itself: both sides, stop at mate, draw or 100 moves,
+  cancellable, tested with the fake engine.
+- [ ] 10.3 Game page: "X resigned here" with "Play it out", Stop and Remove;
+  the added moves under "Stockfish's finish, not part of the game", with
+  stepping and explanations.
+
+**M11: Release 2.0**
+- [ ] 11.1 README, screenshots, privacy policy (sync contacts Lichess and
+  Chess.com), changelog and version 2.0.0.
 
 ## Coding conventions
 
@@ -553,3 +636,25 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   (cargo-packager 0.11 leaves them out there) and the MSIX manifest. macOS
   sends files as `application:openURLs:`, which `open_files.rs` adds to
   winit's delegate class, the only `unsafe` code in Chal.
+- 2026-12-23: 2.0 planned with the owner: sync (M5, moved from v1), reviewing many games in one go (M8), Progress
+  over time (M9) and Play it out (M10). Nothing built yet.
+- 2026-12-23: M5.1 to M5.3 done, not yet reachable from the app. `chal-sync`:
+  `sync_account` downloads one account's games in batches through a `Net`
+  trait (`Web` is the real one; tests use made-up games in the sites'
+  formats). `cargo run -p chal-sync --example sync_check -- lichess NAME`
+  tries a client against the real site; both worked on 2026-12-23. `chal-db`: `Database::add_synced` saves a batch
+  and its sync point in one transaction, recognises games already imported as
+  PGN and leaves out removed ones (migration 0005). "3 days per move" now
+  counts as correspondence.
+- 2026-12-23: M5.4 done, strictly opt-in at the owner's request (Decided 9).
+  Settings has "Lichess and Chess.com (optional)": a username per site
+  (a pasted profile address works too), saved in `settings.toml`. With one
+  added, "Sync now" / "Stop sync" shows there and on the Database page.
+  `chal-app/src/sync.rs` is the only place that starts a sync; its test
+  `only_the_buttons_go_online` checks that nothing else in the app goes
+  online. A failing site does not keep the other from its turn. Games from
+  later syncs are marked "New" until the next sync or restart
+  (`synced_accounts` tells a first sync from a later one). With the Player
+  box empty, reports count the moves of the added usernames
+  (`GameFilter::names`, whole names). Settings scrolls, and the ready-made
+  controls are always dark.

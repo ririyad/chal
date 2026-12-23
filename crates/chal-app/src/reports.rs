@@ -72,6 +72,7 @@ fn create(main: Weak<MainWindow>) -> Option<ReportWindow> {
 fn refresh(main: &MainWindow, report: &ReportWindow) {
     let filter = GameFilter {
         position: None,
+        names: crate::sync::own_names(),
         ..crate::db_list::filter_from(main)
     };
     let Some(path) = crate::databases::path_of(DATABASE) else {
@@ -104,17 +105,27 @@ fn show_style(window: &ReportWindow, stats: Option<&StyleStats>, filter: &GameFi
     let Some(stats) = stats.filter(|s| s.games > 0) else {
         window.set_style_heading("Style profile".into());
         window.set_style_summary(
-            if filter.player.trim().is_empty() {
+            if !filter.has_player() {
                 "Type your name in the Player box of the game list, then press Count again."
+                    .to_owned()
+            } else if filter.player.trim().is_empty() {
+                format!(
+                    "No games in {DATABASE} played as {} match the filters. To see another \
+                     player, type a name in the Player box, then press Count again.",
+                    filter.names.join(" or ")
+                )
             } else {
-                "None of the games in My games match that player and the filters."
+                format!("None of the games in {DATABASE} match that player and the filters.")
             }
             .into(),
         );
         window.set_style_rows(ModelRc::default());
         return;
     };
-    window.set_style_heading(format!("{}'s style", filter.player.trim()).into());
+    window.set_style_heading(match filter.player.trim() {
+        "" => "Your style".into(),
+        player => format!("{player}'s style").into(),
+    });
     let reviewed = if stats.reviewed == 0 {
         " Review some of these games to add sacrifices and accuracy by phase.".to_owned()
     } else {
@@ -181,7 +192,9 @@ fn model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
 
 fn heading(filter: &GameFilter) -> String {
     let player = filter.player.trim();
-    if player.is_empty() {
+    if player.is_empty() && filter.has_player() {
+        format!("Your errors in the last {DEFAULT_GAMES} reviewed games")
+    } else if player.is_empty() {
         format!("Errors in your last {DEFAULT_GAMES} reviewed games")
     } else {
         format!("{player}'s errors in the last {DEFAULT_GAMES} reviewed games")
@@ -189,6 +202,14 @@ fn heading(filter: &GameFilter) -> String {
 }
 
 fn summary(report: &ErrorReport, filter: &GameFilter) -> String {
+    let own = filter.player.trim().is_empty() && filter.has_player();
+    if report.games == 0 && own {
+        return format!(
+            "No reviewed games in {DATABASE} played as {} match. Open one and press \
+             Review game, or type another name in the Player box.",
+            filter.names.join(" or ")
+        );
+    }
     if report.games == 0 {
         return format!(
             "No reviewed games in {DATABASE} match. Open games from {DATABASE} and \
@@ -196,13 +217,16 @@ fn summary(report: &ErrorReport, filter: &GameFilter) -> String {
         );
     }
     let totals = report.totals();
-    let whose = if filter.player.trim().is_empty() {
-        " Both sides' moves count; type your name in the Player box to count only yours."
+    let whose = if own {
+        format!(" Only moves played as {} count.", filter.names.join(" or "))
+    } else if filter.has_player() {
+        String::new()
     } else {
-        ""
+        " Both sides' moves count; type your name in the Player box to count only yours.".to_owned()
     };
     let filtered = GameFilter {
         player: String::new(),
+        names: Vec::new(),
         colour: None,
         ..filter.clone()
     } != GameFilter::default();
