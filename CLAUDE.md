@@ -530,3 +530,10 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   `Database::remove_games` deletes in one transaction, and `positions` and
   `analyses` cascade. Ids can be reused after a removal, so the open game and the
   report entries let go of removed ones. Not possible during an import.
+- 2026-12-23: 1.2.2 fixes. `Database::open` restores a missing position
+  index, so only startup may use it; every other connection uses
+  `Database::open_another`, which leaves the index to a running bulk import.
+  `chal-pgn` keeps a game whose variation has a null or illegal move, with
+  the rest of that variation as a comment, and reads text that is not UTF-8
+  as Windows-1252. Live analysis shows the result at checkmate and stalemate
+  without asking the engine. The Game page's columns have fixed shares.

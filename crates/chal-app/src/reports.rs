@@ -82,7 +82,7 @@ fn refresh(main: &MainWindow, report: &ReportWindow) {
     report.set_style_heading("Counting…".into());
     let weak = report.as_weak();
     std::thread::spawn(move || {
-        let found = Database::open(&path).and_then(|db| {
+        let found = Database::open_another(&path).and_then(|db| {
             let errors = error_report(&db, &filter, DEFAULT_GAMES)?;
             let style = style_profile(&db, &filter, DEFAULT_GAMES)?;
             Ok((errors, style))

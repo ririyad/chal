@@ -530,14 +530,17 @@ export component MainWindow inherits Window {
 
                 // The game page: engine, explanation and review beside the
                 // moves and navigation.
-                if root.panel == "game": HorizontalLayout {
+                if root.panel == "game": columns := HorizontalLayout {
                     x: side-x;
                     y: 10px;
                     width: parent.width - self.x - 10px;
                     height: parent.height - 20px;
                     spacing: 14px;
+                    // Fixed shares, so that long engine lines and comments
+                    // are cut or wrapped instead of moving the columns.
+                    property <length> engine-column: (self.width - self.spacing) * 0.55;
                     VerticalLayout {
-                        horizontal-stretch: 1;
+                        width: columns.engine-column;
                         spacing: 12px;
                         EngineCard {
                             analysing: root.analysing;
@@ -572,7 +575,7 @@ export component MainWindow inherits Window {
                         }
                     }
                     VerticalLayout {
-                        horizontal-stretch: 1;
+                        width: columns.width - columns.spacing - columns.engine-column;
                         spacing: 10px;
                         HorizontalLayout {
                             height: 30px;

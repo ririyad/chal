@@ -7,6 +7,7 @@
 mod commands;
 mod game_reader;
 mod summary;
+mod text;
 mod writer;
 
 pub use game_reader::{read_game_at, read_games};

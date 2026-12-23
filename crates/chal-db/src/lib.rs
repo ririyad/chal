@@ -54,7 +54,21 @@ pub struct Database {
 impl Database {
     /// Opens the database at `path`, creating the file and its folder if
     /// needed, and applies any pending migrations.
+    ///
+    /// This also restores a position index left out by an interrupted bulk
+    /// import, so call it only when no import can be running. Use
+    /// [`Database::open_another`] for more connections.
     pub fn open(path: &Path) -> Result<Self> {
+        let db = Self::open_another(path)?;
+        ensure_indexes(&db.conn)?;
+        Ok(db)
+    }
+
+    /// Another connection to a database that [`Database::open`] has already
+    /// opened. It leaves the position index alone: a bulk import drops the
+    /// index while it runs, and rebuilding it from here would lock the
+    /// importer out. Until the index is back, position searches are slower.
+    pub fn open_another(path: &Path) -> Result<Self> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
@@ -72,13 +86,14 @@ impl Database {
 
     /// A database that lives only in memory, for tests and scratch work.
     pub fn open_in_memory() -> Result<Self> {
-        Self::prepare(Connection::open_in_memory()?, None)
+        let db = Self::prepare(Connection::open_in_memory()?, None)?;
+        ensure_indexes(&db.conn)?;
+        Ok(db)
     }
 
     fn prepare(mut conn: Connection, path: Option<PathBuf>) -> Result<Self> {
         conn.pragma_update(None, "foreign_keys", true)?;
         migrate(&mut conn)?;
-        ensure_indexes(&conn)?;
         Ok(Self { conn, path })
     }
 
@@ -190,6 +205,39 @@ mod tests {
         let db = Database::open(&path).unwrap();
         assert_eq!(db.game_count().unwrap(), 1);
         assert_eq!(db.schema_version().unwrap(), latest_schema_version());
+    }
+
+    #[test]
+    fn a_search_during_a_bulk_import_leaves_the_index_to_the_import() {
+        let indexes = |db: &Database| -> i64 {
+            db.conn
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE name = 'positions_zobrist'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db.chal.sqlite");
+        let mut db = Database::open(&path).unwrap();
+        let pgn = "[White \"A\"]\n\n1. e4 e5 *\n";
+        db.import_pgn_bulk(pgn.as_bytes(), |progress| {
+            let other = Database::open_another(&path).unwrap();
+            assert_eq!(indexes(&other), 0);
+            let start = chal_core::Position::start().zobrist();
+            let moves = other.opening_moves(start, &GameFilter::default()).unwrap();
+            assert_eq!(moves.len(), 1, "{progress:?}");
+            std::ops::ControlFlow::Continue(())
+        })
+        .unwrap();
+        assert_eq!(indexes(&db), 1);
+
+        // An import cut short: the next proper open brings the index back.
+        db.conn
+            .execute_batch("DROP INDEX positions_zobrist")
+            .unwrap();
+        assert_eq!(indexes(&Database::open(&path).unwrap()), 1);
     }
 
     #[test]

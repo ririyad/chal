@@ -212,7 +212,7 @@ fn remove(window: &MainWindow, name: String, ids: Vec<i64>) {
     window.set_import_status(format!("Removing from {name}…").into());
     let weak = window.as_weak();
     std::thread::spawn(move || {
-        let removed = Database::open(&path).and_then(|mut db| db.remove_games(&ids));
+        let removed = Database::open_another(&path).and_then(|mut db| db.remove_games(&ids));
         let _ = weak.upgrade_in_event_loop(move |window| {
             BUSY.with(|busy| busy.set(false));
             match removed {

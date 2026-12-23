@@ -10,6 +10,7 @@ use pgn_reader::{Nag, RawComment, RawTag, Reader, SanPlus, Skip, Visitor};
 
 use crate::GameError;
 use crate::commands::parse_comment;
+use crate::text::decode;
 
 /// Reads every game in `source`, in order, like [`crate::read_summaries`]
 /// but keeping the moves.
@@ -51,8 +52,42 @@ struct Movetext {
     game: Game,
     /// The node the next move follows.
     current: NodeId,
-    /// Where to continue after each open variation.
-    resume: Vec<NodeId>,
+    /// The open variations, outermost first.
+    open: Vec<OpenVariation>,
+    /// Set once the current variation has a move Chal can't play.
+    unplayable: Option<Unplayable>,
+}
+
+/// What to go back to when a variation ends.
+struct OpenVariation {
+    resume: NodeId,
+    unplayable: Option<Unplayable>,
+}
+
+/// The rest of a variation from a null move (`--`, "what if you could move
+/// again") or an illegal one. The board can't follow it, so it is kept as
+/// text in the comment of the move it hangs on.
+struct Unplayable {
+    /// The variation's last good move, or the move it replaces.
+    node: NodeId,
+    words: Vec<String>,
+}
+
+impl Movetext {
+    fn add_comment(&mut self, node: NodeId, text: &str) {
+        let comment = &mut self.game.node_mut(node).comment;
+        if !comment.is_empty() {
+            comment.push(' ');
+        }
+        comment.push_str(text);
+    }
+
+    fn keep_unplayable_as_text(&mut self) {
+        if let Some(unplayable) = self.unplayable.take() {
+            let text = format!("({})", unplayable.words.join(" "));
+            self.add_comment(unplayable.node, &text);
+        }
+    }
 }
 
 impl Visitor for GameVisitor {
@@ -74,10 +109,7 @@ impl Visitor for GameVisitor {
         name: &[u8],
         value: RawTag<'_>,
     ) -> ControlFlow<Self::Output> {
-        tags.tags.push((
-            String::from_utf8_lossy(name).into_owned(),
-            value.decode_utf8_lossy().into_owned(),
-        ));
+        tags.tags.push((decode(name), decode(&value.decode())));
         ControlFlow::Continue(())
     }
 
@@ -97,14 +129,30 @@ impl Visitor for GameVisitor {
             number: tags.number,
             game,
             current: Game::ROOT,
-            resume: Vec::new(),
+            open: Vec::new(),
+            unplayable: None,
         })
     }
 
     fn san(&mut self, movetext: &mut Movetext, san_plus: SanPlus) -> ControlFlow<Self::Output> {
+        if let Some(unplayable) = &mut movetext.unplayable {
+            unplayable.words.push(san_plus.to_string());
+            return ControlFlow::Continue(());
+        }
         let san = san_plus.san.to_string();
         match movetext.game.add_san(movetext.current, &san) {
             Ok(id) => movetext.current = id,
+            Err(_) if let Some(variation) = movetext.open.last() => {
+                let starts_it = movetext.game.previous(variation.resume) == Some(movetext.current);
+                movetext.unplayable = Some(Unplayable {
+                    node: if starts_it {
+                        variation.resume
+                    } else {
+                        movetext.current
+                    },
+                    words: vec![san_plus.to_string()],
+                });
+            }
             Err(_) => {
                 let number = movetext.game.move_number(movetext.current)
                     + u32::from(movetext.current == Game::ROOT);
@@ -119,7 +167,9 @@ impl Visitor for GameVisitor {
     }
 
     fn nag(&mut self, movetext: &mut Movetext, nag: Nag) -> ControlFlow<Self::Output> {
-        movetext.game.node_mut(movetext.current).nags.push(nag.0);
+        if movetext.unplayable.is_none() {
+            movetext.game.node_mut(movetext.current).nags.push(nag.0);
+        }
         ControlFlow::Continue(())
     }
 
@@ -128,7 +178,13 @@ impl Visitor for GameVisitor {
         movetext: &mut Movetext,
         comment: RawComment<'_>,
     ) -> ControlFlow<Self::Output> {
-        let parsed = parse_comment(&String::from_utf8_lossy(comment.as_bytes()));
+        let parsed = parse_comment(&decode(comment.as_bytes()));
+        if let Some(unplayable) = &mut movetext.unplayable {
+            if !parsed.text.is_empty() {
+                unplayable.words.push(parsed.text);
+            }
+            return ControlFlow::Continue(());
+        }
         let node = movetext.game.node_mut(movetext.current);
         if parsed.eval.is_some() {
             node.eval = parsed.eval;
@@ -137,10 +193,7 @@ impl Visitor for GameVisitor {
             node.clock = parsed.clock;
         }
         if !parsed.text.is_empty() {
-            if !node.comment.is_empty() {
-                node.comment.push(' ');
-            }
-            node.comment.push_str(&parsed.text);
+            movetext.add_comment(movetext.current, &parsed.text);
         }
         ControlFlow::Continue(())
     }
@@ -148,24 +201,35 @@ impl Visitor for GameVisitor {
     fn begin_variation(&mut self, movetext: &mut Movetext) -> ControlFlow<Self::Output, Skip> {
         // A variation replaces the move just played, so it starts from that
         // move's parent. A "(" before any move has nothing to replace.
+        let unplayable = movetext.unplayable.take();
+        // Nor can one inside an unplayable line be followed. Its end is
+        // reported even when it is skipped.
+        let skip = unplayable.is_some();
+        movetext.open.push(OpenVariation {
+            resume: movetext.current,
+            unplayable,
+        });
         match movetext.game.previous(movetext.current) {
-            Some(parent) => {
-                movetext.resume.push(movetext.current);
+            Some(parent) if !skip => {
                 movetext.current = parent;
                 ControlFlow::Continue(Skip(false))
             }
-            None => ControlFlow::Continue(Skip(true)),
+            _ => ControlFlow::Continue(Skip(true)),
         }
     }
 
     fn end_variation(&mut self, movetext: &mut Movetext) -> ControlFlow<Self::Output> {
-        if let Some(resume) = movetext.resume.pop() {
-            movetext.current = resume;
+        if let Some(variation) = movetext.open.pop() {
+            movetext.keep_unplayable_as_text();
+            movetext.current = variation.resume;
+            movetext.unplayable = variation.unplayable;
         }
         ControlFlow::Continue(())
     }
 
-    fn end_game(&mut self, movetext: Movetext) -> Self::Output {
+    fn end_game(&mut self, mut movetext: Movetext) -> Self::Output {
+        // A variation without its ")" ends with the game.
+        movetext.keep_unplayable_as_text();
         Ok(movetext.game)
     }
 }
@@ -242,12 +306,47 @@ mod tests {
     }
 
     #[test]
-    fn illegal_move_in_a_variation_rejects_the_game() {
-        let pgn = "1. e4 (1. Ke2) e5 *";
+    fn an_unplayable_variation_is_kept_as_a_comment() {
+        let read = |pgn: &str| read_game_at(pgn.as_bytes(), 1).unwrap().unwrap().unwrap();
+
+        // From its first move: it goes with the move it replaces.
+        let game = read("1. e4 e5 (1... -- 2. d4 { threatens e5 } (2. c4 c5) 2... d5) 2. Nf3 *");
+        assert_eq!(sans(&game, Game::ROOT), ["e4", "e5", "Nf3"]);
+        let e4 = game.next(Game::ROOT).unwrap();
+        let e5 = game.next(e4).unwrap();
+        assert_eq!(game.node(e4).children.len(), 1);
+        assert_eq!(game.node(e5).comment, "(-- d4 threatens e5 d5)");
+
+        // Later on: the moves before it stay, and so does the line around it.
+        let game = read("1. e4 e5 (1... c5 2. Nf3 (2. c3 Ke5 $1) 2... d6) 2. Nf3 Nc6 *");
+        assert_eq!(sans(&game, Game::ROOT), ["e4", "e5", "Nf3", "Nc6"]);
+        let c5 = game.node(game.next(Game::ROOT).unwrap()).children[1];
+        assert_eq!(sans(&game, c5), ["Nf3", "d6"]);
+        let c3 = game.node(c5).children[1];
+        assert_eq!(game.node(c3).comment, "(Ke5)");
+        assert!(game.node(c3).nags.is_empty());
+
+        // Writing and reading it again changes nothing.
+        let written = crate::write_game(&game);
+        assert_eq!(crate::write_game(&read(&written)), written);
+    }
+
+    #[test]
+    fn older_windows_text_is_read() {
+        let pgn = b"[White \"M\xfcller\"]\n\n1. e4 { sch\xf6n } *";
+        let game = read_game_at(&pgn[..], 1).unwrap().unwrap().unwrap();
+        assert_eq!(game.tag("White"), Some("Müller"));
+        let e4 = game.next(Game::ROOT).unwrap();
+        assert_eq!(game.node(e4).comment, "schön");
+    }
+
+    #[test]
+    fn illegal_move_in_the_main_line_rejects_the_game() {
+        let pgn = "1. e4 e5 2. Ke3 *";
         let err = read_game_at(pgn.as_bytes(), 1)
             .unwrap()
             .unwrap()
             .unwrap_err();
-        assert!(err.reason.contains("Ke2"), "{}", err.reason);
+        assert!(err.reason.contains("Ke3"), "{}", err.reason);
     }
 }
