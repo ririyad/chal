@@ -2,14 +2,16 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Offers Chal for .pgn files in the .msi. cargo-packager 0.11's own .msi
      template passes over file-associations (it reads a field that has
-     another name), so the entries are made here. -->
+     another name), so the entries are made here. They name chal.exe by its
+     folder, because Windows Installer's checks (ICE69) refuse a reference
+     to a file that belongs to another feature. -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Fragment>
     <DirectoryRef Id="INSTALLDIR">
       <Component Id="PgnAssociation" Guid="*">
         <RegistryValue Root="HKLM" Key="Software\Classes\Chal.pgn" Type="string" Value="Chess games (PGN)" KeyPath="yes" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\Chal.pgn\DefaultIcon" Type="string" Value="&quot;[#Path]&quot;,0" />
-        <RegistryValue Root="HKLM" Key="Software\Classes\Chal.pgn\shell\open\command" Type="string" Value="&quot;[#Path]&quot; &quot;%1&quot;" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Chal.pgn\DefaultIcon" Type="string" Value="&quot;[INSTALLDIR]chal.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\Chal.pgn\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]chal.exe&quot; &quot;%1&quot;" />
         <RegistryValue Root="HKLM" Key="Software\Classes\.pgn" Type="string" Value="Chal.pgn" />
         <RegistryValue Root="HKLM" Key="Software\Classes\.pgn\OpenWithProgids" Name="Chal.pgn" Type="string" Value="" />
       </Component>
