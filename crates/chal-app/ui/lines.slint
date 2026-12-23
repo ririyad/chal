@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The user's own moves: the bar under the move list, and what to export.
+
+import { TickBox } from "database.slint";
+import { ToolButton } from "game.slint";
+
+// Whether the moves added on the board are kept, and what can be done with
+// them. Always the same height, so the move list keeps its place.
+export component LineBar inherits Rectangle {
+    in property <string> status;
+    in property <bool> can-delete;
+    in property <bool> can-undo;
+    in property <bool> can-save;
+    in property <bool> can-export;
+    callback delete();
+    callback undo();
+    callback save();
+    callback export();
+    height: 68px;
+    background: #262626;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: #313131;
+    VerticalLayout {
+        padding: 7px;
+        spacing: 5px;
+        Text {
+            height: 18px;
+            text: root.status;
+            color: #b4b4b4;
+            font-size: 12px;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            if root.can-delete && !root.can-undo: ToolButton {
+                // Three buttons only fit with short names.
+                text: root.can-save ? "Delete" : "Delete from here";
+                clicked => { root.delete(); }
+            }
+            if root.can-undo: ToolButton {
+                text: "Undo";
+                clicked => { root.undo(); }
+            }
+            if root.can-save: ToolButton {
+                text: "Save game";
+                active: true;
+                clicked => { root.save(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            ToolButton {
+                text: "Export…";
+                enabled: root.can-export;
+                clicked => { root.export(); }
+            }
+        }
+    }
+}
+
+component TickRow inherits TouchArea {
+    in property <string> text;
+    in-out property <bool> ticked;
+    height: 22px;
+    clicked => { root.ticked = !root.ticked; }
+    HorizontalLayout {
+        spacing: 9px;
+        VerticalLayout {
+            alignment: center;
+            TickBox { ticked: root.ticked; }
+        }
+        Text {
+            text: root.text;
+            color: #f0f0f0;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Asks what goes into the PGN file.
+export component ExportDialog inherits Rectangle {
+    in property <string> title;
+    in-out property <bool> side-lines;
+    in-out property <bool> comments;
+    in-out property <bool> review;
+    callback chosen();
+    callback cancelled();
+
+    background: #000000a0;
+    // Swallows clicks so the page underneath cannot be used meanwhile.
+    TouchArea { }
+
+    Rectangle {
+        width: 400px;
+        height: content.preferred-height;
+        background: #2a2a2a;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: #444444;
+        content := VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            Text {
+                text: root.title;
+                font-size: 17px;
+                font-weight: 700;
+                color: #f0f0f0;
+            }
+            Text {
+                text: "The moves always go in. Also include:";
+                color: #b4b4b4;
+            }
+            TickRow {
+                text: "Side lines";
+                ticked <=> root.side-lines;
+            }
+            TickRow {
+                text: "Comments and clock times";
+                ticked <=> root.comments;
+            }
+            TickRow {
+                text: "Review marks and evaluations";
+                ticked <=> root.review;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                ToolButton {
+                    text: "Cancel";
+                    clicked => { root.cancelled(); }
+                }
+                ToolButton {
+                    text: "Save file…";
+                    active: true;
+                    clicked => { root.chosen(); }
+                }
+            }
+        }
+    }
+}

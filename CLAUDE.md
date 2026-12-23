@@ -61,7 +61,7 @@ crates/
 ```
 
 Dependency direction: `chal-app` -> everything; `chal-analysis` -> `chal-core`,
-`chal-db`, `chal-engine`; `chal-sync` -> `chal-core`, `chal-pgn`; `chal-db` ->
+`chal-db`, `chal-engine`, `chal-pgn`; `chal-sync` -> `chal-core`, `chal-pgn`; `chal-db` ->
 `chal-core`, `chal-pgn`; `chal-pgn` -> `chal-core`. No cycles. Only `chal-app`
 depends on Slint.
 
@@ -537,3 +537,19 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   the rest of that variation as a comment, and reads text that is not UTF-8
   as Windows-1252. Live analysis shows the result at checkmate and stalemate
   without asking the engine. The Game page's columns have fixed shares.
+- 2026-12-23: 1.3.0, owner's request: side lines, export and double-clicking
+  a `.pgn`. Moves added on the board save by themselves in a database game:
+  migration 0004's `games.edited_pgn` holds the game with them, and `pgn`
+  stays as imported, so reports, reviews and the content hash go by the game
+  as it was played. `BoardState` knows where that game ends (`played_game`);
+  moves after it, or beside the main line, are the user's and can be deleted
+  ("Delete from here", one-step Undo). A save that meets a running import
+  waits in `side_lines.rs` and is tried again. "Save game" adds a game from a
+  file or an empty board to My games. "Export…" (Game page, and ticked games
+  on the Database page) uses `chal-analysis::export_game`, with ticks for
+  side lines, comments and review marks; moves after the game's end are
+  written as a side line. File associations: `[package.metadata.packager]`
+  for macOS, Linux and `-setup.exe`, `packaging/wix/pgn.wxs` for the `.msi`
+  (cargo-packager 0.11 leaves them out there) and the MSIX manifest. macOS
+  sends files as `application:openURLs:`, which `open_files.rs` adds to
+  winit's delegate class, the only `unsafe` code in Chal.

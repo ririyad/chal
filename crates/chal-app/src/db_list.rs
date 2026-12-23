@@ -155,9 +155,13 @@ pub fn load_game(window: &MainWindow, id: i64) {
 /// Loads game `id` of database `name` onto the board, with its saved review.
 pub fn load_game_from(window: &MainWindow, name: &str, id: i64) {
     let name = name.to_owned();
-    let pgn = databases::with_database(&name, |db| db.game_pgn(id));
-    let game = match pgn {
-        Some(Ok(Some(pgn))) => chal_pgn::read_games(pgn.as_bytes()).next(),
+    let mut plies = 0;
+    let game = match databases::with_database(&name, |db| db.board_game(id)) {
+        Some(Ok(Some(stored))) => {
+            plies = stored.plies;
+            let pgn = crate::side_lines::waiting_for(&name, id).unwrap_or(stored.pgn);
+            chal_pgn::read_games(pgn.as_bytes()).next()
+        }
         Some(Err(error)) => {
             window.set_game_title(format!("Could not load the game: {error}").into());
             return;
@@ -166,8 +170,9 @@ pub fn load_game_from(window: &MainWindow, name: &str, id: i64) {
     };
     match game {
         Some(Ok(Ok(game))) => {
-            crate::show_game(window, game);
+            crate::show_game(window, game, plies);
             crate::review::open_stored(window, &name, id);
+            crate::refresh_side_lines(window);
         }
         Some(Ok(Err(error))) => window.set_game_title(format!("Could not load {error}.").into()),
         _ => window.set_game_title("That game is no longer in the database.".into()),

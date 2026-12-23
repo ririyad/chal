@@ -717,18 +717,19 @@ dependencies = [
 
 [[package]]
 name = "chal-analysis"
-version = "1.2.2"
+version = "1.3.0"
 dependencies = [
  "chal-core",
  "chal-db",
  "chal-engine",
+ "chal-pgn",
  "shakmaty",
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "chal-app"
-version = "1.2.2"
+version = "1.3.0"
 dependencies = [
  "chal-analysis",
  "chal-core",
@@ -736,6 +737,9 @@ dependencies = [
  "chal-engine",
  "chal-pgn",
  "directories",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
  "rfd",
  "rodio",
  "serde",
@@ -748,7 +752,7 @@ dependencies = [
 
 [[package]]
 name = "chal-core"
-version = "1.2.2"
+version = "1.3.0"
 dependencies = [
  "shakmaty",
  "thiserror 2.0.21",
@@ -756,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "chal-db"
-version = "1.2.2"
+version = "1.3.0"
 dependencies = [
  "chal-core",
  "chal-pgn",
@@ -768,7 +772,7 @@ dependencies = [
 
 [[package]]
 name = "chal-engine"
-version = "1.2.2"
+version = "1.3.0"
 dependencies = [
  "chal-core",
  "flate2",
@@ -784,7 +788,7 @@ dependencies = [
 
 [[package]]
 name = "chal-pgn"
-version = "1.2.2"
+version = "1.3.0"
 dependencies = [
  "chal-core",
  "pgn-reader",

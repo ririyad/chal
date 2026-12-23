@@ -25,6 +25,12 @@ rfd = "0.18"
 rodio = { version = "0.23", default-features = false, features = ["playback"] }
 slint = { version = "1.19", features = ["raw-window-handle-06"] }
 
+# Opening PGN files from Finder. The versions Slint uses.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSString", "NSURL"] }
+
 [dev-dependencies]
 tempfile = "3"
 
@@ -47,3 +53,16 @@ description = "Chess database and analysis app"
 authors = ["Rashed"]
 license-file = "../../LICENSE"
 icons = ["icons/*.png"]
+
+# Offers Chal for .pgn files. The .msi and the Store package have their own
+# entries in packaging/wix and packaging/msix.
+[[package.metadata.packager.file-associations]]
+extensions = ["pgn"]
+mime-type = "application/vnd.chess-pgn"
+description = "Chess games (PGN)"
+name = "Chess games (PGN)"
+role = "viewer"
+
+[package.metadata.packager.wix]
+fragment-paths = ["../../packaging/wix/pgn.wxs"]
+component-refs = ["PgnAssociation"]

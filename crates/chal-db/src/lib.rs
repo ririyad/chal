@@ -7,6 +7,7 @@
 //! seen yet. SQLite's `user_version` records how many have been applied.
 
 mod analyses;
+mod edits;
 mod import;
 mod opening;
 mod query;
@@ -18,6 +19,7 @@ use rusqlite::Connection;
 
 pub use analyses::StoredAnalysis;
 pub use chal_pgn::GameError;
+pub use edits::BoardGame;
 pub use import::{INDEXED_PLIES, ImportProgress, ImportReport, content_hash};
 pub use opening::MoveStats;
 pub use query::{GameFilter, GameListing, GameResult, SortBy, Speed};
@@ -28,6 +30,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_initial.sql"),
     include_str!("../migrations/0002_speed.sql"),
     include_str!("../migrations/0003_second_line.sql"),
+    include_str!("../migrations/0004_edited_pgn.sql"),
 ];
 
 #[derive(Debug, thiserror::Error)]

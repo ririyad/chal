@@ -64,7 +64,11 @@ The builds are not signed yet, so your system will warn you the first time:
    explanation beside each move, and click the evaluation graph under the
    board to jump to the turning points. The review is saved, so it opens
    instantly next time.
-5. **Find your habits.** Open **Filters** on the Database page, type your
+5. **Try your own ideas.** Play a different move at any point. In a saved
+   game it is kept as a side line; for a game from a PGN file, click
+   **Save game** first. **Export…** writes a game to a PGN file for other
+   chess programs.
+6. **Find your habits.** Open **Filters** on the Database page, type your
    name in the **Player** box, then open **Reports…** to see your errors and
    your style. **Openings** shows how your moves score against the masters.
 

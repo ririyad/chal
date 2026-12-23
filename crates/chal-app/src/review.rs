@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use chal_analysis::{
-    Classification, GameReview, MoveJudgement, ReviewError, Summary, explain_judgement,
+    Classification, GameReview, MoveJudgement, ReviewError, ReviewMark, Summary, explain_judgement,
     judge_moves, review_from_stored, review_game, stored_review, summarize,
 };
 use chal_core::{Color, Game, NodeId};
@@ -55,6 +55,9 @@ thread_local! {
     static REVIEWED: RefCell<Option<Reviewed>> = const { RefCell::new(None) };
     /// The review's explanation of each move, refutations included.
     static EXPLAINED: RefCell<HashMap<NodeId, String>> = RefCell::new(HashMap::new());
+    /// A finished review of a game that is in no database, and the engine's
+    /// name, in case the user saves the game.
+    static FINISHED: RefCell<Option<(GameReview, String)>> = const { RefCell::new(None) };
     /// The database and game id the board's game was opened from, so a
     /// finished review can be saved with it.
     static SOURCE: RefCell<Option<(String, i64)>> = const { RefCell::new(None) };
@@ -63,7 +66,7 @@ thread_local! {
 /// Notes that the game on the board came from database `name` and shows its
 /// saved review, if it has one. Call after the game is on the board.
 pub fn open_stored(window: &MainWindow, name: &str, id: i64) {
-    SOURCE.with(|source| *source.borrow_mut() = Some((name.to_owned(), id)));
+    set_source(name, id);
     let rows = crate::databases::with_database(name, |db| db.load_analyses(id));
     let rows = match rows {
         Some(Ok(rows)) => rows,
@@ -73,10 +76,49 @@ pub fn open_stored(window: &MainWindow, name: &str, id: i64) {
         }
         None => return,
     };
-    let game = crate::current_game();
+    let game = crate::played_game();
     if let Some(review) = review_from_stored(&game, &rows) {
         show_review(window, &game, &review);
     }
+}
+
+/// Notes that the game on the board is game `id` of database `name`.
+pub fn set_source(name: &str, id: i64) {
+    SOURCE.with(|source| *source.borrow_mut() = Some((name.to_owned(), id)));
+}
+
+/// The database and id of the game on the board, if it is in one.
+pub fn source() -> Option<(String, i64)> {
+    SOURCE.with(|source| source.borrow().clone())
+}
+
+/// Saves the review on screen with `game`, which was just put in a
+/// database. Does nothing if the game has not been reviewed.
+pub fn save_shown(game: &Game) {
+    let finished = FINISHED.with(|finished| finished.borrow_mut().take());
+    if let Some((review, engine_id)) = finished {
+        // The board shows the review either way; it can be run again.
+        let _ = save(game, &review, &engine_id);
+    }
+}
+
+/// What the review of the board's `game` says about each move, for export:
+/// the one saved in the database, or the one just run.
+pub fn marks(game: &Game) -> Vec<ReviewMark> {
+    let rows = match source() {
+        Some((name, id)) => {
+            crate::databases::with_database(&name, |db| db.load_analyses(id).ok()).flatten()
+        }
+        None => FINISHED.with(|finished| {
+            let finished = finished.borrow();
+            let (review, engine_id) = finished.as_ref()?;
+            Some(stored_review(game, review, engine_id))
+        }),
+    };
+    rows.unwrap_or_default()
+        .into_iter()
+        .map(Into::into)
+        .collect()
 }
 
 /// Forgets where the board's game came from: it is about to be replaced.
@@ -97,7 +139,7 @@ pub fn forget_removed(name: &str, ids: &[i64]) {
 /// Saves a finished review with the database game it belongs to, if the
 /// reviewed main line is still that game's main line.
 fn save(game: &Game, review: &GameReview, engine_id: &str) -> Option<String> {
-    let (name, id) = SOURCE.with(|source| source.borrow().clone())?;
+    let (name, id) = source()?;
     let result = crate::databases::with_database(&name, |db| {
         let Some(stored) = db.game(id)? else {
             return Ok(false);
@@ -147,7 +189,7 @@ pub fn toggle(window: &MainWindow) {
         window.set_review_status("Choose an engine first.".into());
         return;
     };
-    let game = crate::current_game();
+    let game = crate::played_game();
     if game.next(chal_core::Game::ROOT).is_none() {
         window.set_review_status("There are no moves to review.".into());
         return;
@@ -191,6 +233,7 @@ pub fn cancel(window: &MainWindow) {
     JUDGED.with(|judged| judged.borrow_mut().clear());
     EXPLAINED.with(|explained| explained.borrow_mut().clear());
     REVIEWED.with(|reviewed| reviewed.borrow_mut().take());
+    FINISHED.with(|finished| finished.borrow_mut().take());
     window.set_graph_wins(ModelRc::default());
     window.set_graph_marks(ModelRc::default());
     window.set_review_rows(ModelRc::default());
@@ -240,6 +283,8 @@ fn finish(
                 show_review(&window, &game, &review);
                 if let Some(saved) = save(&game, &review, &engine_id) {
                     window.set_review_status(saved.into());
+                } else {
+                    FINISHED.with(|f| *f.borrow_mut() = Some((review, engine_id)));
                 }
             }
             Err(ReviewError::Cancelled) => {}

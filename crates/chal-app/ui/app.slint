@@ -4,6 +4,7 @@
 import { Button, ListView } from "std-widgets.slint";
 import { Board, BoardArrow, PieceImage, PieceSprite, SquareData } from "board.slint";
 import { GameFilters, GameRow, GameRowView, OpeningRow, OpeningRowView, PanelButton, ProgressBar, SortHeader, SourcePicker } from "database.slint";
+import { ExportDialog, LineBar } from "lines.slint";
 import { EvalGraph, ExplanationPanel, GraphMark, ReviewMarks, ReviewRow, ReviewTable } from "review.slint";
 import { ReportCount, ReportEntry, ReportWindow, StyleRow } from "report.slint";
 import { AnalysisLine, Chip, EngineCard, GameInfo, MoveRow, MoveToken, NavButton, PlayerBar, PlayerInfo, ToolButton } from "game.slint";
@@ -224,6 +225,25 @@ export component MainWindow inherits Window {
     callback move-clicked(int);
     // A position of the reviewed line, by index, was clicked on the graph.
     callback graph-clicked(int);
+    // The bar under the move list: whether added moves are kept, and what
+    // can be done with them.
+    in property <string> line-status;
+    in property <bool> line-can-delete;
+    in property <bool> line-can-undo;
+    in property <bool> line-can-save;
+    in property <bool> line-can-export;
+    callback delete-line();
+    callback undo-delete();
+    callback save-to-my-games();
+    // Asks what to export: the board's game, or the ticked games.
+    callback export-board();
+    callback export-ticked();
+    // The export question: its title (empty while closed) and choices.
+    in-out property <string> export-title;
+    in-out property <bool> export-side-lines: true;
+    in-out property <bool> export-comments: true;
+    in-out property <bool> export-review: true;
+    callback export-chosen();
     // "back", "forward", "start" or "end".
     callback navigate(string);
 
@@ -247,6 +267,14 @@ export component MainWindow inherits Window {
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(event) => {
+            if (root.export-title != "") {
+                if (event.text == Key.Escape) {
+                    root.export-title = "";
+                } else if (event.text == Key.Return) {
+                    root.export-chosen();
+                }
+                return accept;
+            }
             if (event.text == "f" || event.text == "F") {
                 root.flipped = !root.flipped;
                 return accept;
@@ -280,6 +308,10 @@ export component MainWindow inherits Window {
                     root.select-games(false);
                     return accept;
                 }
+            }
+            if (root.panel == "game" && root.line-can-delete && (event.text == Key.Delete || event.text == Key.Backspace)) {
+                root.delete-line();
+                return accept;
             }
             if (event.text == Key.UpArrow || event.text == Key.Home) {
                 root.navigate("start");
@@ -671,6 +703,29 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
+                        LineBar {
+                            status: root.line-status;
+                            can-delete: root.line-can-delete;
+                            can-undo: root.line-can-undo;
+                            can-save: root.line-can-save;
+                            can-export: root.line-can-export;
+                            delete => {
+                                root.delete-line();
+                                keys.focus();
+                            }
+                            undo => {
+                                root.undo-delete();
+                                keys.focus();
+                            }
+                            save => {
+                                root.save-to-my-games();
+                                keys.focus();
+                            }
+                            export => {
+                                root.export-board();
+                                keys.focus();
+                            }
+                        }
                         HorizontalLayout {
                             spacing: 6px;
                             for kind in ["start", "back", "forward", "end"]: NavButton {
@@ -850,6 +905,14 @@ export component MainWindow inherits Window {
                             }
                         }
                         if root.selecting-games: PanelButton {
+                            text: "Export…";
+                            enabled: root.ticked-games > 0;
+                            clicked => {
+                                root.export-ticked();
+                                keys.focus();
+                            }
+                        }
+                        if root.selecting-games: PanelButton {
                             text: root.ticked-games == 0 ? "Remove…" : root.ticked-games == 1 ? "Remove 1 game…" : "Remove " + root.ticked-games + " games…";
                             enabled: root.ticked-games > 0 && !root.importing;
                             danger: true;
@@ -915,5 +978,22 @@ export component MainWindow inherits Window {
             }
         }
     }
+
+        if root.export-title != "": ExportDialog {
+            width: 100%;
+            height: 100%;
+            title: root.export-title;
+            side-lines <=> root.export-side-lines;
+            comments <=> root.export-comments;
+            review <=> root.export-review;
+            chosen => {
+                keys.focus();
+                root.export-chosen();
+            }
+            cancelled => {
+                root.export-title = "";
+                keys.focus();
+            }
+        }
 }
 }

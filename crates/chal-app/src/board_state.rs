@@ -4,7 +4,9 @@
 //! Chess rules come from `chal-core`; this module only tracks clicks, drags
 //! and stepping through the game.
 
-use chal_core::{BoardView, Color, Game, MoveInput, NodeId, Position, Role, Square, square_at};
+use chal_core::{
+    BoardView, Color, Game, MoveInput, NodeId, Position, RemovedLine, Role, Square, square_at,
+};
 
 /// One square as the UI draws it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -32,17 +34,40 @@ pub struct BoardState {
     /// square, so releasing there deselects it.
     pressed_selected: bool,
     pending_promotion: Option<(Square, Square)>,
+    /// The last move of the game as it was played. The user's own moves are
+    /// after it or beside the main line. `None` on a board they started
+    /// themselves, where every move is theirs.
+    end: Option<NodeId>,
+    /// The line just deleted, until the user does something else.
+    deleted: Option<RemovedLine>,
+    /// Goes up whenever the user adds, deletes or puts back moves.
+    edits: usize,
 }
 
 impl Default for BoardState {
     fn default() -> Self {
-        Self::with_game(Game::default())
+        let mut state = Self::with_game(Game::default());
+        state.end = None;
+        state
     }
 }
 
 impl BoardState {
+    /// A game whose whole main line was played.
     pub fn with_game(game: Game) -> Self {
+        Self::with_plies(game, usize::MAX)
+    }
+
+    /// A game of which the first `plies` main-line moves were played; the
+    /// user added the rest.
+    pub fn with_plies(game: Game, plies: usize) -> Self {
+        let end = std::iter::successors(Some(Game::ROOT), |&id| game.next(id))
+            .take(plies.saturating_add(1))
+            .last();
         Self {
+            end,
+            deleted: None,
+            edits: 0,
             game,
             current: Game::ROOT,
             selected: None,
@@ -53,6 +78,69 @@ impl BoardState {
 
     pub fn game(&self) -> &Game {
         &self.game
+    }
+
+    /// The game without the moves the user added after its end. Their side
+    /// lines are still in it; ids are the same as in [`Self::game`].
+    pub fn played_game(&self) -> Game {
+        match self.end {
+            Some(end) => self.game.ending_at(end),
+            None => self.game.clone(),
+        }
+    }
+
+    pub fn edits(&self) -> usize {
+        self.edits
+    }
+
+    /// How many main-line moves were played.
+    pub fn played_plies(&self) -> usize {
+        self.game
+            .ply(self.end.unwrap_or_else(|| self.game.line_end(Game::ROOT)))
+    }
+
+    /// The board's game is now in a database with these tags: from here on
+    /// its main line is the game, and new moves are the user's.
+    pub fn now_stored(&mut self, tags: Vec<(String, String)>) {
+        self.game.tags = tags;
+        if self.end.is_none() {
+            self.end = Some(self.game.line_end(Game::ROOT));
+        }
+    }
+
+    /// True for a move that is not part of the game as it was played, so it
+    /// can be deleted.
+    pub fn is_added(&self, node: NodeId) -> bool {
+        node != Game::ROOT
+            && self.end.is_none_or(|end| {
+                !self.game.is_mainline(node) || self.game.ply(node) > self.game.ply(end)
+            })
+    }
+
+    /// Deletes the current move and those after it, if they are not part of
+    /// the game as it was played, and shows the position before them.
+    pub fn delete_line(&mut self) {
+        if !self.is_added(self.current) {
+            return;
+        }
+        if let Some(line) = self.game.remove(self.current) {
+            self.go_to(line.parent);
+            self.deleted = Some(line);
+            self.edits += 1;
+        }
+    }
+
+    pub fn can_undo(&self) -> bool {
+        self.deleted.is_some()
+    }
+
+    /// Puts the line just deleted back and shows its first move.
+    pub fn undo_delete(&mut self) {
+        if let Some(line) = self.deleted.take() {
+            self.game.restore(line);
+            self.go_to(line.id);
+            self.edits += 1;
+        }
     }
 
     /// For edits that keep the tree's shape, such as filling in evals.
@@ -69,6 +157,7 @@ impl BoardState {
         if node.0 < self.game.len() {
             self.current = node;
             self.clear_selection();
+            self.deleted = None;
         }
     }
 
@@ -202,10 +291,11 @@ impl BoardState {
                     .map(|p| p.san.as_str())
                     == Some(san)
             });
+        let moves = self.game.len();
         let node = existing.or_else(|| self.game.add_san(self.current, san).ok());
         if let Some(node) = node {
-            self.current = node;
-            self.clear_selection();
+            self.go_to(node);
+            self.count_edit(moves);
         }
     }
 
@@ -280,8 +370,17 @@ impl BoardState {
         };
         // try_move only offers legal targets, so a failure here means the
         // position changed underneath us; ignoring the input is the safe answer.
+        let moves = self.game.len();
         if let Ok(node) = self.game.play(self.current, input) {
-            self.current = node;
+            self.go_to(node);
+            self.count_edit(moves);
+        }
+    }
+
+    /// Counts an edit if the game had only `moves` nodes before it.
+    fn count_edit(&mut self, moves: usize) {
+        if self.game.len() > moves {
+            self.edits += 1;
         }
     }
 }
@@ -454,6 +553,55 @@ mod tests {
         assert_eq!(piece_on(&state, Square::E5), "bP"); // main line end
         state.step_forward(); // already at the end
         assert_eq!(piece_on(&state, Square::E5), "bP");
+    }
+
+    #[test]
+    fn only_added_moves_can_be_deleted_and_put_back() {
+        let mut game = Game::default();
+        let e4 = game.add_san(Game::ROOT, "e4").unwrap();
+        let e5 = game.add_san(e4, "e5").unwrap();
+        let mut state = BoardState::with_game(game);
+        state.go_to_end();
+        state.delete_line();
+        assert_eq!((state.current(), state.edits()), (e5, 0));
+
+        // After the end of the game: not part of it.
+        state.play_san("Nf3");
+        assert_eq!(state.edits(), 1);
+        assert_eq!(state.played_plies(), 2);
+        assert_eq!(state.played_game().line_end(Game::ROOT), e5);
+        assert!(state.is_added(state.current()));
+
+        // Stepping onto a move that is there already changes nothing.
+        state.go_to(e4);
+        state.play_san("e5");
+        assert_eq!(state.edits(), 1);
+
+        state.go_to(e4);
+        state.play_san("c5");
+        let c5 = state.current();
+        state.delete_line();
+        assert_eq!((state.current(), state.edits()), (e4, 3));
+        assert_eq!(state.game().node(e4).children, [e5]);
+        state.undo_delete();
+        assert_eq!((state.current(), state.edits()), (c5, 4));
+        assert!(!state.can_undo());
+
+        state.delete_line();
+        state.step_back();
+        assert!(!state.can_undo());
+    }
+
+    #[test]
+    fn on_your_own_board_every_move_is_yours_until_it_is_stored() {
+        let mut state = BoardState::default();
+        state.play_san("e4");
+        assert!(state.is_added(state.current()));
+        state.now_stored(Vec::new());
+        assert!(!state.is_added(state.current()));
+        state.play_san("e5");
+        assert!(state.is_added(state.current()));
+        assert_eq!(state.played_plies(), 1);
     }
 
     #[test]

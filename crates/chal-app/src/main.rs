@@ -12,9 +12,12 @@ mod board_state;
 mod databases;
 mod db_list;
 mod engine_setup;
+mod export_games;
 mod file_picker;
 mod game_list;
 mod move_list;
+#[cfg(target_os = "macos")]
+mod open_files;
 mod openings;
 mod pieces;
 mod players;
@@ -23,6 +26,7 @@ mod reports;
 mod review;
 mod settings;
 mod settings_page;
+mod side_lines;
 mod sounds;
 
 use std::cell::RefCell;
@@ -55,13 +59,19 @@ thread_local! {
 
 /// Runs `update` on the board state, then redraws the board and move list.
 pub fn update_board(window: &MainWindow, update: impl FnOnce(&mut BoardState)) {
+    side_lines::clear_note();
     let fen = STATE.with(|state| {
         let before = state.borrow().current();
+        let edits = state.borrow().edits();
         let before_fen = state.borrow().fen();
         update(&mut state.borrow_mut());
         let state = state.borrow();
         if let Some(san) = state.moved_san(before, &before_fen) {
             sounds::play(sounds::Sound::for_san(san));
+        }
+        // Another game starts again from no edits, so it is not saved here.
+        if state.edits() > edits {
+            side_lines::save(window, state.game());
         }
         refresh(window, &state);
         state.fen()
@@ -126,6 +136,43 @@ fn main() -> Result<(), slint::PlatformError> {
             update_board(&window, BoardState::reset);
             players::show(&window, &Game::default());
             window.set_selected_game(0);
+        }
+    });
+
+    let weak = window.as_weak();
+    window.on_delete_line(move || {
+        if let Some(window) = weak.upgrade() {
+            update_board(&window, BoardState::delete_line);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_undo_delete(move || {
+        if let Some(window) = weak.upgrade() {
+            update_board(&window, BoardState::undo_delete);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_save_to_my_games(move || {
+        if let Some(window) = weak.upgrade() {
+            side_lines::save_to_my_games(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_export_board(move || {
+        if let Some(window) = weak.upgrade() {
+            export_games::ask_board(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_export_ticked(move || {
+        if let Some(window) = weak.upgrade() {
+            export_games::ask_ticked(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_export_chosen(move || {
+        if let Some(window) = weak.upgrade() {
+            export_games::chosen(&window);
         }
     });
 
@@ -280,7 +327,23 @@ fn main() -> Result<(), slint::PlatformError> {
         None => db_list::choose(&window, "My games"),
     }
 
-    window.run()
+    #[cfg(target_os = "macos")]
+    listen_for_files(&window);
+
+    let result = window.run();
+    side_lines::save_before_closing();
+    result
+}
+
+/// Opens the files that macOS hands over, now or while Chal runs.
+#[cfg(target_os = "macos")]
+fn listen_for_files(window: &MainWindow) {
+    let weak = window.as_weak();
+    open_files::listen(move |path| {
+        // Queued, because the first file can come before the event loop is
+        // ready to draw.
+        let _ = weak.upgrade_in_event_loop(move |window| game_list::open(&window, path));
+    });
 }
 
 fn toggle_analysis(window: &MainWindow) {
@@ -314,12 +377,13 @@ fn on<A: 'static>(
     );
 }
 
-/// Shows a loaded game from its start position, with its players.
-pub fn show_game(window: &MainWindow, game: Game) {
+/// Shows a loaded game from its start position, with its players. Main-line
+/// moves after the first `plies` are the user's own.
+pub fn show_game(window: &MainWindow, game: Game, plies: usize) {
     review::cancel(window);
     review::forget_source();
     players::show(window, &game);
-    update_board(window, |state| *state = BoardState::with_game(game));
+    update_board(window, |state| *state = BoardState::with_plies(game, plies));
 }
 
 /// The Zobrist hash of the position on the board.
@@ -332,9 +396,28 @@ pub fn current_side() -> Color {
     STATE.with(|state| state.borrow().position().side_to_move())
 }
 
-/// A copy of the game on the board, for background work.
-pub fn current_game() -> Game {
-    STATE.with(|state| state.borrow().game().clone())
+/// A copy of the game on the board for background work, without the moves
+/// the user added after its end.
+pub fn played_game() -> Game {
+    STATE.with(|state| state.borrow().played_game())
+}
+
+/// The game on the board as it was played, the same with every added move,
+/// and how many main-line moves were played.
+pub fn games_on_board() -> (Game, Game, usize) {
+    STATE.with(|state| {
+        let state = state.borrow();
+        (
+            state.played_game(),
+            state.game().clone(),
+            state.played_plies(),
+        )
+    })
+}
+
+/// Shows the bar under the move list again after something was saved.
+pub fn refresh_side_lines(window: &MainWindow) {
+    STATE.with(|state| side_lines::show(window, &state.borrow()));
 }
 
 /// Runs `update` on the game on the board, then redraws.
@@ -372,6 +455,7 @@ fn refresh(window: &MainWindow, state: &BoardState) {
     window.set_explanation_move(move_label.into());
     window.set_explanation(text.into());
     review::show(window, state.current());
+    side_lines::show(window, state);
 }
 
 /// ("12. Nf3", "Develops the knight to f3.") for the current move.

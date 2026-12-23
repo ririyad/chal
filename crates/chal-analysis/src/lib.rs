@@ -4,6 +4,7 @@
 //! explanations.
 
 mod classify;
+mod export;
 mod facts;
 mod mistakes;
 mod report;
@@ -16,6 +17,7 @@ mod templates;
 use chal_core::{Game, NodeId, Position};
 
 pub use classify::{Classification, MoveJudgement, Summary, judge_moves, move_accuracy, summarize};
+pub use export::{ExportError, ExportOptions, ReviewMark, export_game, export_games};
 pub use facts::{Castle, MoveFacts, move_facts};
 pub use mistakes::{MistakeFacts, mistake_facts};
 pub use report::{ClockBand, Counts, DEFAULT_GAMES, ErrorEntry, ErrorReport, Phase, error_report};
