@@ -67,6 +67,21 @@ pub fn toggle_all(window: &MainWindow) {
     tick_rows(window, |_, _| !all);
 }
 
+/// The database on screen and the ids of its ticked games, if there are any.
+pub fn ticked(window: &MainWindow) -> Option<(String, Vec<i64>)> {
+    let name = window.get_list_source().to_string();
+    if LISTED.with(|listed| *listed.borrow() != name) {
+        return None;
+    }
+    let games = window.get_games();
+    let ids: Vec<i64> = games
+        .iter()
+        .filter(|row| row.ticked)
+        .map(|row| i64::from(row.number))
+        .collect();
+    (!ids.is_empty()).then_some((name, ids))
+}
+
 fn tick_rows(window: &MainWindow, state: impl Fn(usize, &GameRow) -> bool) {
     let games = window.get_games();
     let mut count = 0;
@@ -232,6 +247,8 @@ fn remove(window: &MainWindow, name: String, ids: Vec<i64>) {
 /// the board stays there, no longer tied to the database.
 fn finish(window: &MainWindow, name: &str, ids: &[i64]) {
     crate::review::forget_removed(name, ids);
+    crate::side_lines::forget_removed(name, ids);
+    crate::refresh_side_lines(window);
     if window.get_list_source() == name {
         set_selecting(window, false);
         if ids.contains(&i64::from(window.get_selected_game())) {

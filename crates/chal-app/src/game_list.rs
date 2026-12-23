@@ -63,7 +63,7 @@ pub fn load_game(window: &MainWindow, number: usize) {
         let loaded = File::open(&path).and_then(|file| read_game_at(BufReader::new(file), number));
         let _ = weak.upgrade_in_event_loop(move |window| match loaded {
             Ok(Some(Ok(game))) => {
-                crate::show_game(&window, game);
+                crate::show_game(&window, game, usize::MAX);
             }
             Ok(Some(Err(err))) => window.set_game_title(format!("Could not load {err}.").into()),
             Ok(None) => {

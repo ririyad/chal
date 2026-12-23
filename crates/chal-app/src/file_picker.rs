@@ -41,3 +41,23 @@ pub fn pick_file(
         }
     });
 }
+
+/// Shows `dialog` as a save panel on `window` and calls `chosen` with where
+/// to save, if the user says. The panel itself asks before replacing a file.
+pub fn pick_save(
+    window: &MainWindow,
+    dialog: AsyncFileDialog,
+    chosen: impl FnOnce(&MainWindow, PathBuf) + 'static,
+) {
+    let dialog = dialog.set_parent(&window.window().window_handle());
+    let weak = window.as_weak();
+    // As in `pick_file`, this always runs inside the event loop.
+    let _ = slint::spawn_local(async move {
+        let Some(file) = dialog.save_file().await else {
+            return;
+        };
+        if let Some(window) = weak.upgrade() {
+            chosen(&window, file.path().to_path_buf());
+        }
+    });
+}

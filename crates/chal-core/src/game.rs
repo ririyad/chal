@@ -35,6 +35,15 @@ impl Eval {
     }
 }
 
+/// A line taken out by [`Game::remove`], for putting it back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RemovedLine {
+    /// The line's first move.
+    pub id: NodeId,
+    pub parent: NodeId,
+    index: usize,
+}
+
 /// Index of a node in a [`Game`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct NodeId(pub usize);
@@ -182,6 +191,50 @@ impl Game {
         Ok(existing.unwrap_or_else(|| self.push(parent, position, played)))
     }
 
+    /// A copy whose line stops at `end`: the moves after it and their side
+    /// lines are left out. Ids of the moves that stay are unchanged.
+    pub fn ending_at(&self, end: NodeId) -> Game {
+        let mut game = self.clone();
+        game.node_mut(end).children.clear();
+        game
+    }
+
+    /// Moves everything after `end` into a side line that starts by
+    /// repeating the move at `end`, so that the line stops there. PGN has
+    /// no other way to show moves that go on after the game.
+    pub fn move_rest_to_side_line(&mut self, end: NodeId) {
+        let node = self.node(end);
+        let (Some(parent), Some(played)) = (node.parent, node.played.clone()) else {
+            return;
+        };
+        if node.children.is_empty() {
+            return;
+        }
+        let position = node.position.clone();
+        let rest = std::mem::take(&mut self.node_mut(end).children);
+        let copy = self.push(parent, position, played);
+        for &id in &rest {
+            self.node_mut(id).parent = Some(copy);
+        }
+        self.node_mut(copy).children = rest;
+    }
+
+    /// Takes `id` and every move after it out of the game. Other ids stay
+    /// valid. `None` for the start, which has no move.
+    pub fn remove(&mut self, id: NodeId) -> Option<RemovedLine> {
+        let parent = self.previous(id)?;
+        let siblings = &mut self.node_mut(parent).children;
+        let index = siblings.iter().position(|&child| child == id)?;
+        siblings.remove(index);
+        Some(RemovedLine { id, parent, index })
+    }
+
+    /// Puts back a line that [`Game::remove`] took out of this game.
+    pub fn restore(&mut self, line: RemovedLine) {
+        let siblings = &mut self.node_mut(line.parent).children;
+        siblings.insert(line.index.min(siblings.len()), line.id);
+    }
+
     fn push(&mut self, parent: NodeId, position: Position, played: PlayedMove) -> NodeId {
         let id = NodeId(self.nodes.len());
         self.nodes.push(MoveNode {
@@ -203,6 +256,28 @@ impl Game {
 mod tests {
     use super::*;
     use crate::Square;
+
+    #[test]
+    fn lines_can_be_removed_and_put_back() {
+        let (mut game, [e4, e5, c5, nf3_side, nf3]) = sample();
+        let whole = game.clone();
+        let line = game.remove(c5).unwrap();
+        assert_eq!((line.id, line.parent), (c5, e4));
+        assert_eq!(game.node(e4).children, [e5]);
+        assert_eq!(game.line_end(Game::ROOT), nf3);
+        game.restore(line);
+        assert_eq!(game, whole);
+        assert_eq!(game.line_end(c5), nf3_side);
+        assert_eq!(game.remove(Game::ROOT), None);
+    }
+
+    #[test]
+    fn ending_at_leaves_out_later_moves() {
+        let (game, [e4, e5, c5, ..]) = sample();
+        let short = game.ending_at(e5);
+        assert_eq!(short.line_end(Game::ROOT), e5);
+        assert_eq!(short.node(e4).children, [e5, c5]);
+    }
 
     /// 1. e4 e5 (1... c5 2. Nf3) 2. Nf3
     fn sample() -> (Game, [NodeId; 5]) {

@@ -2,6 +2,35 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## 1.3.0
+
+Keep the moves you try out, and take your games to other chess programs.
+
+### Side lines
+
+- **Your own moves are saved with the game.** Play a different move in a game from My games or Masters and it stays there, with no button to press. The game as it was played never changes, so reviews and reports are unaffected.
+- **Save game** puts a game from a PGN file, or moves you played on an empty board, into My games. A review you already ran goes with it.
+- **Delete from here** removes a side line from the current move on (Delete or Backspace does the same), and **Undo** brings it back. Moves of the game itself can't be deleted.
+
+### Export
+
+- **Export…** under the move list writes the game to a PGN file. On the Database page, "Select games" and "Export…" write all the ticked games to one file.
+- You choose whether to include side lines, comments and clock times, and Chal's review marks and evaluations.
+
+### Opening files
+
+- **Double-click a `.pgn` file to open it in Chal.** If another program opens your `.pgn` files now, choose Chal once with "Open with".
+
+### Downloads
+
+| System | File |
+| --- | --- |
+| Windows | `.msi` or `-setup.exe` (or the Microsoft Store, once listed) |
+| macOS (Apple Silicon) | `.dmg` or `.app.zip` |
+| Linux | `.deb` or `.AppImage` |
+
+The macOS build is not signed or notarized. On first launch, right-click Chal and choose Open, or run `xattr -cr /Applications/Chal.app`. Windows may show a SmartScreen warning for the same reason: choose More info, then Run anyway.
+
 ## 1.2.2
 
 Fixes for importing games and for live analysis.

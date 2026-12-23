@@ -11,6 +11,7 @@ repository.workspace = true
 chal-core = { path = "../chal-core" }
 chal-db = { path = "../chal-db" }
 chal-engine = { path = "../chal-engine" }
+chal-pgn = { path = "../chal-pgn" }
 shakmaty = "0.30"
 thiserror = "2"
 
