@@ -187,9 +187,9 @@ classification icon and the engine line. No animated character.
   index: moves played, games, score, average opponent rating, and the user's
   own results in that line compared with the Masters database.
 
-- **Progress over time** (Proposal, from the prototype
-  https://claude.ai/artifact/63LECnbJgctd5pUK4eEkUg): the last 1, 3 or 6
-  months against the same length of time before, for one speed at a time.
+- **Progress over time** (Proposal, from the prototype the owner saw): the
+  last 1, 3 or 6 months against the same length of time before, for one speed
+  at a time.
   - Measures: mistakes and blunders per 100 of the user's moves (the main
     one), mean accuracy, share of games without a blunder, and mean rating.
     Rating is kept separate per site and speed. Win rate is left out: sites
@@ -200,8 +200,8 @@ classification icon and the engine line. No animated character.
     "Too few games" or "No clear change".
   - Also accuracy by phase and errors per 100 moves by tag, now and before.
 
-**Play it out** (behaviour from the prototype the owner liked,
-https://claude.ai/artifact/KjPG8hZ3WbhrzftjzUD67h; the numbers are Proposals)
+**Play it out** (behaviour from the prototype the owner liked; the numbers are
+Proposals)
 
 - For a game with a winner whose last position is not checkmate, Stockfish
   plays both sides from that position, about 0.5 s a move, until mate, a draw
