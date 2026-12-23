@@ -60,7 +60,8 @@ jobs:
         shell: bash
         run: |
           packager() {
-            cargo packager --release --formats ${{ matrix.formats }} --out-dir ../../dist
+            # Verbose, or a failing WiX or NSIS step does not say why.
+            cargo packager --verbose --release --formats ${{ matrix.formats }} --out-dir ../../dist
           }
           packager && exit 0
           # cargo-packager caches the AppImage AppRun as mode 0744, which
