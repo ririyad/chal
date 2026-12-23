@@ -31,6 +31,7 @@ struct Month {
 #[derive(Deserialize)]
 struct ApiGame {
     url: String,
+    uuid: Option<String>,
     /// `chess` for standard chess; variants have their own names.
     rules: String,
     end_time: i64,
@@ -127,7 +128,7 @@ fn read_month(job: &Job<'_>, mut answer: Vec<ApiGame>) -> Result<Batch, SyncErro
         match read.transpose().map_err(|error| job.bad_answer(error))? {
             Some(Ok(game)) if has_moves(&game) => batch.games.push(SyncedGame {
                 game,
-                source_id: game_id(&api_game.url).to_owned(),
+                source_id: game_id(api_game).to_owned(),
             }),
             Some(Err(error)) => batch.unreadable.push(GameError {
                 number: index + 1,
@@ -139,10 +140,14 @@ fn read_month(job: &Job<'_>, mut answer: Vec<ApiGame>) -> Result<Batch, SyncErro
     Ok(batch)
 }
 
-/// `live/123` of `https://www.chess.com/game/live/123`: live and daily games
-/// are numbered apart.
-fn game_id(url: &str) -> &str {
-    url.split_once("/game/").map_or(url, |(_, id)| id)
+/// The game's `uuid`. Without one, `live/123` of its address
+/// `https://www.chess.com/game/live/123`; the PGN's `Link` tag has begun to
+/// use the uuid there, so the number may not last.
+fn game_id(game: &ApiGame) -> &str {
+    game.uuid.as_deref().unwrap_or_else(|| {
+        let url = game.url.as_str();
+        url.split_once("/game/").map_or(url, |(_, id)| id)
+    })
 }
 
 #[cfg(test)]
@@ -172,7 +177,14 @@ mod tests {
         assert_eq!(result.unwrap(), Outcome::Finished);
         // Sorted by when they ended, without the Chess960 game and the one
         // that has no moves.
-        assert_eq!(ids(&batches), ["live/1001", "daily/77", "live/1005"]);
+        assert_eq!(
+            ids(&batches),
+            [
+                "live/1001",
+                "804c837c-ed98-11f1-961a-f1d1c101000b",
+                "live/1005"
+            ]
+        );
         assert_eq!(batches[0].months, Some((1, 2)));
         assert_eq!(batches[1].months, Some((2, 2)));
         assert_eq!(batches[0].cursor, Some(cursor(1_795_000_000)));

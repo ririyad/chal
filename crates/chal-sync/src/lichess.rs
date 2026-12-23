@@ -128,11 +128,13 @@ fn fetch_page(job: &mut Job<'_>, stream: &Stream, since: Option<i64>) -> Result<
     Ok(page)
 }
 
-/// The eight characters after `lichess.org/`, also in the `GameId` tag.
+/// The `GameId` tag, or the id in the game's address
+/// (`lichess.org/q7ZvsdUF`, since 2026 also `lichess.org/game/q7ZvsdUF`).
 fn game_id(game: &Game) -> Option<String> {
     let id = game.tag("GameId").or_else(|| {
         game.tag("Site")?
             .strip_prefix("https://lichess.org/")
+            .map(|path| path.strip_prefix("game/").unwrap_or(path))
             .and_then(|path| path.split(['/', '?', '#']).next())
     })?;
     (!id.is_empty()).then(|| id.to_owned())
@@ -199,6 +201,18 @@ mod tests {
         assert!(asked[0].starts_with("https://lichess.org/api/games/user/Rook_Fan?perfType=ultra"));
         assert!(asked[0].contains("sort=dateAsc"));
         assert!(asked.iter().all(|url| !url.contains("since")));
+    }
+
+    #[test]
+    fn the_id_is_found_in_both_forms_of_the_address() {
+        for site in [
+            "https://lichess.org/abcd1234",
+            "https://lichess.org/game/abcd1234",
+        ] {
+            let pgn = format!("[Site \"{site}\"]\n\n1. e4 *\n");
+            let game = read_games(pgn.as_bytes()).next().unwrap().unwrap().unwrap();
+            assert_eq!(game_id(&game).as_deref(), Some("abcd1234"));
+        }
     }
 
     #[test]
