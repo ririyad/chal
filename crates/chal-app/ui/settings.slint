@@ -1,8 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Settings page of the side panel: the engine and game review.
 
-import { CheckBox, ComboBox, SpinBox } from "std-widgets.slint";
+import { CheckBox, ComboBox, LineEdit, SpinBox } from "std-widgets.slint";
 import { PanelButton } from "database.slint";
+
+// A site to sync from, with the username if the user added one.
+export struct AccountRow {
+    site: string,
+    username: string,
+    // "Synced 2 hours ago. 1,204 games.", or what went wrong.
+    status: string,
+    problem: bool,
+}
 
 component Heading inherits Text {
     font-size: 15px;
@@ -31,6 +40,56 @@ component Field inherits HorizontalLayout {
     }
 }
 
+// One site: a box to add a username, or the username and Remove.
+component AccountField inherits VerticalLayout {
+    in property <AccountRow> account;
+    in property <bool> syncing;
+    property <string> typed;
+    callback add(string);
+    callback remove();
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 8px;
+        height: 32px;
+        Text {
+            width: 90px;
+            text: root.account.site;
+            color: #e0e0e0;
+            vertical-alignment: center;
+        }
+        if root.account.username == "": LineEdit {
+            horizontal-stretch: 1;
+            placeholder-text: "Username";
+            text <=> root.typed;
+            accepted => { root.add(root.typed); }
+        }
+        if root.account.username == "": PanelButton {
+            text: "Add";
+            clicked => { root.add(root.typed); }
+        }
+        if root.account.username != "": Text {
+            horizontal-stretch: 1;
+            text: root.account.username;
+            color: #f0f0f0;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.account.username != "": PanelButton {
+            text: "Remove";
+            enabled: !root.syncing;
+            clicked => {
+                root.typed = "";
+                root.remove();
+            }
+        }
+    }
+    if root.account.status != "": Hint {
+        text: root.account.status;
+        color: root.account.problem ? #e8913a : #a0a0a0;
+    }
+}
+
 export component SettingsPage inherits VerticalLayout {
     in property <string> engine-status;
     in property <bool> engine-missing;
@@ -47,6 +106,15 @@ export component SettingsPage inherits VerticalLayout {
     // A newer release to offer, such as "sf_20", and what the check found.
     in property <string> stockfish-update;
     in property <string> update-status;
+    in property <[AccountRow]> accounts;
+    in property <bool> has-accounts;
+    in property <bool> syncing;
+    in property <bool> importing;
+    in property <string> sync-status;
+    in property <bool> sync-problem;
+    callback add-account(int, string);
+    callback remove-account(int);
+    callback sync();
     callback check-update();
     callback changed();
     callback choose-engine();
@@ -155,6 +223,32 @@ export component SettingsPage inherits VerticalLayout {
         text: "Play move sounds";
         checked <=> root.sounds;
         toggled => { root.changed(); }
+    }
+
+    Rectangle { height: 6px; }
+    Heading { text: "Lichess and Chess.com (optional)"; }
+    Hint {
+        text: "Chal works fully offline. If you play on these sites, add your username to copy your finished games into My games; no password is needed. Chal contacts them only when you press Sync now.";
+    }
+    for account[index] in root.accounts: AccountField {
+        account: account;
+        syncing: root.syncing;
+        add(username) => { root.add-account(index, username); }
+        remove => { root.remove-account(index); }
+    }
+    if root.has-accounts: HorizontalLayout {
+        spacing: 8px;
+        PanelButton {
+            text: root.syncing ? "Stop sync" : "Sync now";
+            enabled: !root.importing;
+            clicked => { root.sync(); }
+        }
+        Hint {
+            text: root.sync-status;
+            color: root.sync-problem ? #e8913a : #a0a0a0;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
     }
 
     Rectangle { height: 6px; }

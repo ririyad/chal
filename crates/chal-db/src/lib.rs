@@ -203,7 +203,8 @@ mod tests {
                 "games",
                 "positions",
                 "removed_games",
-                "sync_state"
+                "sync_state",
+                "synced_accounts"
             ]
         );
         assert_eq!(db.game_count().unwrap(), 0);

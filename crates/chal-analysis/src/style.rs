@@ -53,21 +53,20 @@ pub struct StyleMeasure {
     pub reading: String,
 }
 
-/// The profile of the player named in `filter` over their newest `limit`
-/// games matching it; `None` without a player name.
+/// The profile of the player `filter` picks over their newest `limit`
+/// games matching it; `None` without a player.
 pub fn style_profile(
     db: &Database,
     filter: &GameFilter,
     limit: usize,
 ) -> Result<Option<StyleStats>, DbError> {
-    let player = filter.player.trim().to_lowercase();
-    if player.is_empty() {
+    if !filter.has_player() {
         return Ok(None);
     }
     let (games, _) = db.find_games(filter, SortBy::Newest, limit)?;
     let mut stats = StyleStats::default();
     for listing in &games {
-        let Some(side) = side_of(listing, &player, filter.colour) else {
+        let Some(side) = side_of(listing, filter) else {
             continue;
         };
         let Some(game) = db.game(listing.id)? else {
@@ -82,11 +81,10 @@ pub fn style_profile(
     Ok(Some(stats))
 }
 
-fn side_of(game: &GameListing, player: &str, colour: Option<Color>) -> Option<Color> {
-    let plays = |name: &str| name.to_lowercase().contains(player);
+fn side_of(game: &GameListing, filter: &GameFilter) -> Option<Color> {
     [(Color::White, &game.white), (Color::Black, &game.black)]
         .into_iter()
-        .find(|&(c, name)| plays(name) && colour.is_none_or(|wanted| wanted == c))
+        .find(|&(c, name)| filter.is_player(name) && filter.colour.is_none_or(|wanted| wanted == c))
         .map(|(c, _)| c)
 }
 

@@ -2,6 +2,19 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## Unreleased
+
+### Your Lichess and Chess.com games (optional)
+
+- Chal stays an offline app: it never goes online by itself. If you play on Lichess or Chess.com and want your games in Chal, add your username in Settings. No password is needed.
+- **Sync now** then appears on the Database page and copies your finished standard games into My games. The next time it only fetches newer ones and marks them "New". You can stop at any time; it goes on from there.
+- Games you already imported as PGN are recognised, not added twice, and games you removed are not brought back.
+- **Reports** use your usernames as "you" when the Player box is empty.
+
+### Fixes
+
+- The number boxes, lists and labels in Settings are dark on every system, so "Play move sounds" can be read again.
+
 ## 1.3.0
 
 Keep the moves you try out, and take your games to other chess programs.

@@ -4,7 +4,7 @@
 use chal_core::Game;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::import::insert_game;
+use crate::import::{insert_game, unix_now};
 use crate::{Database, Result, content_hash};
 
 /// How far a stream of games (see `chal-sync`) has been downloaded for a
@@ -18,9 +18,10 @@ pub struct SyncPoint<'a> {
 }
 
 /// What became of a batch of synced games.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SyncReport {
-    pub added: usize,
+    /// The ids of the new games.
+    pub added: Vec<i64>,
     /// Games that were already there, synced or imported as PGN.
     pub known: usize,
     /// Games the user removed earlier, left out again.
@@ -43,7 +44,11 @@ impl Database {
             if was_removed(&tx, source, source_id)? {
                 report.removed += 1;
             } else if insert_game(&tx, game, source, Some(source_id))? {
-                report.added += 1;
+                report.added.push(tx.query_row(
+                    "SELECT id FROM games WHERE source = ?1 AND source_id = ?2",
+                    [source, source_id],
+                    |row| row.get(0),
+                )?);
             } else {
                 claim_imported(&tx, game, source, source_id)?;
                 report.known += 1;
@@ -70,6 +75,40 @@ impl Database {
                 |row| row.get(0),
             )
             .optional()?)
+    }
+
+    /// Notes that everything `username` has on `source` is here as of now.
+    pub fn sync_finished(&self, source: &str, username: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO synced_accounts (source, username, synced_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT (source, username) DO UPDATE SET synced_at = ?3",
+            params![source, username.to_lowercase(), unix_now()],
+        )?;
+        Ok(())
+    }
+
+    /// When `username`'s games on `source` were last synced to the end, in
+    /// Unix seconds.
+    pub fn synced_at(&self, source: &str, username: &str) -> Result<Option<i64>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT synced_at FROM synced_accounts WHERE source = ?1 AND username = ?2",
+                [source, &username.to_lowercase()],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    /// How many of `username`'s games from `source` are here.
+    pub fn synced_count(&self, source: &str, username: &str) -> Result<u64> {
+        let count: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM games WHERE source = ?1
+             AND (white = ?2 COLLATE NOCASE OR black = ?2 COLLATE NOCASE)",
+            [source, username],
+            |row| row.get(0),
+        )?;
+        Ok(u64::try_from(count).unwrap_or(0))
     }
 }
 
@@ -122,9 +161,9 @@ mod tests {
         .unwrap()
     }
 
-    fn report(added: usize, known: usize, removed: usize) -> SyncReport {
+    fn report(added: &[i64], known: usize, removed: usize) -> SyncReport {
         SyncReport {
-            added,
+            added: added.to_vec(),
             known,
             removed,
         }
@@ -144,12 +183,26 @@ mod tests {
     fn syncing_again_adds_nothing_and_moves_the_point_on() {
         let mut db = Database::open_in_memory().unwrap();
         assert_eq!(db.sync_time("lichess", "me").unwrap(), None);
-        assert_eq!(sync(&mut db, 10), report(2, 0, 0));
-        assert_eq!(sync(&mut db, 20), report(0, 2, 0));
+        assert_eq!(sync(&mut db, 10), report(&[1, 2], 0, 0));
+        assert_eq!(sync(&mut db, 20), report(&[], 2, 0));
         assert_eq!(db.game_count().unwrap(), 2);
         assert_eq!(db.sync_time("lichess", "ME").unwrap(), Some(20));
         assert_eq!(db.sync_time("chesscom", "me").unwrap(), None);
         assert_eq!(db.sync_time("lichess", "someone").unwrap(), None);
+    }
+
+    #[test]
+    fn knows_when_an_account_was_synced_and_its_games() {
+        let mut db = Database::open_in_memory().unwrap();
+        sync(&mut db, 10);
+        assert_eq!(db.synced_at("lichess", "me").unwrap(), None);
+        db.sync_finished("lichess", "Me").unwrap();
+        db.sync_finished("lichess", "Me").unwrap();
+        assert!(db.synced_at("lichess", "ME").unwrap() > Some(0));
+        assert_eq!(db.synced_at("chesscom", "me").unwrap(), None);
+        assert_eq!(db.synced_count("lichess", "me").unwrap(), 2);
+        assert_eq!(db.synced_count("lichess", "a").unwrap(), 1);
+        assert_eq!(db.synced_count("chesscom", "me").unwrap(), 0);
     }
 
     #[test]
@@ -159,7 +212,7 @@ mod tests {
         let plain = PGN.replace("{ [%clk 0:05:00] } ", "");
         db.import_pgn(plain.as_bytes(), |_| ControlFlow::Continue(()))
             .unwrap();
-        assert_eq!(sync(&mut db, 10), report(0, 2, 0));
+        assert_eq!(sync(&mut db, 10), report(&[], 2, 0));
         let lichess = |id: &str| ("lichess".to_owned(), Some(id.to_owned()));
         assert_eq!(sources(&db), [lichess("one"), lichess("two")]);
     }
@@ -169,7 +222,7 @@ mod tests {
         let mut db = Database::open_in_memory().unwrap();
         sync(&mut db, 10);
         assert_eq!(db.remove_games(&[1]).unwrap(), 1);
-        assert_eq!(sync(&mut db, 20), report(0, 1, 1));
+        assert_eq!(sync(&mut db, 20), report(&[], 1, 1));
         assert_eq!(db.game_count().unwrap(), 1);
         // Importing it from a file is the user's own wish.
         let import = db
@@ -187,7 +240,7 @@ mod tests {
         let other = db
             .add_synced("chesscom", [("one", &games[1].1)], None)
             .unwrap();
-        assert_eq!(other, report(1, 0, 0));
+        assert_eq!(other, report(&[2], 0, 0));
         assert_eq!(db.sync_time("lichess", "me").unwrap(), None);
     }
 }

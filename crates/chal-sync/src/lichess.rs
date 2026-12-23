@@ -13,6 +13,8 @@ use crate::{Batch, Cursor, Halt, Job, SyncError, SyncedGame, Update, has_moves};
 
 /// Games per request.
 const PAGE: usize = 300;
+/// Games between two progress updates; about a second's worth.
+const STEP: usize = 25;
 /// The oldest `since` Lichess accepts, in milliseconds.
 const FIRST_GAME_MS: i64 = 1_356_998_400_070;
 
@@ -109,6 +111,9 @@ fn fetch_page(job: &mut Job<'_>, stream: &Stream, since: Option<i64>) -> Result<
             reason: error.to_string(),
         })?;
         page.count += 1;
+        if page.count.is_multiple_of(STEP) {
+            job.update(Update::Receiving { games: page.count })?;
+        }
         match item {
             Ok(game) => {
                 page.last_start = page.last_start.max(started_at(&game));
@@ -296,6 +301,21 @@ mod tests {
         );
         assert_eq!(result.unwrap(), Outcome::Stopped);
         assert_eq!(net.slept.get(), Duration::from_secs(2));
+    }
+
+    #[test]
+    fn can_be_stopped_within_a_page() {
+        let net = FakeNet::default().answer(200, &page_of(PAGE, "2026.01.01"));
+        let mut batches = 0;
+        let result = sync_account(&net, Site::Lichess, "Rook_Fan", &[], &mut |update| {
+            batches += usize::from(matches!(update, Update::Games(_)));
+            match update {
+                Update::Receiving { games: 50 } => ControlFlow::Break(()),
+                _ => ControlFlow::Continue(()),
+            }
+        });
+        assert_eq!(result.unwrap(), Outcome::Stopped);
+        assert_eq!(batches, 0);
     }
 
     #[test]

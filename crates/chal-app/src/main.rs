@@ -28,6 +28,7 @@ mod settings;
 mod settings_page;
 mod side_lines;
 mod sounds;
+mod sync;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -257,6 +258,31 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     window.on_open_about(about::open);
     settings_page::show(&window);
+    sync::show_accounts(&window);
+    let weak = window.as_weak();
+    window.on_settings_opened(move || {
+        if let Some(window) = weak.upgrade() {
+            sync::show_accounts(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_add_account(move |index, username| {
+        if let Some(window) = weak.upgrade() {
+            sync::add_account(&window, index, &username);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_remove_account(move |index| {
+        if let Some(window) = weak.upgrade() {
+            sync::remove_account(&window, index);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_sync_clicked(move || {
+        if let Some(window) = weak.upgrade() {
+            sync::clicked(&window);
+        }
+    });
     let weak = window.as_weak();
     window.on_check_stockfish_update(move || {
         if let Some(window) = weak.upgrade() {

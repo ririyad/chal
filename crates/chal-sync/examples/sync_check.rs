@@ -31,6 +31,7 @@ fn main() {
     let result = sync_account(&Web::new(), site, name, &cursors, &mut |update| {
         match update {
             Update::Waiting { seconds } => println!("waiting, {seconds} s left"),
+            Update::Receiving { games } => println!("{games} games received"),
             Update::Games(batch) => {
                 println!(
                     "{} games, {} unreadable, cursor {:?}, months {:?}",

@@ -81,7 +81,11 @@ impl GameResult {
 pub struct GameFilter {
     /// Part of a player's name, in any case.
     pub player: String,
-    /// The colour `player` had. Ignored without a player.
+    /// The user's own names, whole and in any case, such as their Lichess
+    /// and Chess.com usernames: games that any of them played. Ignored when
+    /// `player` is set.
+    pub names: Vec<String>,
+    /// The colour the player had. Ignored without a player.
     pub colour: Option<Color>,
     pub result: Option<GameResult>,
     /// Earliest date, as PGN writes it: `2024`, `2024.03` or `2024.03.15`.
@@ -96,6 +100,24 @@ pub struct GameFilter {
     pub position: Option<u64>,
     /// Only games with a saved review.
     pub reviewed: bool,
+}
+
+impl GameFilter {
+    /// Whether the filter picks a player, by `player` or `names`.
+    pub fn has_player(&self) -> bool {
+        !self.player.trim().is_empty() || !self.names.is_empty()
+    }
+
+    /// Whether `name` is the player the filter picks; false without one.
+    pub fn is_player(&self, name: &str) -> bool {
+        let name = name.to_lowercase();
+        let player = self.player.trim().to_lowercase();
+        if player.is_empty() {
+            self.names.iter().any(|own| own.to_lowercase() == name)
+        } else {
+            name.contains(&player)
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -219,6 +241,7 @@ impl Database {
 /// Builds ` WHERE ...` (or nothing) with `?` placeholders and their values.
 pub(crate) fn where_clause(filter: &GameFilter) -> (String, Vec<Value>) {
     let mut terms: Vec<&str> = Vec::new();
+    let own_names;
     let mut values: Vec<Value> = Vec::new();
     let mut text = |value: String| values.push(Value::Text(value));
 
@@ -234,6 +257,20 @@ pub(crate) fn where_clause(filter: &GameFilter) -> (String, Vec<Value>) {
             }
         }
         text(pattern);
+    } else if !filter.names.is_empty() {
+        let marks = vec!["?"; filter.names.len()].join(", ");
+        let sides: &[&str] = match filter.colour {
+            Some(Color::White) => &["white"],
+            Some(Color::Black) => &["black"],
+            None => &["white", "black"],
+        };
+        let mut either = Vec::new();
+        for side in sides {
+            either.push(format!("{side} COLLATE NOCASE IN ({marks})"));
+            filter.names.iter().for_each(|name| text(name.clone()));
+        }
+        own_names = format!("({})", either.join(" OR "));
+        terms.push(&own_names);
     }
     if let Some(result) = filter.result {
         terms.push("result = ?");
@@ -326,6 +363,29 @@ mod tests {
                 .collect(),
             total,
         )
+    }
+
+    #[test]
+    fn own_names_match_whole_and_in_any_case() {
+        let db = database();
+        let names = |names: &[&str], colour| {
+            filter(|f| {
+                f.names = names.iter().map(|&name| name.to_owned()).collect();
+                f.colour = colour;
+            })
+        };
+        let count = |filter: &GameFilter| whites(&db, filter, SortBy::Newest).1;
+        assert_eq!(count(&names(&["rashed"], None)), 3);
+        assert_eq!(count(&names(&["rash"], None)), 0);
+        assert_eq!(count(&names(&["RASHED", "nakamura"], None)), 4);
+        assert_eq!(count(&names(&["rashed"], Some(Color::White))), 1);
+        // The player box wins.
+        let mut other = names(&["rashed"], None);
+        other.player = "carl".into();
+        assert_eq!(count(&other), 2);
+        assert!(other.is_player("Carlsen") && !other.is_player("Rashed"));
+        assert!(names(&["rashed"], None).is_player("Rashed"));
+        assert!(!GameFilter::default().has_player());
     }
 
     fn filter(edit: impl FnOnce(&mut GameFilter)) -> GameFilter {

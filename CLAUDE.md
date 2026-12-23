@@ -35,7 +35,12 @@ Milestones), one branch and one pull request per slice.
      game review, but with **no animated character**.
 8. The owner works on Chal about 10 hours a week and builds it mostly with
    Claude Code from this file, so slices must be small and self-contained.
-9. **2.0 scope** (chosen 2026-12-23):
+9. **Offline first** (2026-12-23): Chal is an offline app. It goes online only
+   when the user presses a button that says so, never at startup, on a timer
+   or in the background. **Sync is optional**: until the user adds a username
+   in Settings there is no sync button outside Settings and no nagging, and
+   everything else works without it.
+10. **2.0 scope** (chosen 2026-12-23):
    - **Lichess and Chess.com sync**, moved here from v1.
    - **Review many games in one go**, so that reports have reviewed games to
      count.
@@ -304,7 +309,7 @@ Show the owner a prototype before building a new screen; M9 and M10 have one.
 - [x] 5.2 Chess.com client with fixtures.
 - [x] 5.3 Store synced games: source and source id, incremental state in
   `sync_state`, de-duplication (also against games imported as PGN).
-- [ ] 5.4 Accounts in Settings, "Sync now" with progress and Stop. The
+- [x] 5.4 Accounts in Settings, "Sync now" with progress and Stop. The
   reports use the account names as "you" when the Player box is empty.
 
 **M8: Review many games**
@@ -641,3 +646,15 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   and its sync point in one transaction, recognises games already imported as
   PGN and leaves out removed ones (migration 0005). "3 days per move" now
   counts as correspondence.
+- 2026-12-23: M5.4 done, strictly opt-in at the owner's request (Decided 9).
+  Settings has "Lichess and Chess.com (optional)": a username per site
+  (a pasted profile address works too), saved in `settings.toml`. With one
+  added, "Sync now" / "Stop sync" shows there and on the Database page.
+  `chal-app/src/sync.rs` is the only place that starts a sync; its test
+  `only_the_buttons_go_online` checks that nothing else in the app goes
+  online. A failing site does not keep the other from its turn. Games from
+  later syncs are marked "New" until the next sync or restart
+  (`synced_accounts` tells a first sync from a later one). With the Player
+  box empty, reports count the moves of the added usernames
+  (`GameFilter::names`, whole names). Settings scrolls, and the ready-made
+  controls are always dark.

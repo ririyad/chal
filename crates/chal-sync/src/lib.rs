@@ -76,6 +76,11 @@ pub struct Cursor {
 /// What a running sync has to say.
 #[derive(Clone, Debug)]
 pub enum Update {
+    /// Games of a batch that is still arriving, so that a long download
+    /// shows progress and can be stopped. A stopped batch is dropped.
+    Receiving {
+        games: usize,
+    },
     Games(Batch),
     /// The site asked for a pause; repeated every second.
     Waiting {
@@ -147,6 +152,14 @@ pub fn sync_account(
         Err(Halt::Stopped) => Ok(Outcome::Stopped),
         Err(Halt::Failed(error)) => Err(error),
     }
+}
+
+/// The username in what the user typed or pasted: the name itself, `@name`,
+/// or the address of a profile such as `https://lichess.org/@/name`.
+pub fn username_in(text: &str) -> Option<&str> {
+    let text = text.trim().trim_end_matches('/');
+    let name = text.rsplit('/').next()?.trim_start_matches('@');
+    is_username(name).then_some(name)
 }
 
 /// Both sites allow letters, digits, `-` and `_`, so a checked name is safe
@@ -231,6 +244,20 @@ mod tests {
             assert!(net.asked().is_empty());
         }
         assert!(is_username("Some_Player-1"));
+    }
+
+    #[test]
+    fn usernames_are_found_in_profile_addresses() {
+        assert_eq!(username_in(" Some_Player-1 "), Some("Some_Player-1"));
+        assert_eq!(username_in("@rook"), Some("rook"));
+        assert_eq!(username_in("https://lichess.org/@/rook"), Some("rook"));
+        assert_eq!(
+            username_in("https://www.chess.com/member/rook/"),
+            Some("rook")
+        );
+        for bad in ["", "two words", "me@example.com", "x?y=1"] {
+            assert_eq!(username_in(bad), None, "{bad}");
+        }
     }
 
     #[test]

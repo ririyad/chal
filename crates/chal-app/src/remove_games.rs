@@ -114,6 +114,10 @@ pub fn ask(window: &MainWindow) {
         window.set_import_status("Games can be removed once the import has finished.".into());
         return;
     }
+    if window.get_syncing() {
+        window.set_sync_status("Games can be removed once the sync has finished.".into());
+        return;
+    }
     let selecting = window.get_selecting_games();
     let highlighted = window.get_selected_game();
     let rows: Vec<GameRow> = window
@@ -248,6 +252,7 @@ fn remove(window: &MainWindow, name: String, ids: Vec<i64>) {
 fn finish(window: &MainWindow, name: &str, ids: &[i64]) {
     crate::review::forget_removed(name, ids);
     crate::side_lines::forget_removed(name, ids);
+    crate::sync::forget_removed(name, ids);
     crate::refresh_side_lines(window);
     if window.get_list_source() == name {
         set_selecting(window, false);

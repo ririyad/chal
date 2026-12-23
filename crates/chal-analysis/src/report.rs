@@ -259,14 +259,14 @@ pub fn error_report(
 
 /// Whose moves count in `game`: the filter's player's side(s), or both.
 fn counted_sides(game: &GameListing, filter: &GameFilter) -> Vec<Color> {
-    let player = filter.player.trim().to_lowercase();
-    if player.is_empty() {
+    if !filter.has_player() {
         return vec![Color::White, Color::Black];
     }
-    let plays = |name: &str| name.to_lowercase().contains(&player);
     [(Color::White, &game.white), (Color::Black, &game.black)]
         .into_iter()
-        .filter(|&(colour, name)| plays(name) && filter.colour.is_none_or(|c| c == colour))
+        .filter(|&(colour, name)| {
+            filter.is_player(name) && filter.colour.is_none_or(|c| c == colour)
+        })
         .map(|(colour, _)| colour)
         .collect()
 }
