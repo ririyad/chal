@@ -2,6 +2,41 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## Unreleased
+
+A roomier Chal: every part of the app now has the whole window.
+
+### Five pages
+
+- **Game, Database, Openings, Reports and Settings** are full pages at the top of the window. Going to another page and back keeps your place, and live analysis pauses while you are away from the Game page.
+- **On first start** Chal shows the three things to begin with: import a PGN file, get Stockfish, or play some moves.
+
+### Database
+
+- **A real table** with a column each for players, ratings, result, date, opening and moves. Click a heading to sort by it.
+- **Look before you open.** One click shows a game on a small board beside the list, with its comment and buttons to step through it. Double-click or Enter opens it.
+- **One search box** finds players, events, openings and years. The other filters are behind "More filters".
+- **Reviewed and Not reviewed** list only those games.
+- Tick boxes are always there, so removing or exporting several games no longer starts with "Select games".
+
+### Openings
+
+- **Its own page and board.** Play through an opening without touching your open game. Moves show your score beside the masters', with the games that reached the position below.
+- Choose whose games to count, and with which colour.
+- "Show in Database" lists the games that reach the position.
+
+### Reports
+
+- **No second window.** Choose a player and how many games to count at the top; Chal remembers the player and uses it in Openings too.
+- Errors are listed blunders first, and one click shows the position and the explanation. "Open on the board" goes to that move in the game.
+
+### Game
+
+- The evaluation graph is now beside the board, so the board uses the full height of the window.
+- Before a review, Chal says about how long it will take. You can also review a game again, for example with a deeper search.
+- A comment before the first move is shown with the explanations.
+- A review keeps running while you use the other pages.
+
 ## 2.0.0
 
 Copy your Lichess and Chess.com games into Chal, if you want to.

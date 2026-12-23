@@ -234,9 +234,13 @@ Proposals)
 
 ### chal-app (Slint UI)
 
-- Main screens: Database (game list with filters and search), Game (board,
-  move list, engine panel, explanation panel), Reports, Settings (engine,
-  accounts to sync, databases).
+- Five pages, each using the whole window (Decided, from a prototype the owner
+  approved on 2026-12-23): Game (board, move list, engine, explanation,
+  evaluation graph, review), Database (table with search and filters beside a
+  small board), Openings (its own board and the opening tree), Reports (Errors
+  and Style) and Settings (engine, review, sounds, accounts to sync, About).
+  Chal starts on Database. No page may waste space or look cramped, from
+  900 x 620 up; the owner's window is about 1288 x 710.
 - Board (Proposal): self-drawn in Slint with the cburnett SVG piece set (also
   used by Lichess; licensed under GPL among others), move by click or drag,
   last-move and check highlights, arrows for engine lines, flip.
@@ -327,7 +331,7 @@ Show the owner a prototype before building a new screen; M9 and M10 have one.
 - [ ] 9.1 Measures by month and period in `chal-analysis`, with tests.
 - [ ] 9.2 "Better", "Worse", "No clear change" and "Too few games", by the
   rules under Reports.
-- [ ] 9.3 Progress page in the Reports window: speed and period switches, the
+- [ ] 9.3 "Progress" beside Errors and Style on the Reports page: speed and period switches, the
   four measures and the summary sentence.
 - [ ] 9.4 Chart by month, accuracy by phase and errors by tag.
 
@@ -664,3 +668,15 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
 - 2026-12-23: Version 2.0.0 (owner's request): 1.3.0 plus sync.
 - 2026-12-23: README screenshots retaken from 2.0.0 at double resolution (the
   50 great games in My games, one week of The Week in Chess in Masters).
+- 2026-12-23: UI overhaul, not released yet (owner's request, from an HTML
+  prototype he approved): the side panel's pages and the Reports window became
+  five full pages (see chal-app above). Shared looks are in `widgets.slint`,
+  and `preview.slint` with `preview.rs` is the small board of Database and
+  Reports. `people.rs` holds whose games Openings and Reports count: usernames
+  from Settings, everyone, or any player in My games, saved as `player` in
+  `settings.toml`. Openings has its own line, apart from the open game.
+  `GameFilter` gained free text (`text`) and "not reviewed", and
+  `Database::players` lists the players of a database. Live analysis pauses
+  off the Game page (`PAUSED` in `main.rs`). After a drop-down closes,
+  `list-closing` in `app.slint` gives the keyboard back to the page, or the
+  arrow keys would change the drop-down.

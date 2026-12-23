@@ -8,7 +8,7 @@ English, all on your own computer, with no account and no subscription.
 Chal is a native app written in Rust with a [Slint](https://slint.dev) UI: no
 browser engine inside.
 
-![A reviewed game in Chal: Morphy's Opera Game at 10.Nxb5, marked brilliant on the board with teal squares and a !! badge, with engine arrows and lines, the explanation of the move, the review table, the evaluation graph and the move list with each move judged](docs/screenshot.png)
+![A reviewed game in Chal: Morphy's Opera Game at 10.Nxb5, marked brilliant on the board with teal squares and a !! badge, with engine arrows and lines, the explanation of the move, the evaluation graph, the review table and the move list with each move judged](docs/screenshot.png)
 
 ## What it does
 
@@ -22,13 +22,14 @@ browser engine inside.
   captures play a wooden click as you step through a game (switch it off in
   Settings).
 - **Keep a database.** Import PGN files into **My games** and a separate
-  **Masters** database. Filter by player, result, date, opening or speed, and
-  find every game that reaches the position on the board. Remove the games you
-  no longer want, one or many at a time.
+  **Masters** database. Type a player, event, opening or year to find a game,
+  look through it beside the list, and export or remove one or many at a time.
+- **Study openings.** Play through an opening and see how your games and the
+  masters' score at every step, and which games reached that position.
 - **Work offline.** Your games stay on your computer. If you like, Chal can
   copy your own games from Lichess and Chess.com with one click.
-- **See your patterns.** Reports list your recurring errors, describe your
-  playing style and score your openings against the masters.
+- **See your patterns.** Reports list your recurring errors, blunders first,
+  and describe your playing style, for you or any other player.
 - **Analyse live.** An eval bar, the engine's best lines and arrows on the
   board follow every position you look at.
 
@@ -39,22 +40,26 @@ Championship.
 
 ![A blunder in Chal: Ding Liren's 55.Rf2 in game 14 of the 2024 World Championship, its squares red with a ?? badge, and the explanation saying that Black's best answer Rxf2 wins the rook and that Ra4 was better](docs/screenshot-blunder.png)
 
-**Your games in one list.** Sort, filter and select them, and see which ones
-are reviewed.
+**Your games in one list.** Search, sort and tick them, see which ones are
+reviewed, and look at a game without opening it.
 
-![The Database page in Chal: a list of grandmaster games with ratings, results, dates and Reviewed marks beside a board showing the chosen game](docs/screenshot-database.png)
+![The Database page in Chal: a table of grandmaster games with ratings, results, dates, openings and a tick for each reviewed game, beside a small board showing the chosen game](docs/screenshot-database.png)
+
+**Openings, yours beside the masters'.** Click a move to go deeper.
+
+![The Openings page in Chal: the board after 1.e4 c5 beside a table of the next moves with games and scores from My games and Masters, and the games that reached the position](docs/screenshot-openings.png)
 
 **Reports on your play.** Where the mistakes happen, and how you win. Here are
 ten of Magnus Carlsen's games.
 
 | Errors | Style |
 | --- | --- |
-| ![The error report: counts of inaccuracies, mistakes and blunders by phase, by colour and by what went wrong, beside a list of every error](docs/screenshot-errors.png) | ![The style profile: how the player wins, checks and captures per game, castling, game length, opening variety, sacrifices and accuracy by phase, each with a sentence explaining it](docs/screenshot-style.png) |
+| ![The error report: counts of inaccuracies, mistakes and blunders by phase, by colour and by what went wrong, beside a list of every error and a board showing the chosen one](docs/screenshot-errors.png) | ![The style profile: how the player wins, checks and captures per game, castling, game length, opening variety, sacrifices and accuracy by phase, each with a sentence explaining it](docs/screenshot-style.png) |
 
 **Your online games, only if you want them.** Chal goes online for this only
 when you press Sync now.
 
-<img src="docs/screenshot-sync.png" width="611" alt="The Lichess and Chess.com section in Settings, marked optional, with an empty username box for each site">
+<img src="docs/screenshot-sync.png" width="620" alt="The Lichess and Chess.com section in Settings, marked optional, with an empty username box for each site">
 
 ## Install
 
@@ -79,29 +84,28 @@ The builds are not signed yet, so your system will warn you the first time:
    not have one, click **Download Stockfish** and Chal fetches the official
    build for you. (Stockfish is not bundled with Chal.)
 2. **Bring in your games.** Export your games as a PGN file (Lichess and
-   Chess.com both offer this on your profile), then choose
-   **Import into My games…** on the Database page. Big files import in the
-   background. Or add your Lichess or Chess.com username in **Settings** and
+   Chess.com both offer this on your profile), then click **Import PGN…** on
+   the first page. Big files import in the background. Or add your Lichess or Chess.com username in **Settings** and
    press **Sync now**; this is optional, and the only time Chal contacts those
    sites.
-3. **Open a game.** Click it in the game list. Step through the moves with the
-   arrow keys, or click any move. **F** flips the board.
+3. **Open a game.** Click it in the **Database** to see it beside the list, and
+   double-click it to open it. Step through the moves with the arrow keys, or
+   click any move. **F** flips the board.
 4. **Review it.** Click **Review game**. When it finishes, read the
-   explanation beside each move, and click the evaluation graph under the
-   board to jump to the turning points. The review is saved, so it opens
-   instantly next time.
+   explanation of each move, and click the evaluation graph beside the board
+   to jump to the turning points. The review is saved, so it opens instantly
+   next time.
 5. **Try your own ideas.** Play a different move at any point. In a saved
    game it is kept as a side line; for a game from a PGN file, click
    **Save game** first. **Export…** writes a game to a PGN file for other
    chess programs.
-6. **Find your habits.** Open **Filters** on the Database page, type your
-   name in the **Player** box, then open **Reports…** to see your errors and
-   your style. If you added your username in Settings, you can leave the box
-   empty. **Openings** shows how your moves score against the masters.
+6. **Find your habits.** Choose your name at the top of **Reports** to see your
+   errors and your style; Chal remembers it. **Openings** shows how your moves
+   score against the masters.
 
-Want a quick look at a position instead? Play the moves on the board and press
-**Space** (or **Analyse**) for live analysis. Engine strength and review depth are in
-**Settings**.
+Want a quick look at a position instead? Play the moves on the board of the
+**Game** page and press **Space** (or **Live analysis**). Engine strength and
+review depth are in **Settings**.
 
 ## Build from source
 
