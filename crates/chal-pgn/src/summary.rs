@@ -10,6 +10,8 @@ use pgn_reader::shakmaty::{CastlingMode, Chess, Position};
 use pgn_reader::{RawTag, Reader, SanPlus, Skip, Visitor};
 use thiserror::Error;
 
+use crate::text::decode;
+
 /// The tags and length of one game in a PGN file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GameSummary {
@@ -78,8 +80,8 @@ impl Visitor for SummaryVisitor {
         name: &[u8],
         value: RawTag<'_>,
     ) -> ControlFlow<Self::Output> {
-        let name = String::from_utf8_lossy(name).into_owned();
-        let value = value.decode_utf8_lossy().into_owned();
+        let name = decode(name);
+        let value = decode(&value.decode());
         apply_tag(summary, &name, &value);
         summary.tags.push((name, value));
         ControlFlow::Continue(())

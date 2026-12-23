@@ -167,7 +167,7 @@ fn import_file(
 ) -> Result<ImportReport, DbError> {
     let file = File::open(source)?;
     let total = file.metadata().map_or(0, |meta| meta.len());
-    let mut db = Database::open(db_path)?;
+    let mut db = Database::open_another(db_path)?;
     let progress = |progress| {
         on_progress(progress, total);
         if cancel.load(Ordering::Relaxed) {

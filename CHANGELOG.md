@@ -2,6 +2,31 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## 1.2.2
+
+Fixes for importing games and for live analysis.
+
+### Importing
+
+- **A large Masters import no longer fails when you search during it.** Searching Masters or looking at Openings while an import ran could stop it with "database is locked".
+- **Games with unusual side variations are kept.** A null move (`--`) or an illegal move in a variation used to skip the whole game. Now the variation's moves up to there stay, and the rest becomes a comment. An illegal move in the game itself still skips it.
+- **Names and comments from older PGN files read correctly.** Files that are not UTF-8 are read as Windows Western text, so "Müller" is no longer "M�ller". Games imported before keep the damaged names: remove them and import the file again.
+
+### Game page
+
+- **Live analysis at checkmate and stalemate** shows the result instead of "Thinking…", and carries on when you step back. If analysis stops or can't start, the engine card says why.
+- **The columns keep their width.** Long engine lines no longer squeeze the move list and its buttons.
+
+### Downloads
+
+| System | File |
+| --- | --- |
+| Windows | `.msi` or `-setup.exe` (or the Microsoft Store, once listed) |
+| macOS (Apple Silicon) | `.dmg` or `.app.zip` |
+| Linux | `.deb` or `.AppImage` |
+
+The macOS build is not signed or notarized. On first launch, right-click Chal and choose Open, or run `xattr -cr /Applications/Chal.app`. Windows may show a SmartScreen warning for the same reason: choose More info, then Run anyway.
+
 ## 1.2.1
 
 Remove the games you no longer want from your databases.

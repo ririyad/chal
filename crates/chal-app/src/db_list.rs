@@ -117,7 +117,8 @@ pub fn refresh(window: &MainWindow) {
     window.set_games_status(format!("Searching {name}…").into());
     let weak = window.as_weak();
     std::thread::spawn(move || {
-        let found = Database::open(&path).and_then(|db| db.find_games(&filter, sort, LIMIT));
+        let found =
+            Database::open_another(&path).and_then(|db| db.find_games(&filter, sort, LIMIT));
         let _ = weak.upgrade_in_event_loop(move |window| {
             if SEARCH.with(Cell::get) != search || window.get_list_source() != name.as_str() {
                 return;

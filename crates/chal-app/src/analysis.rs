@@ -55,6 +55,8 @@ pub fn start(window: &MainWindow, path: PathBuf, fen: String) {
             let _ = weak.upgrade_in_event_loop(move |window| {
                 WORKER.with(|worker| worker.borrow_mut().take());
                 window.set_analysing(false);
+                window.set_analysis_lines(ModelRc::default());
+                window.set_engine_arrows(ModelRc::default());
                 window.set_analysis_depth(format!("Analysis stopped: {err}").into());
             });
         }
@@ -103,6 +105,8 @@ struct Search {
     position: Position,
     lines: BTreeMap<u32, Info>,
     changed: bool,
+    /// The engine has sent its `bestmove`, so nothing more will come.
+    finished: bool,
 }
 
 fn run(
@@ -117,14 +121,16 @@ fn run(
     engine.is_ready()?;
     let mut search: Option<Search> = None;
     loop {
-        let command = if search.is_some() {
+        let searching = search.as_ref().is_some_and(|search| !search.finished);
+        let command = if searching {
             commands.try_recv()
         } else {
             commands.recv().map_err(|_| TryRecvError::Disconnected)
         };
         match command {
             Ok(Command::Analyse(fen)) => {
-                if search.take().is_some() {
+                search = None;
+                if searching {
                     finish_search(&mut engine)?;
                 }
                 // Positions come from the board, so they are legal; skip
@@ -132,25 +138,33 @@ fn run(
                 let Ok(position) = Position::from_fen(&fen) else {
                     continue;
                 };
+                // With no legal move there is nothing to search.
+                if let Some(over) = game_over(&position) {
+                    show_snapshot(weak, over);
+                    continue;
+                }
                 engine.go(&fen, Limit::default())?;
                 search = Some(Search {
                     position,
                     lines: BTreeMap::new(),
                     changed: false,
+                    finished: false,
                 });
             }
             Ok(Command::Stop) | Err(TryRecvError::Disconnected) => {
-                if search.is_some() {
+                if searching {
                     finish_search(&mut engine)?;
                 }
                 return Ok(());
             }
             Err(TryRecvError::Empty) => {}
         }
-        if let Some(search) = search.as_mut() {
+        if let Some(search) = search.as_mut().filter(|search| !search.finished) {
             read_for(&engine, search, UPDATE_EVERY)?;
-            if std::mem::take(&mut search.changed) {
-                send_snapshot(weak, search);
+            if std::mem::take(&mut search.changed)
+                && let Some(snapshot) = snapshot(search)
+            {
+                show_snapshot(weak, snapshot);
             }
         }
     }
@@ -178,6 +192,10 @@ fn read_for(engine: &Engine, search: &mut Search, time: Duration) -> Result<(), 
             Some(EngineLine::Info(info)) if info.score.is_some() && !info.pv.is_empty() => {
                 search.lines.insert(info.multipv.unwrap_or(1), info);
                 search.changed = true;
+            }
+            Some(EngineLine::BestMove(_)) => {
+                search.finished = true;
+                return Ok(());
             }
             Some(_) => {}
             None => return Ok(()),
@@ -239,10 +257,29 @@ fn snapshot(search: &Search) -> Option<Snapshot> {
     })
 }
 
-fn send_snapshot(weak: &Weak<MainWindow>, search: &Search) {
-    let Some(snapshot) = snapshot(search) else {
-        return;
+/// What to show when the side to move has been mated or stalemated; `None`
+/// while it still has a move.
+fn game_over(position: &Position) -> Option<Snapshot> {
+    let (result, white_percent, reason) = if position.is_checkmate() {
+        match position.side_to_move() {
+            Color::White => ("0-1", 0.0, "Checkmate"),
+            Color::Black => ("1-0", 100.0, "Checkmate"),
+        }
+    } else if position.is_stalemate() {
+        ("½-½", 50.0, "Stalemate")
+    } else {
+        return None;
     };
+    Some(Snapshot {
+        eval_text: result.to_owned(),
+        white_percent,
+        depth: reason.to_owned(),
+        lines: Vec::new(),
+        first_moves: Vec::new(),
+    })
+}
+
+fn show_snapshot(weak: &Weak<MainWindow>, snapshot: Snapshot) {
     let _ = weak.upgrade_in_event_loop(move |window| {
         // Output from a search the user has already stopped is dropped.
         if !is_running() {
@@ -345,6 +382,23 @@ mod tests {
     }
 
     #[test]
+    fn a_finished_game_shows_its_result() {
+        let over = |fen: &str| {
+            let shot = game_over(&Position::from_fen(fen).unwrap())?;
+            Some((shot.eval_text, shot.white_percent, shot.depth))
+        };
+        assert_eq!(
+            over("rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3"),
+            Some(("0-1".to_owned(), 0.0, "Checkmate".to_owned()))
+        );
+        assert_eq!(
+            over("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"),
+            Some(("½-½".to_owned(), 50.0, "Stalemate".to_owned()))
+        );
+        assert_eq!(over("4k3/8/8/8/8/8/4P3/4K3 b - - 0 1"), None);
+    }
+
+    #[test]
     fn snapshot_shows_lines_from_whites_side() {
         let position = Position::from_fen("4k3/8/8/8/8/8/4P3/4K3 b - - 0 1").unwrap();
         let mut lines = BTreeMap::new();
@@ -354,6 +408,7 @@ mod tests {
             position,
             lines,
             changed: true,
+            finished: false,
         };
         let shot = snapshot(&search).unwrap();
         assert_eq!(shot.eval_text, "+2.50");

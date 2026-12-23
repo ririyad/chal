@@ -68,7 +68,7 @@ pub fn refresh(window: &MainWindow) {
     std::thread::spawn(move || {
         let stats = |path: Option<std::path::PathBuf>, filter: &GameFilter| {
             path.map_or(Ok(Vec::new()), |path| {
-                Database::open(&path).and_then(|db| db.opening_moves(zobrist, filter))
+                Database::open_another(&path).and_then(|db| db.opening_moves(zobrist, filter))
             })
         };
         let found = stats(mine, &filter)

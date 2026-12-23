@@ -224,8 +224,9 @@ export component EngineCard inherits Rectangle {
                 text: root.depth;
             }
             if !root.analysing: Text {
-                text: root.engine-status;
-                color: #9a9a9a;
+                // Why analysis stopped or could not start, if it did.
+                text: root.depth != "" ? root.depth : root.engine-status;
+                color: root.depth != "" ? #e8913a : #9a9a9a;
                 font-size: 12px;
                 vertical-alignment: center;
                 overflow: elide;
