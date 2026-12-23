@@ -1,0 +1,104 @@
+{
+ "games": [
+  {
+   "url": "https://www.chess.com/game/live/1005",
+   "time_control": "600+5",
+   "end_time": 1796200000,
+   "rated": true,
+   "fen": "8/8/8/8/8/8/8/8 w - -",
+   "time_class": "rapid",
+   "rules": "chess",
+   "white": {
+    "rating": 1500,
+    "result": "win",
+    "@id": "https://api.chess.com/pub/player/rook_fan",
+    "username": "Rook_Fan",
+    "uuid": "00000000-0000-0000-0000-000000000000"
+   },
+   "black": {
+    "rating": 1488,
+    "result": "resigned",
+    "@id": "https://api.chess.com/pub/player/opponent",
+    "username": "Opponent",
+    "uuid": "00000000-0000-0000-0000-000000000000"
+   },
+   "eco": "https://www.chess.com/openings/Scandinavian-Defense",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.02\"]\n[Round \"-\"]\n[White \"Rook_Fan\"]\n[Black \"Opponent\"]\n[Result \"1-0\"]\n[ECO \"B01\"]\n[UTCDate \"2026.12.02\"]\n[UTCTime \"10:26:40\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1488\"]\n[TimeControl \"600+5\"]\n[Termination \"Rook_Fan won by resignation\"]\n[Link \"https://www.chess.com/game/live/1005\"]\n\n1. e4 {[%clk 0:02:59.9]} 1... d5 {[%clk 0:02:58.1]} 2. exd5 {[%clk 0:02:59]} 2... Qxd5 {[%clk 0:02:57.3]} 3. Nc3 {[%clk 0:02:58.2]} 1-0\n"
+  },
+  {
+   "url": "https://www.chess.com/game/daily/77",
+   "time_control": "1/259200",
+   "end_time": 1796100000,
+   "rated": true,
+   "fen": "8/8/8/8/8/8/8/8 w - -",
+   "time_class": "daily",
+   "rules": "chess",
+   "white": {
+    "rating": 1500,
+    "result": "win",
+    "@id": "https://api.chess.com/pub/player/rook_fan",
+    "username": "Rook_Fan",
+    "uuid": "00000000-0000-0000-0000-000000000000"
+   },
+   "black": {
+    "rating": 1488,
+    "result": "resigned",
+    "@id": "https://api.chess.com/pub/player/opponent",
+    "username": "Opponent",
+    "uuid": "00000000-0000-0000-0000-000000000000"
+   },
+   "eco": "https://www.chess.com/openings/Scandinavian-Defense",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.02\"]\n[Round \"-\"]\n[White \"Rook_Fan\"]\n[Black \"Opponent\"]\n[Result \"1-0\"]\n[ECO \"D30\"]\n[UTCDate \"2026.10.02\"]\n[UTCTime \"10:26:40\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1488\"]\n[TimeControl \"1/259200\"]\n[Termination \"Rook_Fan won by resignation\"]\n[Link \"https://www.chess.com/game/daily/77\"]\n\n1. d4 d5 2. c4 e6 1-0\n",
+   "start_time": 1790936800
+  },
+  {
+   "url": "https://www.chess.com/game/live/1003",
+   "time_control": "180",
+   "end_time": 1796150000,
+   "rated": true,
+   "fen": "8/8/8/8/8/8/8/8 w - -",
+   "time_class": "blitz",
+   "rules": "chess960",
+   "white": {
+    "rating": 1500,
+    "result": "win",
+    "@id": "https://api.chess.com/pub/player/rook_fan",
+    "username": "Rook_Fan",
+    "uuid": "00000000-0000-0000-0000-000000000000"
+   },
+   "black": {
+    "rating": 1488,
+    "result": "resigned",
+    "@id": "https://api.chess.com/pub/player/opponent",
+    "username": "Opponent",
+    "uuid": "00000000-0000-0000-0000-000000000000"
+   },
+   "eco": "https://www.chess.com/openings/Scandinavian-Defense",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"Rook_Fan\"]\n[Black \"Opponent\"]\n[Result \"1-0\"]\n[ECO \"B01\"]\n[SetUp \"1\"]\n[FEN \"nqrbbnkr/pppppppp/8/8/8/8/PPPPPPPP/NQRBBNKR w HChc - 0 1\"]\n[Variant \"Chess960\"]\n[UTCDate \"2026.12.01\"]\n[UTCTime \"10:26:40\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1488\"]\n[TimeControl \"180\"]\n[Termination \"Rook_Fan won by resignation\"]\n[Link \"https://www.chess.com/game/live/1003\"]\n\n1. g4 b5 1-0\n"
+  },
+  {
+   "url": "https://www.chess.com/game/live/1004",
+   "time_control": "180",
+   "end_time": 1796160000,
+   "rated": true,
+   "fen": "8/8/8/8/8/8/8/8 w - -",
+   "time_class": "blitz",
+   "rules": "chess",
+   "white": {
+    "rating": 1500,
+    "result": "win",
+    "@id": "https://api.chess.com/pub/player/rook_fan",
+    "username": "Rook_Fan",
+    "uuid": "00000000-0000-0000-0000-000000000000"
+   },
+   "black": {
+    "rating": 1488,
+    "result": "resigned",
+    "@id": "https://api.chess.com/pub/player/opponent",
+    "username": "Opponent",
+    "uuid": "00000000-0000-0000-0000-000000000000"
+   },
+   "eco": "https://www.chess.com/openings/Scandinavian-Defense"
+  }
+ ]
+}

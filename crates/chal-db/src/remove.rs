@@ -7,14 +7,20 @@ impl Database {
     /// Removes the games with these ids, with their indexed positions and
     /// saved reviews, and returns how many there were. Ids that are not in
     /// the database are ignored. Either every game goes or, on an error,
-    /// none does.
+    /// none does. Synced games are remembered, so that a sync does not
+    /// bring them back.
     pub fn remove_games(&mut self, ids: &[i64]) -> Result<usize> {
         let tx = self.conn.transaction()?;
         let mut removed = 0;
         {
+            let mut remember = tx.prepare(
+                "INSERT OR IGNORE INTO removed_games (source, source_id)
+                 SELECT source, source_id FROM games WHERE id = ?1 AND source_id IS NOT NULL",
+            )?;
             // Positions and analyses follow through ON DELETE CASCADE.
             let mut statement = tx.prepare("DELETE FROM games WHERE id = ?1")?;
             for id in ids {
+                remember.execute([id])?;
                 removed += statement.execute([id])?;
             }
         }

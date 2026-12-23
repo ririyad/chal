@@ -633,3 +633,10 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   winit's delegate class, the only `unsafe` code in Chal.
 - 2026-12-23: 2.0 planned with the owner: sync (M5, moved from v1), reviewing many games in one go (M8), Progress
   over time (M9) and Play it out (M10). Nothing built yet.
+- 2026-12-23: M5.1 to M5.3 done, not yet reachable from the app. `chal-sync`:
+  `sync_account` downloads one account's games in batches through a `Net`
+  trait (`Web` is the real one; tests use canned answers written in the
+  sites' documented formats). `chal-db`: `Database::add_synced` saves a batch
+  and its sync point in one transaction, recognises games already imported as
+  PGN and leaves out removed ones (migration 0005). "3 days per move" now
+  counts as correspondence.

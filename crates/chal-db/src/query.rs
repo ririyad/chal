@@ -29,9 +29,10 @@ impl Speed {
 
     /// Reads tags like `300+3` (seconds plus increment) or `1/259200`
     /// (correspondence). Lichess's rule: base plus 40 times the increment.
-    /// Must match `migrations/0002_speed.sql`.
+    /// Lichess writes correspondence as `3 days per move`.
+    /// Must match `migrations/0002_speed.sql` and `0005_sync.sql`.
     pub fn from_time_control(tc: &str) -> Option<Speed> {
-        if tc.contains('/') {
+        if tc.contains('/') || tc.ends_with("per move") {
             return Some(Speed::Correspondence);
         }
         let (base, increment) = tc.split_once('+').unwrap_or((tc, "0"));
