@@ -331,8 +331,8 @@ Show the owner a prototype before building a new screen; M9 and M10 have one.
 - [ ] 9.1 Measures by month and period in `chal-analysis`, with tests.
 - [ ] 9.2 "Better", "Worse", "No clear change" and "Too few games", by the
   rules under Reports.
-- [ ] 9.3 "Progress" beside Errors and Style on the Reports page: speed and period switches, the
-  four measures and the summary sentence.
+- [ ] 9.3 "Progress" beside Errors and Style on the Reports page: speed and
+  period switches, the four measures and the summary sentence.
 - [ ] 9.4 Chart by month, accuracy by phase and errors by tag.
 
 **M10: Play it out**
@@ -668,7 +668,7 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
 - 2026-12-23: Version 2.0.0 (owner's request): 1.3.0 plus sync.
 - 2026-12-23: README screenshots retaken from 2.0.0 at double resolution (the
   50 great games in My games, one week of The Week in Chess in Masters).
-- 2026-12-23: UI overhaul, not released yet (owner's request, from an HTML
+- 2026-12-23: Version 2.1.0, the UI overhaul (owner's request, from an HTML
   prototype he approved): the side panel's pages and the Reports window became
   five full pages (see chal-app above). Shared looks are in `widgets.slint`,
   and `preview.slint` with `preview.rs` is the small board of Database and

@@ -2,7 +2,7 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
-## Unreleased
+## 2.1.0
 
 A roomier Chal: every part of the app now has the whole window.
 
@@ -36,6 +36,16 @@ A roomier Chal: every part of the app now has the whole window.
 - Before a review, Chal says about how long it will take. You can also review a game again, for example with a deeper search.
 - A comment before the first move is shown with the explanations.
 - A review keeps running while you use the other pages.
+
+### Downloads
+
+| System | File |
+| --- | --- |
+| Windows | `.msi` or `-setup.exe` (or the Microsoft Store, once listed) |
+| macOS (Apple Silicon) | `.dmg` or `.app.zip` |
+| Linux | `.deb` or `.AppImage` |
+
+The macOS build is not signed or notarized. On first launch, right-click Chal and choose Open, or run `xattr -cr /Applications/Chal.app`. Windows may show a SmartScreen warning for the same reason: choose More info, then Run anyway.
 
 ## 2.0.0
 
