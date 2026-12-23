@@ -32,7 +32,29 @@ browser engine inside.
 - **Analyse live.** An eval bar, the engine's best lines and arrows on the
   board follow every position you look at.
 
+## A closer look
+
+**A blunder explained.** Ding Liren's 55.Rf2 in the last game of the 2024 World
+Championship.
+
 ![A blunder in Chal: Ding Liren's 55.Rf2 in game 14 of the 2024 World Championship, its squares red with a ?? badge, and the explanation saying that Black's best answer Rxf2 wins the rook and that Ra4 was better](docs/screenshot-blunder.png)
+
+**Your games in one list.** Sort, filter and select them, and see which ones
+are reviewed.
+
+![The Database page in Chal: a list of grandmaster games with ratings, results, dates and Reviewed marks beside a board showing the chosen game](docs/screenshot-database.png)
+
+**Reports on your play.** Where the mistakes happen, and how you win. Here are
+ten of Magnus Carlsen's games.
+
+| Errors | Style |
+| --- | --- |
+| ![The error report: counts of inaccuracies, mistakes and blunders by phase, by colour and by what went wrong, beside a list of every error](docs/screenshot-errors.png) | ![The style profile: how the player wins, checks and captures per game, castling, game length, opening variety, sacrifices and accuracy by phase, each with a sentence explaining it](docs/screenshot-style.png) |
+
+**Your online games, only if you want them.** Chal goes online for this only
+when you press Sync now.
+
+<img src="docs/screenshot-sync.png" width="611" alt="The Lichess and Chess.com section in Settings, marked optional, with an empty username box for each site">
 
 ## Install
 
@@ -74,7 +96,8 @@ The builds are not signed yet, so your system will warn you the first time:
    chess programs.
 6. **Find your habits.** Open **Filters** on the Database page, type your
    name in the **Player** box, then open **Reports…** to see your errors and
-   your style. **Openings** shows how your moves score against the masters.
+   your style. If you added your username in Settings, you can leave the box
+   empty. **Openings** shows how your moves score against the masters.
 
 Want a quick look at a position instead? Play the moves on the board and press
 **Space** (or **Analyse**) for live analysis. Engine strength and review depth are in
