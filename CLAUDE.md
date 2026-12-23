@@ -37,6 +37,8 @@ Milestones), one branch and one pull request per slice.
    Claude Code from this file, so slices must be small and self-contained.
 9. **2.0 scope** (chosen 2026-12-23):
    - **Lichess and Chess.com sync**, moved here from v1.
+   - **Review many games in one go**, so that reports have reviewed games to
+     count.
    - **Progress over time**: a report on whether the user is getting better.
    - **Play it out**: Stockfish finishes a resigned game from its final
      position.
@@ -285,8 +287,8 @@ lands.
 
 ### 2.0
 
-Build in this order. M9 does not depend on the others and can move earlier.
-Show the owner a prototype before building a new screen; M8 and M9 have one.
+Build in this order. M10 does not depend on the others and can move earlier.
+Show the owner a prototype before building a new screen; M9 and M10 have one.
 
 **M5: Sync**
 - [ ] 5.1 Lichess client in `chal-sync` with recorded fixtures.
@@ -296,24 +298,32 @@ Show the owner a prototype before building a new screen; M8 and M9 have one.
 - [ ] 5.4 Accounts in Settings, "Sync now" with progress and Stop. The
   reports use the account names as "you" when the Player box is empty.
 
-**M8: Progress over time**
-- [ ] 8.1 Measures by month and period in `chal-analysis`, with tests.
-- [ ] 8.2 "Better", "Worse", "No clear change" and "Too few games", by the
-  rules under Reports.
-- [ ] 8.3 Progress page in the Reports window: speed and period switches, the
-  four measures and the summary sentence.
-- [ ] 8.4 Chart by month, accuracy by phase and errors by tag.
+**M8: Review many games**
+- [ ] 8.1 Review queue: review a list of database games one after another in
+  the background, saving each as it finishes; skips games already reviewed,
+  can be stopped, and one failed game does not end the run.
+- [ ] 8.2 Database page: "Review" for the ticked games or for every listed game
+  not reviewed yet, with progress, time left and Stop.
+- [ ] 8.3 The queue is remembered, so a run continues after Chal is closed.
 
-**M9: Play it out**
-- [ ] 9.1 `chal-engine`: search from a start position plus moves.
-- [ ] 9.2 The playout itself: both sides, stop at mate, draw or 100 moves,
+**M9: Progress over time**
+- [ ] 9.1 Measures by month and period in `chal-analysis`, with tests.
+- [ ] 9.2 "Better", "Worse", "No clear change" and "Too few games", by the
+  rules under Reports.
+- [ ] 9.3 Progress page in the Reports window: speed and period switches, the
+  four measures and the summary sentence.
+- [ ] 9.4 Chart by month, accuracy by phase and errors by tag.
+
+**M10: Play it out**
+- [ ] 10.1 `chal-engine`: search from a start position plus moves.
+- [ ] 10.2 The playout itself: both sides, stop at mate, draw or 100 moves,
   cancellable, tested with the fake engine.
-- [ ] 9.3 Game page: "X resigned here" with "Play it out", Stop and Remove;
+- [ ] 10.3 Game page: "X resigned here" with "Play it out", Stop and Remove;
   the added moves under "Stockfish's finish, not part of the game", with
   stepping and explanations.
 
-**M10: Release 2.0**
-- [ ] 10.1 README, screenshots, privacy policy (sync contacts Lichess and
+**M11: Release 2.0**
+- [ ] 11.1 README, screenshots, privacy policy (sync contacts Lichess and
   Chess.com), changelog and version 2.0.0.
 
 ## Coding conventions
@@ -589,5 +599,5 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   `Database::remove_games` deletes in one transaction, and `positions` and
   `analyses` cascade. Ids can be reused after a removal, so the open game and the
   report entries let go of removed ones. Not possible during an import.
-- 2026-12-23: 2.0 planned with the owner: sync (M5, moved from v1), Progress
-  over time (M8) and Play it out (M9). Nothing built yet.
+- 2026-12-23: 2.0 planned with the owner: sync (M5, moved from v1), reviewing many games in one go (M8), Progress
+  over time (M9) and Play it out (M10). Nothing built yet.
