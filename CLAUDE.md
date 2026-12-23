@@ -662,3 +662,5 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   (`GameFilter::names`, whole names). Settings scrolls, and the ready-made
   controls are always dark.
 - 2026-12-23: Version 2.0.0 (owner's request): 1.3.0 plus sync.
+- 2026-12-23: README screenshots retaken from 2.0.0 at double resolution (the
+  50 great games in My games, one week of The Week in Chess in Masters).
