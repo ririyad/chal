@@ -25,6 +25,8 @@ browser engine inside.
   **Masters** database. Filter by player, result, date, opening or speed, and
   find every game that reaches the position on the board. Remove the games you
   no longer want, one or many at a time.
+- **Work offline.** Your games stay on your computer. If you like, Chal can
+  copy your own games from Lichess and Chess.com with one click.
 - **See your patterns.** Reports list your recurring errors, describe your
   playing style and score your openings against the masters.
 - **Analyse live.** An eval bar, the engine's best lines and arrows on the
@@ -57,7 +59,9 @@ The builds are not signed yet, so your system will warn you the first time:
 2. **Bring in your games.** Export your games as a PGN file (Lichess and
    Chess.com both offer this on your profile), then choose
    **Import into My games…** on the Database page. Big files import in the
-   background.
+   background. Or add your Lichess or Chess.com username in **Settings** and
+   press **Sync now**; this is optional, and the only time Chal contacts those
+   sites.
 3. **Open a game.** Click it in the game list. Step through the moves with the
    arrow keys, or click any move. **F** flips the board.
 4. **Review it.** Click **Review game**. When it finishes, read the
@@ -90,9 +94,9 @@ cargo run --release --bin chal
 On Linux, install the fontconfig, xkbcommon, X11 or Wayland and ALSA
 (`libasound2-dev`) development packages first.
 
-What changed in each version is in [CHANGELOG.md](CHANGELOG.md). An optional
-sync with Lichess and Chess.com comes with 2.0; Chal stays an offline app for
-everyone who doesn't use it.
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md), and when Chal
+goes online is in the [privacy policy](docs/privacy.md): only when you press a
+button that says so.
 
 ## License
 

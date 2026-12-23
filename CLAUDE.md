@@ -48,6 +48,9 @@ Milestones), one branch and one pull request per slice.
    - **Play it out**: Stockfish finishes a resigned game from its final
      position.
 
+   The owner had 2.0.0 released with sync alone (2026-12-23); the other three
+   follow in 2.x releases.
+
 ## Out of scope for v1 (Proposal)
 
 Online play, engine-vs-human play, opening-book training, tablebases beyond
@@ -337,8 +340,8 @@ Show the owner a prototype before building a new screen; M9 and M10 have one.
   stepping and explanations.
 
 **M11: Release 2.0**
-- [ ] 11.1 README, screenshots, privacy policy (sync contacts Lichess and
-  Chess.com), changelog and version 2.0.0.
+- [x] 11.1 README, privacy policy (sync contacts Lichess and Chess.com),
+  changelog and version 2.0.0. Released before M8 to M10, which follow in 2.x.
 
 ## Coding conventions
 
@@ -658,3 +661,4 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   box empty, reports count the moves of the added usernames
   (`GameFilter::names`, whole names). Settings scrolls, and the ready-made
   controls are always dark.
+- 2026-12-23: Version 2.0.0 (owner's request): 1.3.0 plus sync.
