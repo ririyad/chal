@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The chess board: squares, pieces, coordinates, highlights, and pointer
-// input. Layout and bindings only; Rust (chal-core) decides what is legal.
+// The chess board: squares, pieces, coordinates, highlights, pointer input
+// and the promotion choice. Layout and bindings only; Rust (chal-core)
+// decides what is legal.
 
 import { ReviewMarks } from "review.slint";
+import { PanelButton, Theme } from "widgets.slint";
 
 // One square, in FEN order (a8 first, h1 last) whatever the orientation.
 export struct SquareData {
@@ -72,6 +74,9 @@ export component Board inherits Rectangle {
     in property <[BoardArrow]> arrows;
     // When true, Black is at the bottom.
     in property <bool> flipped;
+    // False for a board that is only looked at.
+    in property <bool> interactive: true;
+    in property <bool> coordinates: true;
     // The review's judgement of the last move ("best", "blunder", ...), or
     // empty. It colours the move's squares and puts a badge on the second.
     in property <string> move-class;
@@ -139,7 +144,7 @@ export component Board inherits Rectangle {
         }
 
         // Rank numbers down the left edge, file letters along the bottom.
-        if screen-column == 0: Text {
+        if root.coordinates && screen-column == 0: Text {
             x: 3px;
             y: 2px;
             text: rank;
@@ -147,7 +152,7 @@ export component Board inherits Rectangle {
             font-weight: 700;
             color: ink;
         }
-        if screen-row == 7: Text {
+        if root.coordinates && screen-row == 7: Text {
             x: parent.width - self.width - 3px;
             y: parent.height - self.height - 1px;
             text: ["a", "b", "c", "d", "e", "f", "g", "h"][file];
@@ -228,6 +233,7 @@ export component Board inherits Rectangle {
     }
 
     touch := TouchArea {
+        enabled: root.interactive;
         width: root.square * 8;
         height: root.square * 8;
         mouse-cursor: root.drag-index >= 0 ? MouseCursor.grabbing : MouseCursor.default;
@@ -242,6 +248,50 @@ export component Board inherits Rectangle {
             } else if (event.kind == PointerEventKind.up) {
                 root.drag-index = -1;
                 root.released(root.index-at(self.mouse-x, self.mouse-y));
+            }
+        }
+    }
+}
+
+// Asks which piece a pawn promotes to. `colour` is "w" or "b".
+export component PromotionPicker inherits Rectangle {
+    in property <string> colour;
+    callback chosen(string);
+
+    background: #000000a0;
+    // Swallows clicks so the board underneath cannot be used meanwhile.
+    TouchArea { }
+
+    Rectangle {
+        width: min(parent.width, 360px);
+        height: self.width / 4 + 56px;
+        background: Theme.raised;
+        border-radius: 8px;
+
+        VerticalLayout {
+            padding: 8px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 4px;
+                vertical-stretch: 1;
+                for letter in ["Q", "R", "B", "N"]: Rectangle {
+                    background: area.has-hover ? BoardColors.light : BoardColors.dark;
+                    border-radius: 4px;
+                    PieceImage {
+                        code: root.colour + letter;
+                    }
+                    area := TouchArea {
+                        clicked => {
+                            root.chosen(letter);
+                        }
+                    }
+                }
+            }
+            PanelButton {
+                text: "Cancel";
+                clicked => {
+                    root.chosen("");
+                }
             }
         }
     }

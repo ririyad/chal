@@ -7,16 +7,19 @@ use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use chal_core::Game;
 use chal_pgn::{GameError, GameSummary, read_game_at, read_summaries};
 use slint::{ComponentHandle, Model, ModelRc, VecModel, Weak};
 
+use crate::databases::plural;
 use crate::file_picker;
+use crate::players;
 use crate::ui::{GameRow, MainWindow};
 
 /// Games are sent to the UI in batches so a large file shows up gradually
 /// without flooding the event loop.
 const BATCH: usize = 500;
-/// Skipped games listed by reason under the game list; the rest are counted.
+/// Skipped games listed by reason above the game list; the rest are counted.
 const ERRORS_SHOWN: usize = 3;
 
 thread_local! {
@@ -34,11 +37,11 @@ pub fn open(window: &MainWindow, path: PathBuf) {
     OPEN_FILE.with(|file| *file.borrow_mut() = Some(path.clone()));
     window.set_has_file(true);
     window.set_list_source("file".into());
-    window.set_panel("database".into());
+    crate::open_page(window, "database");
     window.set_selected_game(0);
+    crate::preview::show_selected(window);
     let rows = Rc::new(VecModel::<GameRow>::default());
     window.set_games(ModelRc::from(Rc::clone(&rows)));
-    crate::remove_games::set_selecting(window, false);
     crate::remove_games::listed(window, "file");
     window.set_games_status(format!("Reading {}…", file_name(&path)).into());
 
@@ -53,23 +56,37 @@ pub fn reopen(window: &MainWindow) {
     }
 }
 
-/// Loads game `number` of the open file onto the board, in the background.
-pub fn load_game(window: &MainWindow, number: usize) {
-    let Some(path) = OPEN_FILE.with(|file| file.borrow().clone()) else {
+/// The PGN file whose games are listed.
+pub fn open_file() -> Option<PathBuf> {
+    OPEN_FILE.with(|file| file.borrow().clone())
+}
+
+/// Reads game `number` of the PGN file at `path`, or says why it can't.
+pub fn read(path: &Path, number: usize) -> Result<Game, String> {
+    match File::open(path).and_then(|file| read_game_at(BufReader::new(file), number)) {
+        Ok(Some(Ok(game))) => Ok(game),
+        Ok(Some(Err(error))) => Err(format!("Could not load {error}.")),
+        Ok(None) => Err(format!("Game {number} is no longer in the file.")),
+        Err(error) => Err(format!("Could not read the file: {error}")),
+    }
+}
+
+/// Loads game `number` of the open file onto the board, `ply` moves in, in
+/// the background.
+pub fn load_game(window: &MainWindow, number: usize, ply: usize) {
+    let Some(path) = open_file() else {
         return;
     };
     let weak = window.as_weak();
     std::thread::spawn(move || {
-        let loaded = File::open(&path).and_then(|file| read_game_at(BufReader::new(file), number));
+        let loaded = read(&path, number);
         let _ = weak.upgrade_in_event_loop(move |window| match loaded {
-            Ok(Some(Ok(game))) => {
+            Ok(game) => {
+                let node = crate::reports::main_line_node(&game, ply);
                 crate::show_game(&window, game, usize::MAX);
+                crate::update_board(&window, |state| state.go_to(node));
             }
-            Ok(Some(Err(err))) => window.set_game_title(format!("Could not load {err}.").into()),
-            Ok(None) => {
-                window.set_game_title(format!("Game {number} is no longer in the file.").into())
-            }
-            Err(err) => window.set_game_title(format!("Could not read the file: {err}").into()),
+            Err(problem) => window.set_game_title(problem.into()),
         });
     });
 }
@@ -95,12 +112,17 @@ fn read_in_background(path: &Path, weak: &Weak<MainWindow>) {
     loaded += batch.len();
     send_rows(weak, batch);
 
-    let status = match outcome {
-        Ok(()) => summary_text(&file_name(path), loaded, &errors),
-        Err(err) => format!("Could not read {}: {err}", file_name(path)),
+    let file = file_name(path);
+    let status = format!("{file}: {}", plural(loaded, "game"));
+    let problem = match outcome {
+        Ok(()) => skipped_text(&file, &errors),
+        Err(err) => format!("Could not read {file}: {err}"),
     };
     let _ = weak.upgrade_in_event_loop(move |window| {
         window.set_games_status(status.into());
+        if !problem.is_empty() {
+            window.set_import_status(problem.into());
+        }
     });
 }
 
@@ -111,7 +133,11 @@ fn send_rows(weak: &Weak<MainWindow>, games: Vec<GameSummary>) {
     let _ = weak.upgrade_in_event_loop(move |window| {
         let model = window.get_games();
         if let Some(rows) = model.as_any().downcast_ref::<VecModel<GameRow>>() {
+            let first = rows.row_count() == 0;
             rows.extend(games.iter().map(game_row));
+            if first {
+                crate::db_list::keep_selection(&window);
+            }
         }
     });
 }
@@ -124,7 +150,10 @@ fn game_row(game: &GameSummary) -> GameRow {
         black: &game.black,
         black_elo: game.black_elo,
         result: &game.result,
-        details: details_text(game),
+        date: &game.date,
+        event: &game.event,
+        eco: &game.eco,
+        ply_count: game.ply_count,
         reviewed: false,
         is_new: false,
     }
@@ -139,7 +168,10 @@ pub(crate) struct RowParts<'a> {
     pub black: &'a str,
     pub black_elo: Option<u32>,
     pub result: &'a str,
-    pub details: String,
+    pub date: &'a str,
+    pub event: &'a str,
+    pub eco: &'a str,
+    pub ply_count: usize,
     pub reviewed: bool,
     pub is_new: bool,
 }
@@ -161,7 +193,10 @@ impl RowParts<'_> {
             black: name(self.black).into(),
             black_elo: elo(self.black_elo).into(),
             result: result_text(self.result).into(),
-            details: self.details.into(),
+            date: players::date(self.date).into(),
+            event: if known(self.event) { self.event } else { "" }.into(),
+            eco: if known(self.eco) { self.eco } else { "" }.into(),
+            moves: self.ply_count.div_ceil(2).to_string().into(),
             reviewed: self.reviewed,
             is_new: self.is_new,
             ticked: false,
@@ -185,28 +220,17 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_else(|| path.display().to_string())
 }
 
-/// "2026.12.01 · Casual game · 4 moves", leaving out unknown parts.
-fn details_text(game: &GameSummary) -> String {
-    let moves = game.ply_count.div_ceil(2);
-    let moves = format!("{moves} move{}", if moves == 1 { "" } else { "s" });
-    [game.date.as_str(), &game.event, &game.eco, &moves]
-        .into_iter()
-        .filter(|part| known(part))
-        .collect::<Vec<_>>()
-        .join(" · ")
-}
-
 /// PGN writes unknown values as "?" or with "?" digits, like "????.??.??".
 pub(crate) fn known(value: &str) -> bool {
     !value.is_empty() && !value.chars().all(|c| matches!(c, '?' | '.'))
 }
 
-fn summary_text(file: &str, loaded: usize, errors: &[GameError]) -> String {
-    let games = format!("{loaded} game{}", if loaded == 1 { "" } else { "s" });
+/// What was left out of the list and why; empty when nothing was.
+fn skipped_text(file: &str, errors: &[GameError]) -> String {
     if errors.is_empty() {
-        return format!("{file}: {games}.");
+        return String::new();
     }
-    let mut text = format!("{file}: {games}, {} skipped.", errors.len());
+    let mut text = format!("{file}: {} skipped.", plural(errors.len(), "game"));
     for err in errors.iter().take(ERRORS_SHOWN) {
         text.push_str(&format!("\nSkipped {err}."));
     }
@@ -243,7 +267,10 @@ mod tests {
         );
         assert_eq!((row.black.as_str(), row.black_elo.as_str()), ("Friend", ""));
         assert_eq!(row.result, "1-0");
-        assert_eq!(row.details, "2026.12.01 · Casual game · 4 moves");
+        assert_eq!(
+            (row.date.as_str(), row.event.as_str(), row.moves.as_str()),
+            ("2026.12.01", "Casual game", "4")
+        );
         assert_eq!(result_text("1/2-1/2"), "½-½");
     }
 
@@ -257,23 +284,23 @@ mod tests {
             ply_count: 1,
             ..GameSummary::default()
         };
-        assert_eq!(details_text(&game), "1 move");
         let row = game_row(&game);
+        assert_eq!((row.date.as_str(), row.event.as_str()), ("", ""));
         assert_eq!((row.white.as_str(), row.black.as_str()), ("?", "?"));
         assert_eq!(row.result, "*");
     }
 
     #[test]
-    fn summary_lists_a_few_errors() {
+    fn lists_a_few_skipped_games() {
         let errors: Vec<GameError> = (1..=5)
             .map(|number| GameError {
                 number,
                 reason: "illegal move".into(),
             })
             .collect();
-        assert_eq!(summary_text("a.pgn", 1, &[]), "a.pgn: 1 game.");
-        let text = summary_text("a.pgn", 10, &errors);
-        assert!(text.starts_with("a.pgn: 10 games, 5 skipped.\nSkipped game 1: illegal move."));
+        assert_eq!(skipped_text("a.pgn", &[]), "");
+        let text = skipped_text("a.pgn", &errors);
+        assert!(text.starts_with("a.pgn: 5 games skipped.\nSkipped game 1: illegal move."));
         assert!(text.ends_with("…and 2 more."));
     }
 }

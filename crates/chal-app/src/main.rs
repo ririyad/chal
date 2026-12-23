@@ -9,6 +9,7 @@ mod about;
 mod analysis;
 mod arrows;
 mod board_state;
+mod board_view;
 mod databases;
 mod db_list;
 mod engine_setup;
@@ -19,8 +20,10 @@ mod move_list;
 #[cfg(target_os = "macos")]
 mod open_files;
 mod openings;
+mod people;
 mod pieces;
 mod players;
+mod preview;
 mod remove_games;
 mod reports;
 mod review;
@@ -30,13 +33,14 @@ mod side_lines;
 mod sounds;
 mod sync;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use chal_core::{Color, Game, NodeId, Role};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use board_state::BoardState;
+use board_view::PieceLayer;
 
 // Code generated from ui/*.slint. Lints are relaxed for generated code only.
 mod ui {
@@ -44,18 +48,21 @@ mod ui {
     slint::include_modules!();
 }
 
-use ui::{MainWindow, MoveLine, MoveToken, PieceSprite, SquareData};
+use ui::{MainWindow, MoveLine, MoveToken, People, SquareData};
+
+/// The page Chal starts on.
+const DATABASE: &str = "database";
 
 thread_local! {
     // The board lives on the UI thread. Worker threads reach it through
     // `slint::invoke_from_event_loop`, which runs their closures here.
     static STATE: RefCell<BoardState> = RefCell::new(BoardState::default());
-    // The board's piece sprites; kept so each piece keeps its identity and
-    // can slide. Shared with the window's `pieces` property.
-    static SPRITES: Rc<VecModel<PieceSprite>> = Rc::new(VecModel::default());
+    static PIECES: PieceLayer = PieceLayer::default();
     // False for the next redraw after a drag: the piece is already there.
-    static ANIMATE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
-    static SETTLE: slint::Timer = slint::Timer::default();
+    static ANIMATE: Cell<bool> = const { Cell::new(true) };
+    static PAGE: RefCell<String> = RefCell::new(DATABASE.to_owned());
+    // Live analysis goes on when the user comes back to the Game page.
+    static PAUSED: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Runs `update` on the board state, then redraws the board and move list.
@@ -78,12 +85,11 @@ pub fn update_board(window: &MainWindow, update: impl FnOnce(&mut BoardState)) {
         state.fen()
     });
     analysis::position_changed(window, &fen);
-    openings::position_changed(window);
 }
 
 fn main() -> Result<(), slint::PlatformError> {
     let window = MainWindow::new()?;
-    window.set_pieces(SPRITES.with(|sprites| ModelRc::from(Rc::clone(sprites))));
+    window.set_pieces(PIECES.with(PieceLayer::model));
     update_board(&window, |_| {});
 
     on(
@@ -132,11 +138,10 @@ fn main() -> Result<(), slint::PlatformError> {
     let weak = window.as_weak();
     window.on_reset(move || {
         if let Some(window) = weak.upgrade() {
-            review::cancel(&window);
+            review::leave(&window);
             review::forget_source();
             update_board(&window, BoardState::reset);
             players::show(&window, &Game::default());
-            window.set_selected_game(0);
         }
     });
 
@@ -162,6 +167,12 @@ fn main() -> Result<(), slint::PlatformError> {
     window.on_export_board(move || {
         if let Some(window) = weak.upgrade() {
             export_games::ask_board(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_export_previewed(move || {
+        if let Some(window) = weak.upgrade() {
+            export_games::ask_selected(&window);
         }
     });
     let weak = window.as_weak();
@@ -199,14 +210,43 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let weak = window.as_weak();
-    window.on_game_chosen(move |number| {
-        let Some(window) = weak.upgrade() else {
-            return;
-        };
-        if window.get_list_source() != "file" {
-            db_list::load_game(&window, i64::from(number));
-        } else if let Ok(number) = usize::try_from(number) {
-            game_list::load_game(&window, number);
+    window.on_page_opened(move |page| {
+        if let Some(window) = weak.upgrade() {
+            page_opened(&window, &page);
+        }
+    });
+    openings::connect(&window);
+    reports::connect(&window);
+    let weak = window.as_weak();
+    window.global::<People>().on_chosen(move || {
+        if let Some(window) = weak.upgrade() {
+            people::chosen(&window);
+            openings::refresh(&window);
+            reports::refresh(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_game_selected(move |number| {
+        if let Some(window) = weak.upgrade() {
+            db_list::select(&window, number);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_preview_step(move |kind| {
+        if let Some(window) = weak.upgrade() {
+            preview::step(&window, &kind);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_preview_open(move || {
+        if let Some(window) = weak.upgrade() {
+            db_list::list_open(&window);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_sort_by(move |column| {
+        if let Some(window) = weak.upgrade() {
+            db_list::sort_by(&window, &column);
         }
     });
     let weak = window.as_weak();
@@ -233,9 +273,9 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let weak = window.as_weak();
-    window.on_select_games(move |selecting| {
+    window.on_untick_games(move || {
         if let Some(window) = weak.upgrade() {
-            remove_games::set_selecting(&window, selecting);
+            remove_games::untick(&window);
         }
     });
     let weak = window.as_weak();
@@ -259,12 +299,6 @@ fn main() -> Result<(), slint::PlatformError> {
     window.on_open_about(about::open);
     settings_page::show(&window);
     sync::show_accounts(&window);
-    let weak = window.as_weak();
-    window.on_settings_opened(move || {
-        if let Some(window) = weak.upgrade() {
-            sync::show_accounts(&window);
-        }
-    });
     let weak = window.as_weak();
     window.on_add_account(move |index, username| {
         if let Some(window) = weak.upgrade() {
@@ -296,27 +330,15 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let weak = window.as_weak();
-    window.on_open_error_report(move || {
+    window.on_clear_position(move || {
         if let Some(window) = weak.upgrade() {
-            reports::open(&window);
-        }
-    });
-    let weak = window.as_weak();
-    window.on_opening_chosen(move |index| {
-        if let Some(window) = weak.upgrade() {
-            openings::row_clicked(&window, index);
-        }
-    });
-    let weak = window.as_weak();
-    window.on_position_toggled(move || {
-        if let Some(window) = weak.upgrade() {
-            db_list::position_toggled(&window);
+            db_list::clear_position(&window);
         }
     });
     let weak = window.as_weak();
     window.on_filter_changed(move || {
         if let Some(window) = weak.upgrade() {
-            db_list::refresh(&window);
+            db_list::filter_changed(&window);
         }
     });
     let weak = window.as_weak();
@@ -372,11 +394,45 @@ fn listen_for_files(window: &MainWindow) {
     });
 }
 
+pub fn open_page(window: &MainWindow, page: &str) {
+    window.set_page(page.into());
+    page_opened(window, page);
+}
+
+/// Brings a page up to date as it opens. Live analysis rests while its
+/// board is out of sight, so that it does not keep the computer busy.
+fn page_opened(window: &MainWindow, page: &str) {
+    if page == "game" {
+        if PAUSED.with(|paused| paused.replace(false)) {
+            start_analysis(window);
+        }
+    } else if analysis::is_running() {
+        analysis::stop(window);
+        PAUSED.with(|paused| paused.set(true));
+    }
+    let left = PAGE.with(|current| current.replace(page.to_owned()));
+    if left == DATABASE && page != DATABASE && !window.get_importing() {
+        // What an import or removal did has been read by now.
+        window.set_import_status("".into());
+    }
+    match page {
+        "game" => STATE.with(|state| review::show_offer(window, &state.borrow())),
+        openings::PAGE => openings::opened(window),
+        reports::PAGE => reports::opened(window),
+        "settings" => sync::show_accounts(window),
+        _ => {}
+    }
+}
+
 fn toggle_analysis(window: &MainWindow) {
     if analysis::is_running() {
         analysis::stop(window);
-        return;
+    } else {
+        start_analysis(window);
     }
+}
+
+fn start_analysis(window: &MainWindow) {
     match engine_setup::engine_path() {
         Some(path) => {
             let fen = STATE.with(|state| state.borrow().fen());
@@ -406,20 +462,38 @@ fn on<A: 'static>(
 /// Shows a loaded game from its start position, with its players. Main-line
 /// moves after the first `plies` are the user's own.
 pub fn show_game(window: &MainWindow, game: Game, plies: usize) {
-    review::cancel(window);
+    review::leave(window);
     review::forget_source();
     players::show(window, &game);
     update_board(window, |state| *state = BoardState::with_plies(game, plies));
 }
 
-/// The Zobrist hash of the position on the board.
-pub fn current_zobrist() -> u64 {
-    STATE.with(|state| state.borrow().position().zobrist())
+/// The moves that lead to the position on the board, as a game of their
+/// own, and how many they are.
+pub fn line_on_board() -> (Game, usize) {
+    STATE.with(|state| {
+        let state = state.borrow();
+        line_to(state.game(), state.current())
+    })
 }
 
-/// Whose move it is on the board.
-pub fn current_side() -> Color {
-    STATE.with(|state| state.borrow().position().side_to_move())
+fn line_to(game: &Game, node: NodeId) -> (Game, usize) {
+    let mut moves: Vec<&str> = std::iter::successors(Some(node), |&id| game.node(id).parent)
+        .filter_map(|id| game.node(id).played.as_ref())
+        .map(|played| played.san.as_str())
+        .collect();
+    moves.reverse();
+    let mut line = Game::new(game.node(Game::ROOT).position.clone());
+    let mut end = Game::ROOT;
+    for san in moves {
+        // Always legal: it was played in the same position.
+        let Ok(next) = line.add_san(end, san) else {
+            break;
+        };
+        end = next;
+    }
+    let plies = line.ply(end);
+    (line, plies)
 }
 
 /// A copy of the game on the board for background work, without the moves
@@ -452,58 +526,57 @@ pub fn update_game(window: &MainWindow, update: impl FnOnce(&mut Game)) {
 }
 
 fn refresh(window: &MainWindow, state: &BoardState) {
-    let squares: Vec<SquareData> = state
-        .squares()
-        .into_iter()
-        .map(|sq| SquareData {
-            piece: sq.piece.into(),
-            in_check: sq.in_check,
-            movable: sq.movable,
-            selected: sq.selected,
-            target: sq.target,
-            last_move: sq.last_move,
-            last_move_to: sq.last_move_to,
-        })
-        .collect();
-    update_sprites(&squares);
+    let squares = board_view::squares(state);
+    let animate = ANIMATE.with(|animate| animate.replace(true));
+    PIECES.with(|pieces| pieces.show(&squares, animate));
     window.set_material(material_balance(&squares));
     window.set_squares(ModelRc::from(Rc::new(VecModel::from(squares))));
     window.set_status(state.status().into());
     window.set_white_to_move(state.position().side_to_move() == Color::White);
-    let colour = match state.promotion_pending() {
-        Some(Color::White) => "w",
-        Some(Color::Black) => "b",
-        None => "",
-    };
-    window.set_promotion_colour(colour.into());
+    window.set_promotion_colour(board_view::promotion_colour(state).into());
     show_move_lines(window, state);
     let (move_label, text) = explanation(state);
     window.set_explanation_move(move_label.into());
     window.set_explanation(text.into());
     review::show(window, state.current());
+    review::show_offer(window, state);
     side_lines::show(window, state);
 }
 
-/// ("12. Nf3", "Develops the knight to f3.") for the current move.
+/// ("12. Nf3", "Develops the knight to f3.") for the current move, or who
+/// is playing and what the game's author wrote about it at the start.
 fn explanation(state: &BoardState) -> (String, String) {
     let game = state.game();
-    let node = game.node(state.current());
-    let (Some(played), Some(parent)) = (&node.played, node.parent) else {
-        return (String::new(), String::new());
+    let Some(label) = move_text(game, state.current()) else {
+        return introduction(game);
     };
     let reviewed = review::explanation(state.current());
-    let Some(text) = reviewed.or_else(|| chal_analysis::explain_node(game, state.current())) else {
+    match reviewed.or_else(|| chal_analysis::explain_node(game, state.current())) {
+        Some(text) => (label, text),
+        None => (String::new(), String::new()),
+    }
+}
+
+fn introduction(game: &Game) -> (String, String) {
+    let comment = move_list::clean_comment(&game.node(Game::ROOT).comment);
+    if comment.is_empty() {
         return (String::new(), String::new());
-    };
-    let before = &game.node(parent).position;
+    }
+    let name = |side| players::player(game, side).name;
+    let title = format!("{} – {}", name(Color::White), name(Color::Black));
+    (title, comment)
+}
+
+/// "12. Nf3" or "12... Nc6" for a move; nothing for the start position.
+pub fn move_text(game: &Game, node: NodeId) -> Option<String> {
+    let node = game.node(node);
+    let played = node.played.as_ref()?;
+    let before = &game.node(node.parent?).position;
     let dots = match before.side_to_move() {
         Color::White => ".",
         Color::Black => "...",
     };
-    (
-        format!("{}{dots} {}", before.fullmove_number(), played.san),
-        text,
-    )
+    Some(format!("{}{dots} {}", before.fullmove_number(), played.san))
 }
 
 /// White's material minus Black's, in pawns, from the board's piece codes.
@@ -527,66 +600,6 @@ fn material_balance(squares: &[SquareData]) -> i32 {
             sign * value
         })
         .sum()
-}
-
-/// Moves the piece sprites to the new position, sliding moved pieces.
-fn update_sprites(squares: &[SquareData]) {
-    use slint::Model;
-
-    let board: Vec<String> = squares.iter().map(|sq| sq.piece.to_string()).collect();
-    let animate = ANIMATE.with(|animate| animate.replace(true));
-    SPRITES.with(|model| {
-        let old: Vec<pieces::Sprite> = model.iter().map(from_ui_sprite).collect();
-        let new = pieces::place(&old, &board, animate);
-        for (slot, sprite) in new.iter().enumerate() {
-            let sprite = to_ui_sprite(sprite);
-            if slot < model.row_count() {
-                if model.row_data(slot).as_ref() != Some(&sprite) {
-                    model.set_row_data(slot, sprite);
-                }
-            } else {
-                model.push(sprite);
-            }
-        }
-    });
-    // Once the slide is over, clear the flags so that flipping the board
-    // later does not slide those pieces again.
-    SETTLE.with(|timer| {
-        timer.start(
-            slint::TimerMode::SingleShot,
-            std::time::Duration::from_millis(250),
-            || {
-                SPRITES.with(|model| {
-                    for slot in 0..model.row_count() {
-                        if let Some(mut sprite) = model.row_data(slot)
-                            && sprite.moving
-                        {
-                            sprite.moving = false;
-                            model.set_row_data(slot, sprite);
-                        }
-                    }
-                });
-            },
-        );
-    });
-}
-
-fn from_ui_sprite(sprite: PieceSprite) -> pieces::Sprite {
-    pieces::Sprite {
-        code: sprite.code.into(),
-        square: usize::try_from(sprite.square).unwrap_or_default(),
-        visible: sprite.visible,
-        moving: sprite.moving,
-    }
-}
-
-fn to_ui_sprite(sprite: &pieces::Sprite) -> PieceSprite {
-    PieceSprite {
-        code: sprite.code.as_str().into(),
-        square: i32::try_from(sprite.square).unwrap_or_default(),
-        visible: sprite.visible,
-        moving: sprite.moving,
-    }
 }
 
 thread_local! {
@@ -734,6 +747,21 @@ mod tests {
     fn promotion_letters_map_to_roles() {
         assert_eq!(promotion_role("N"), Some(Role::Knight));
         assert_eq!(promotion_role(""), None);
+    }
+
+    #[test]
+    fn the_line_on_the_board_stops_at_the_current_move() {
+        let mut game = Game::default();
+        let e4 = game.add_san(Game::ROOT, "e4").unwrap();
+        let e5 = game.add_san(e4, "e5").unwrap();
+        let c5 = game.add_san(e4, "c5").unwrap();
+        game.add_san(e5, "Nf3").unwrap();
+        let (line, plies) = line_to(&game, c5);
+        assert_eq!(plies, 2);
+        let end = line.line_end(Game::ROOT);
+        assert_eq!(line.ply(end), 2);
+        assert_eq!(move_text(&line, end).as_deref(), Some("1... c5"));
+        assert_eq!(move_text(&line, Game::ROOT), None);
     }
 
     #[test]

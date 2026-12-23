@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! "Export…": writes the game on the board, or the ticked games of a
-//! database, to a PGN file. Asks what to include, then where to save.
+//! "Export…": writes the game on the board, or games from the list, to a
+//! PGN file. Asks what to include, then where to save.
 
 use std::cell::RefCell;
 use std::ffi::OsString;
@@ -11,11 +11,13 @@ use std::path::{Path, PathBuf};
 use chal_analysis::{ExportError, ExportOptions, ReviewMark, export_game, export_games};
 use chal_core::Game;
 use chal_db::Database;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 
 use crate::game_list::known;
 use crate::ui::MainWindow;
 use crate::{databases, file_picker, remove_games, review, side_lines};
+
+const ONE_GAME: &str = "Export this game";
 
 /// What the open question is about, as it was when the user asked.
 enum Export {
@@ -31,16 +33,19 @@ enum Export {
 }
 
 thread_local! {
-    static ASKED: RefCell<Option<Export>> = const { RefCell::new(None) };
+    /// What to write and the file name to suggest.
+    static ASKED: RefCell<Option<(Export, String)>> = const { RefCell::new(None) };
 }
 
 /// Asks what to include from the game on the board.
 pub fn ask_board(window: &MainWindow) {
     let (played, game, plies) = crate::games_on_board();
     let marks = review::marks(&played);
+    let name = board_file_name(&game);
     ask(
         window,
-        "Export this game",
+        ONE_GAME,
+        name,
         Export::Board {
             game: Box::new(game),
             plies,
@@ -54,31 +59,46 @@ pub fn ask_ticked(window: &MainWindow) {
     let Some((name, ids)) = remove_games::ticked(window) else {
         return;
     };
+    let title = format!("Export {}", games(ids.len()));
+    ask_stored(window, &title, "Chal games.pgn".to_owned(), &name, ids);
+}
+
+/// Asks what to include from the database game highlighted in the list.
+pub fn ask_selected(window: &MainWindow) {
+    let selected = window.get_selected_game();
+    let games = window.get_games();
+    if let Some(row) = games.iter().find(|row| row.number == selected) {
+        let file_name = game_file_name(&row.white, &row.black, &row.date);
+        let database = window.get_list_source();
+        let ids = vec![i64::from(selected)];
+        ask_stored(window, ONE_GAME, file_name, &database, ids);
+    }
+}
+
+fn ask_stored(window: &MainWindow, title: &str, file_name: String, database: &str, ids: Vec<i64>) {
     if ids
         .iter()
-        .any(|&id| side_lines::waiting_for(&name, id).is_some())
+        .any(|&id| side_lines::waiting_for(database, id).is_some())
     {
         window.set_import_status(
             "Some side lines are not saved yet. Export once the import has finished.".into(),
         );
         return;
     }
-    let Some(path) = databases::path_of(&name) else {
-        return;
-    };
-    let title = format!("Export {}", games(ids.len()));
-    ask(window, &title, Export::Database { path, ids });
+    if let Some(path) = databases::path_of(database) {
+        ask(window, title, file_name, Export::Database { path, ids });
+    }
 }
 
-fn ask(window: &MainWindow, title: &str, export: Export) {
-    ASKED.with(|asked| *asked.borrow_mut() = Some(export));
+fn ask(window: &MainWindow, title: &str, file_name: String, export: Export) {
+    ASKED.with(|asked| *asked.borrow_mut() = Some((export, file_name)));
     window.set_export_title(title.into());
 }
 
 /// The user chose what to include: asks where to save, then writes.
 pub fn chosen(window: &MainWindow) {
     window.set_export_title("".into());
-    let Some(export) = ASKED.with(|asked| asked.borrow_mut().take()) else {
+    let Some((export, file_name)) = ASKED.with(|asked| asked.borrow_mut().take()) else {
         return;
     };
     let options = ExportOptions {
@@ -86,7 +106,7 @@ pub fn chosen(window: &MainWindow) {
         comments: window.get_export_comments(),
         review: window.get_export_review(),
     };
-    let dialog = file_picker::pgn_dialog().set_file_name(suggested_name(&export));
+    let dialog = file_picker::pgn_dialog().set_file_name(file_name);
     file_picker::pick_save(window, dialog, move |window, path| {
         write(window, export, options, with_extension(path));
     });
@@ -163,22 +183,19 @@ fn with_extension(path: PathBuf) -> PathBuf {
     if named.exists() { path } else { named }
 }
 
-fn suggested_name(export: &Export) -> String {
-    match export {
-        Export::Board { game, .. } => board_file_name(game),
-        Export::Database { .. } => "Chal games.pgn".to_owned(),
-    }
+fn board_file_name(game: &Game) -> String {
+    let tag = |name: &str| game.tag(name).unwrap_or_default();
+    game_file_name(tag("White"), tag("Black"), tag("Date"))
 }
 
 /// "Rashed - Friend 2026.12.01.pgn", without what the game doesn't say.
-fn board_file_name(game: &Game) -> String {
-    let tag = |name: &str| game.tag(name).filter(|value| known(value));
-    let players: Vec<&str> = [tag("White"), tag("Black")].into_iter().flatten().collect();
+fn game_file_name(white: &str, black: &str, date: &str) -> String {
+    let players: Vec<&str> = [white, black].into_iter().filter(|p| known(p)).collect();
     let mut name = players.join(" - ");
     if name.is_empty() {
         name.push_str("Chal game");
     }
-    if let Some(date) = tag("Date") {
+    if known(date) {
         name.push(' ');
         name.push_str(date);
     }

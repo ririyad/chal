@@ -1,0 +1,477 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The Openings page: a board of its own, the moves played from its position
+// in My games beside the same moves in Masters, and the games that reach it.
+// Layout and bindings only; Rust fills `Openings`.
+
+import { ComboBox, ListView } from "std-widgets.slint";
+import { Board, PieceSprite, PromotionPicker, SquareData } from "board.slint";
+import { NavButton } from "game.slint";
+import { Card, Disc, PanelButton, ResultBadge, Theme } from "widgets.slint";
+
+// How a move did in one database. The fractions are White wins, draws and
+// Black wins out of the decided games.
+export struct OpeningScore {
+    // "12 games", or empty when nobody played it.
+    games: string,
+    // "White scores 58% · opponents 1650".
+    detail: string,
+    white: float,
+    draw: float,
+    black: float,
+}
+
+export struct OpeningRow {
+    san: string,
+    mine: OpeningScore,
+    masters: OpeningScore,
+}
+
+// One move of the line on the board; clicking it goes back to it.
+export struct PathMove {
+    text: string,
+    current: bool,
+    // After the board's position: gone back past, but still there.
+    ahead: bool,
+}
+
+// A game that reaches the board's position.
+export struct OpeningGame {
+    number: int,
+    white: string,
+    black: string,
+    result: string,
+    date: string,
+}
+
+export global Openings {
+    in property <[SquareData]> squares;
+    in property <[PieceSprite]> pieces;
+    in property <string> promotion-colour;
+    in property <[PathMove]> path;
+    in property <[OpeningRow]> rows;
+    in property <string> status;
+    in property <[OpeningGame]> games;
+    in property <string> games-text;
+    // The board on the Game page shows a move of a game.
+    in property <bool> can-follow-game;
+    // Whose games "My games" counts: an index of `People.names`, and the
+    // colour they had (0 either, 1 White, 2 Black).
+    in-out property <int> colour;
+
+    callback square-pressed(int);
+    callback square-released(int);
+    callback promotion-chosen(string);
+    // "start", "back", "forward" or "end".
+    callback step(string);
+    // Goes to a move of `path`; -1 is the start position.
+    callback go-to(int);
+    callback play(int);
+    callback open-game(int);
+    callback show-in-database();
+    callback follow-game();
+    callback changed();
+}
+
+// Whose games Openings and Reports count: chosen once for both.
+export global People {
+    in property <[string]> names;
+    in-out property <int> current;
+    // Not "Everyone".
+    in property <bool> someone;
+    callback chosen();
+}
+
+component WinBar inherits Rectangle {
+    in property <OpeningScore> score;
+    height: 16px;
+    border-radius: 3px;
+    background: Theme.hover;
+    clip: true;
+    for part in [
+        { from: 0.0, share: root.score.white, fill: #eceef0, ink: #15171a },
+        { from: root.score.white, share: root.score.draw, fill: #868d95, ink: #101214 },
+        { from: root.score.white + root.score.draw, share: root.score.black, fill: #0c0d0f, ink: #eceef0 },
+    ]: Rectangle {
+        x: parent.width * part.from;
+        width: parent.width * part.share;
+        background: part.fill;
+        if part.share > 0.16: Text {
+            text: round(part.share * 100) + "%";
+            color: part.ink;
+            font-size: 11px;
+            font-weight: 700;
+        }
+    }
+}
+
+component ScoreCell inherits VerticalLayout {
+    in property <OpeningScore> score;
+    alignment: center;
+    spacing: 4px;
+    if root.score.games == "": Text {
+        text: "No games";
+        color: Theme.faint;
+        font-size: 12px;
+    }
+    if root.score.games != "": HorizontalLayout {
+        spacing: 8px;
+        Text {
+            text: root.score.games;
+            color: Theme.ink;
+            font-size: 12px;
+        }
+        Text {
+            text: root.score.detail;
+            color: Theme.muted;
+            font-size: 12px;
+            horizontal-alignment: right;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+    if root.score.games != "": WinBar {
+        score: root.score;
+    }
+}
+
+component MoveLine inherits Rectangle {
+    in property <OpeningRow> item;
+    callback clicked();
+    height: 48px;
+    background: area.has-hover ? Theme.row-hover : transparent;
+    area := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: #2a2e33;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 16px;
+        Text {
+            width: 62px;
+            text: root.item.san;
+            color: Theme.ink;
+            font-size: 16px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        for score in [root.item.mine, root.item.masters]: ScoreCell {
+            width: (root.width - 62px - 28px - 32px) / 2;
+            score: score;
+        }
+    }
+}
+
+component GameLine inherits Rectangle {
+    in property <OpeningGame> game;
+    callback clicked();
+    height: 30px;
+    background: area.has-hover ? Theme.row-hover : transparent;
+    area := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 10px;
+        for name in [root.game.white, root.game.black]: Text {
+            width: (root.width - 28px - 30px - 46px - 80px) / 2;
+            text: name;
+            color: Theme.ink;
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        ResultBadge {
+            width: 46px;
+            result: root.game.result;
+        }
+        Text {
+            width: 80px;
+            text: root.game.date;
+            color: Theme.soft;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component SideBar inherits Rectangle {
+    in property <bool> white;
+    height: 30px;
+    background: Theme.card;
+    border-radius: 6px;
+    HorizontalLayout {
+        padding-left: 12px;
+        spacing: 8px;
+        Disc {
+            white: root.white;
+            size: 12px;
+        }
+        Text {
+            text: root.white ? "White" : "Black";
+            color: Theme.ink;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+export component OpeningsPage inherits Rectangle {
+    in-out property <bool> flipped;
+    // Gives the arrow keys back to the page after a click.
+    callback used();
+    property <length> board-size: max(240px, min(root.height - 24px - 72px - 46px, root.width * 0.5));
+
+    board-column := Rectangle {
+        x: 12px;
+        y: 12px;
+        width: root.board-size;
+        height: parent.height - 24px;
+        SideBar {
+            y: 0;
+            white: root.flipped;
+        }
+        board := Board {
+            y: 36px;
+            width: root.board-size;
+            height: root.board-size;
+            squares: Openings.squares;
+            pieces: Openings.pieces;
+            flipped: root.flipped;
+            pressed(index) => {
+                root.used();
+                Openings.square-pressed(index);
+            }
+            released(index) => { Openings.square-released(index); }
+        }
+        SideBar {
+            y: board.y + board.height + 6px;
+            white: !root.flipped;
+        }
+        HorizontalLayout {
+            y: board.y + board.height + 44px;
+            height: 38px;
+            spacing: 6px;
+            for kind in ["start", "back", "forward", "end", "flip"]: NavButton {
+                kind: kind;
+                clicked => {
+                    if (kind == "flip") {
+                        root.flipped = !root.flipped;
+                    } else {
+                        Openings.step(kind);
+                    }
+                    root.used();
+                }
+            }
+        }
+        if Openings.promotion-colour != "": PromotionPicker {
+            y: board.y;
+            width: board.width;
+            height: board.height;
+            colour: Openings.promotion-colour;
+            chosen(letter) => { Openings.promotion-chosen(letter); }
+        }
+    }
+
+    VerticalLayout {
+        x: board-column.x + board-column.width + 12px;
+        y: 12px;
+        width: parent.width - self.x - 12px;
+        height: parent.height - 24px;
+        spacing: 10px;
+
+        Card {
+            VerticalLayout {
+                padding: 8px;
+                padding-left: 10px;
+                spacing: 8px;
+                // Scrolls, because a line can be longer than the page.
+                line := Flickable {
+                    height: 32px;
+                    content-width: max(moves.preferred-width, self.width);
+                    property <length> overflow: max(0px, moves.preferred-width - self.width);
+                    changed overflow => { self.content-x = -self.overflow; }
+                    moves := HorizontalLayout {
+                        x: 0;
+                        alignment: start;
+                        spacing: 2px;
+                        PanelButton {
+                            text: "Start";
+                            quiet: true;
+                            clicked => {
+                                Openings.go-to(-1);
+                                root.used();
+                            }
+                        }
+                        for move[index] in Openings.path: Rectangle {
+                            width: name.preferred-width + 14px;
+                            border-radius: 6px;
+                            background: move.current ? Theme.accent : area.has-hover ? Theme.raised : transparent;
+                            area := TouchArea {
+                                clicked => {
+                                    Openings.go-to(index);
+                                    root.used();
+                                }
+                            }
+                            name := Text {
+                                text: move.text;
+                                color: move.current ? #ffffff : move.ahead ? Theme.faint : Theme.ink;
+                                font-size: 14px;
+                                font-weight: 600;
+                            }
+                        }
+                        if Openings.path.length == 0: Text {
+                            text: "Choose a move below, or play one on the board.";
+                            color: Theme.muted;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    height: 32px;
+                    padding-left: 12px;
+                    spacing: 8px;
+                    Text {
+                        text: root.width < 1000px ? "Games of" : "My games of";
+                        color: Theme.muted;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                    }
+                    ComboBox {
+                        min-width: 120px;
+                        preferred-width: 210px;
+                        max-width: 210px;
+                        model: People.names;
+                        current-index <=> People.current;
+                        selected => {
+                            People.chosen();
+                            root.used();
+                        }
+                    }
+                    ComboBox {
+                        width: 112px;
+                        model: ["Any colour", "as White", "as Black"];
+                        enabled: People.someone;
+                        current-index <=> Openings.colour;
+                        selected => {
+                            Openings.changed();
+                            root.used();
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    if Openings.can-follow-game: PanelButton {
+                        text: root.width < 1000px ? "Use game" : "Use the game's position";
+                        clicked => {
+                            Openings.follow-game();
+                            root.used();
+                        }
+                    }
+                }
+            }
+        }
+
+        Card {
+            vertical-stretch: 3;
+            min-height: 140px;
+            clip: true;
+            VerticalLayout {
+                Rectangle {
+                    height: 32px;
+                    background: Theme.raised;
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 16px;
+                        Text {
+                            width: 62px;
+                            text: "Move";
+                            color: Theme.soft;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            width: (root.width - board-column.width - 36px - 62px - 28px - 32px) / 2;
+                            text: "My games";
+                            color: Theme.soft;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: "Masters";
+                            color: Theme.soft;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for row[index] in Openings.rows: MoveLine {
+                        item: row;
+                        clicked => {
+                            Openings.play(index);
+                            root.used();
+                        }
+                    }
+                }
+                if Openings.status != "": Text {
+                    height: 34px;
+                    text: Openings.status;
+                    color: Theme.muted;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+
+        Card {
+            vertical-stretch: 2;
+            min-height: 120px;
+            clip: true;
+            VerticalLayout {
+                Rectangle {
+                    height: 42px;
+                    background: Theme.raised;
+                    HorizontalLayout {
+                        padding: 5px;
+                        padding-left: 14px;
+                        spacing: 8px;
+                        Text {
+                            text: Openings.games-text;
+                            color: Theme.soft;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        if Openings.games.length > 0: PanelButton {
+                            text: "Show in Database";
+                            clicked => {
+                                Openings.show-in-database();
+                                root.used();
+                            }
+                        }
+                    }
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for game in Openings.games: GameLine {
+                        game: game;
+                        clicked => { Openings.open-game(game.number); }
+                    }
+                }
+            }
+        }
+    }
+}

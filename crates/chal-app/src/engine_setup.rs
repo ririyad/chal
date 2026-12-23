@@ -86,7 +86,7 @@ pub fn download(window: &MainWindow) {
                 let source = "downloaded from the official release".to_owned();
                 use_engine_noting(&weak, engine, &source);
             }
-            Err(err) => show_missing(
+            Err(err) => show_problem(
                 &weak,
                 format!("Download failed: {err}. Try again, or choose an engine file."),
             ),
@@ -166,12 +166,7 @@ fn check_chosen(weak: &Weak<MainWindow>, path: PathBuf) {
     match verify(&path) {
         Ok(engine) => use_engine(weak, engine),
         Err(err) => {
-            let status = format!("Can't use {}: {err}.", file_name(&path));
-            if engine_path().is_some() {
-                show(weak, status);
-            } else {
-                show_missing(weak, status);
-            }
+            show_problem(weak, format!("Can't use {}: {err}.", file_name(&path)));
         }
     }
 }
@@ -196,6 +191,8 @@ fn use_engine_noting(weak: &Weak<MainWindow>, engine: FoundEngine, note: &str) {
     if let Ok(mut current) = ENGINE_NAME.lock() {
         *current = Some(engine.name.clone());
     }
+    let name = engine.name.clone();
+    let _ = weak.upgrade_in_event_loop(move |window| window.set_engine_name(name.into()));
     let settings = Settings {
         engine_path: Some(engine.path),
         ..Settings::load()
@@ -228,6 +225,15 @@ fn show_missing(weak: &Weak<MainWindow>, status: String) {
         window.set_engine_missing(StockfishAsset::for_this_computer().is_some());
         window.set_engine_status(status.into());
     });
+}
+
+/// Shows what went wrong; an engine found before stays in use.
+fn show_problem(weak: &Weak<MainWindow>, status: String) {
+    if engine_path().is_some() {
+        show(weak, status);
+    } else {
+        show_missing(weak, status);
+    }
 }
 
 #[cfg(test)]

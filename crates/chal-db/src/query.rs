@@ -79,6 +79,9 @@ impl GameResult {
 /// Which games to list. Empty text and `None` mean "any".
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GameFilter {
+    /// Words to look for, in any case and order: each must be in a player's
+    /// name, the event, the site, the ECO code, the opening or the date.
+    pub text: String,
     /// Part of a player's name, in any case.
     pub player: String,
     /// The user's own names, whole and in any case, such as their Lichess
@@ -98,8 +101,8 @@ pub struct GameFilter {
     /// Only games that reach this position (a [`chal_core::Position`]
     /// Zobrist hash) within their indexed opening plies.
     pub position: Option<u64>,
-    /// Only games with a saved review.
-    pub reviewed: bool,
+    /// Only games with a saved review, or only those without.
+    pub reviewed: Option<bool>,
 }
 
 impl GameFilter {
@@ -120,31 +123,58 @@ impl GameFilter {
     }
 }
 
+/// What a list of games is sorted by.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum SortBy {
+pub enum SortColumn {
     #[default]
-    Newest,
-    Oldest,
+    Date,
     White,
     Black,
-    /// Highest average rating first.
+    /// Both players' ratings together.
     Rating,
+    Result,
+    Event,
     Eco,
-    /// The order games were imported.
-    Imported,
+    Moves,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SortBy {
+    pub column: SortColumn,
+    /// Z to A, or the highest or newest first.
+    pub descending: bool,
 }
 
 impl SortBy {
-    fn order(self) -> &'static str {
-        match self {
-            SortBy::Newest => "date DESC, id DESC",
-            SortBy::Oldest => "date ASC, id ASC",
-            SortBy::White => "white COLLATE NOCASE, date DESC",
-            SortBy::Black => "black COLLATE NOCASE, date DESC",
-            SortBy::Rating => "(coalesce(white_elo, 0) + coalesce(black_elo, 0)) DESC, id",
-            SortBy::Eco => "eco, date DESC",
-            SortBy::Imported => "id",
+    pub const NEWEST: SortBy = SortBy {
+        column: SortColumn::Date,
+        descending: true,
+    };
+
+    pub fn up(column: SortColumn) -> SortBy {
+        SortBy {
+            column,
+            descending: false,
         }
+    }
+
+    /// The `ORDER BY` terms; equal rows go newest first.
+    fn order(self) -> String {
+        let way = if self.descending { "DESC" } else { "ASC" };
+        let column = match self.column {
+            SortColumn::Date => return format!("date {way}, id {way}"),
+            SortColumn::White => "white COLLATE NOCASE",
+            SortColumn::Black => "black COLLATE NOCASE",
+            SortColumn::Rating => "(coalesce(white_elo, 0) + coalesce(black_elo, 0))",
+            // White's points, so that draws come between the wins.
+            SortColumn::Result => {
+                "CASE result WHEN '1-0' THEN 3 WHEN '1/2-1/2' THEN 2 WHEN '0-1' THEN 1 ELSE 0 END"
+            }
+            SortColumn::Event => "event COLLATE NOCASE",
+            SortColumn::Eco => "eco",
+            SortColumn::Moves => "ply_count",
+        };
+        format!("{column} {way}, date DESC, id DESC")
     }
 }
 
@@ -215,6 +245,25 @@ impl Database {
         Ok((rows, u64::try_from(total).unwrap_or(0)))
     }
 
+    /// The players of this database with how many games they have, the most
+    /// frequent first.
+    pub fn players(&self, limit: usize) -> Result<Vec<(String, u64)>> {
+        let mut statement = self.conn.prepare(
+            "SELECT name, COUNT(*) AS games
+             FROM (SELECT white AS name FROM games UNION ALL SELECT black FROM games)
+             WHERE name NOT IN ('', '?')
+             GROUP BY name COLLATE NOCASE
+             ORDER BY games DESC, name COLLATE NOCASE LIMIT ?1",
+        )?;
+        let rows = statement
+            .query_map([i64::try_from(limit).unwrap_or(i64::MAX)], |row| {
+                let games: i64 = row.get(1)?;
+                Ok((row.get(0)?, u64::try_from(games).unwrap_or(0)))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
     /// Game `id`, read from its stored PGN; `None` if there is no such
     /// game or its PGN no longer reads.
     pub fn game(&self, id: i64) -> Result<Option<chal_core::Game>> {
@@ -245,6 +294,13 @@ pub(crate) fn where_clause(filter: &GameFilter) -> (String, Vec<Value>) {
     let mut values: Vec<Value> = Vec::new();
     let mut text = |value: String| values.push(Value::Text(value));
 
+    for word in filter.text.split_whitespace() {
+        terms.push(
+            "(white || ' ' || black || ' ' || event || ' ' || site || ' ' || eco || ' ' ||
+              opening || ' ' || date) LIKE ? ESCAPE '\\'",
+        );
+        text(format!("%{}%", escape_like(word)));
+    }
     let player = filter.player.trim();
     if !player.is_empty() {
         let pattern = format!("%{}%", escape_like(player));
@@ -305,8 +361,10 @@ pub(crate) fn where_clause(filter: &GameFilter) -> (String, Vec<Value>) {
         terms.push("id IN (SELECT game_id FROM positions WHERE zobrist = ?)");
         values.push(Value::Integer(zobrist_key(hash)));
     }
-    if filter.reviewed {
-        terms.push("id IN (SELECT game_id FROM analyses)");
+    match filter.reviewed {
+        Some(true) => terms.push("id IN (SELECT game_id FROM analyses)"),
+        Some(false) => terms.push("id NOT IN (SELECT game_id FROM analyses)"),
+        None => {}
     }
     if terms.is_empty() {
         (String::new(), values)
@@ -374,7 +432,7 @@ mod tests {
                 f.colour = colour;
             })
         };
-        let count = |filter: &GameFilter| whites(&db, filter, SortBy::Newest).1;
+        let count = |filter: &GameFilter| whites(&db, filter, SortBy::NEWEST).1;
         assert_eq!(count(&names(&["rashed"], None)), 3);
         assert_eq!(count(&names(&["rash"], None)), 0);
         assert_eq!(count(&names(&["RASHED", "nakamura"], None)), 4);
@@ -411,7 +469,7 @@ mod tests {
     #[test]
     fn lists_newest_first_by_default() {
         let db = database();
-        let (rows, total) = whites(&db, &GameFilter::default(), SortBy::default());
+        let (rows, total) = whites(&db, &GameFilter::default(), SortBy::NEWEST);
         assert_eq!(total, 4);
         assert_eq!(
             rows,
@@ -428,13 +486,13 @@ mod tests {
     fn filters_by_player_and_colour() {
         let db = database();
         let any = filter(|f| f.player = "rashed".into());
-        assert_eq!(whites(&db, &any, SortBy::Oldest).1, 3);
+        assert_eq!(whites(&db, &any, SortBy::up(SortColumn::Date)).1, 3);
         let black = filter(|f| {
             f.player = "rashed".into();
             f.colour = Some(Color::Black);
         });
         assert_eq!(
-            whites(&db, &black, SortBy::Oldest).0,
+            whites(&db, &black, SortBy::up(SortColumn::Date)).0,
             ["Friend-Rashed", "Carlsen-Rashed"]
         );
     }
@@ -443,22 +501,22 @@ mod tests {
     fn filters_by_result_date_eco_and_speed() {
         let db = database();
         let draws = filter(|f| f.result = Some(GameResult::Draw));
-        assert_eq!(whites(&db, &draws, SortBy::Newest).0, ["Carlsen-Rashed"]);
+        assert_eq!(whites(&db, &draws, SortBy::NEWEST).0, ["Carlsen-Rashed"]);
         let year = filter(|f| {
             f.date_from = "2024".into();
             f.date_to = "2024".into();
         });
         assert_eq!(
-            whites(&db, &year, SortBy::Oldest).0,
+            whites(&db, &year, SortBy::up(SortColumn::Date)).0,
             ["Rashed-Friend", "Friend-Rashed"]
         );
         let sicilian = filter(|f| f.eco = "b".into());
         assert_eq!(
-            whites(&db, &sicilian, SortBy::Eco).0,
+            whites(&db, &sicilian, SortBy::up(SortColumn::Eco)).0,
             ["Carlsen-Rashed", "Friend-Rashed"]
         );
         let bullet = filter(|f| f.speed = Some(Speed::Bullet));
-        assert_eq!(whites(&db, &bullet, SortBy::Newest).0, ["Friend-Rashed"]);
+        assert_eq!(whites(&db, &bullet, SortBy::NEWEST).0, ["Friend-Rashed"]);
     }
 
     #[test]
@@ -466,32 +524,71 @@ mod tests {
         let db = database();
         let e4 = chal_core::Position::start().play_san("e4").unwrap().0;
         let all = filter(|f| f.position = Some(e4.zobrist()));
-        assert_eq!(whites(&db, &all, SortBy::Oldest).1, 4);
+        assert_eq!(whites(&db, &all, SortBy::up(SortColumn::Date)).1, 4);
         let d4 = chal_core::Position::start().play_san("d4").unwrap().0;
         let none = filter(|f| f.position = Some(d4.zobrist()));
-        assert_eq!(whites(&db, &none, SortBy::Oldest).1, 0);
+        assert_eq!(whites(&db, &none, SortBy::up(SortColumn::Date)).1, 0);
         let with_player = filter(|f| {
             f.position = Some(e4.zobrist());
             f.player = "nakamura".into();
         });
         assert_eq!(
-            whites(&db, &with_player, SortBy::Oldest).0,
+            whites(&db, &with_player, SortBy::up(SortColumn::Date)).0,
             ["Carlsen-Nakamura"]
         );
+    }
+
+    #[test]
+    fn searches_words_in_any_order_across_the_tags() {
+        let db = database();
+        let found = |text: &str| whites(&db, &filter(|f| f.text = text.into()), SortBy::NEWEST).0;
+        assert_eq!(
+            found("friend 2024"),
+            ["Friend-Rashed", "Rashed-Friend"],
+            "a name and a year"
+        );
+        assert_eq!(found("rashed CARLSEN"), ["Carlsen-Rashed"]);
+        assert_eq!(found("d37"), ["Carlsen-Nakamura"]);
+        assert_eq!(found("carlsen friend"), [""; 0]);
+        assert_eq!(found("%"), [""; 0]);
+        assert_eq!(found("  ").len(), 4);
+    }
+
+    #[test]
+    fn sorts_by_any_column_both_ways() {
+        let db = database();
+        let all = GameFilter::default();
+        let first = |column, descending| {
+            let sort = SortBy { column, descending };
+            whites(&db, &all, sort).0[0].clone()
+        };
+        assert_eq!(first(SortColumn::White, true), "Rashed-Friend");
+        assert_eq!(first(SortColumn::Result, false), "Friend-Rashed");
+        assert_eq!(first(SortColumn::Result, true), "Rashed-Friend");
+        assert_eq!(first(SortColumn::Eco, true), "Carlsen-Nakamura");
+        // Equal in length, so the newest comes first either way.
+        assert_eq!(first(SortColumn::Moves, true), "Carlsen-Rashed");
+        assert_eq!(first(SortColumn::Moves, false), "Carlsen-Rashed");
+    }
+
+    #[test]
+    fn counts_players_the_most_frequent_first() {
+        let players = database().players(2).unwrap();
+        assert_eq!(players, [("Rashed".into(), 3), ("Carlsen".into(), 2)]);
     }
 
     #[test]
     fn like_wildcards_in_names_match_literally() {
         let db = database();
         let percent = filter(|f| f.player = "%".into());
-        assert_eq!(whites(&db, &percent, SortBy::Newest).1, 0);
+        assert_eq!(whites(&db, &percent, SortBy::NEWEST).1, 0);
     }
 
     #[test]
     fn limits_rows_but_counts_all() {
         let db = database();
         let (rows, total) = db
-            .find_games(&GameFilter::default(), SortBy::White, 2)
+            .find_games(&GameFilter::default(), SortBy::up(SortColumn::White), 2)
             .unwrap();
         assert_eq!((rows.len(), total), (2, 4));
         assert_eq!(rows[0].white, "Carlsen");

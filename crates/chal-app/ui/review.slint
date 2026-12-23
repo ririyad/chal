@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The game review's eval graph and explanation panel. Layout and bindings
-// only; Rust builds the graph's path and picks the texts.
+// The game review's eval graph, explanation panel and table. Layout and
+// bindings only; Rust picks the texts.
+
+import { Card, Disc, PanelButton, ProgressBar, Theme } from "widgets.slint";
 
 // A judged move drawn on the graph, by its index in the reviewed line.
 export struct GraphMark {
@@ -19,7 +21,7 @@ export struct ReviewRow {
 export global ReviewMarks {
     public pure function colour(class: string) -> color {
         return class == "blunder" ? #e5534b
-            : class == "mistake" ? #e8913a
+            : class == "mistake" ? Theme.warning
             : class == "inaccuracy" ? #e3c454
             : class == "best" ? #7fb069
             : class == "great" ? #78a6d6
@@ -41,8 +43,8 @@ export global ReviewMarks {
             : class == "inaccuracy" ? "Inaccuracy"
             : class == "best" ? "Best move"
             : class == "good" ? "Good move"
-            : class == "great" ? "Great move"
-            : class == "brilliant" ? "Brilliant move"
+            : class == "great" ? "Great"
+            : class == "brilliant" ? "Brilliant"
             : "";
     }
 }
@@ -59,8 +61,8 @@ export component EvalGraph inherits Rectangle {
     callback clicked(int);
 
     property <length> step: root.points > 1 ? root.width / (root.points - 1) : 0;
-    background: #3a3a3a;
-    border-radius: 3px;
+    background: #0c0d0f;
+    border-radius: 8px;
     clip: true;
 
     // One column per position, centred on its point. (A Path would keep
@@ -70,7 +72,7 @@ export component EvalGraph inherits Rectangle {
         width: min(root.width, (index + 0.5) * root.step) - self.x;
         height: root.height * clamp(win, 0, 100) / 100;
         y: root.height - self.height;
-        background: #e6e6e6;
+        background: Theme.ink;
     }
     // The 50% line.
     Rectangle {
@@ -79,11 +81,13 @@ export component EvalGraph inherits Rectangle {
         background: #8a8a8a.with-alpha(0.6);
     }
     for mark in root.marks: Rectangle {
-        x: mark.index * root.step - 3px;
-        y: root.height - 9px;
-        width: 6px;
-        height: 6px;
-        border-radius: 3px;
+        x: mark.index * root.step - 4px;
+        y: clamp(root.height * (1 - root.wins[mark.index] / 100) - 4px, 0px, root.height - 8px);
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        border-width: 1px;
+        border-color: #17191c;
         background: ReviewMarks.colour(mark.class);
     }
     if root.current >= 0: Rectangle {
@@ -111,12 +115,15 @@ export component ExplanationPanel inherits Rectangle {
     // "97%" after a review, otherwise empty.
     in property <string> accuracy;
     in property <string> engine-line;
-    property <color> accent: root.class == "" || root.class == "good" ? #d6d6d6
+    // No moves on the board yet: offers to find a game.
+    in property <bool> empty;
+    callback open-database();
+    property <color> accent: root.class == "" || root.class == "good" ? Theme.soft
         : ReviewMarks.colour(root.class);
-    background: #2b2b2b;
+    background: Theme.card;
     border-radius: 8px;
     border-width: 1px;
-    border-color: #353535;
+    border-color: Theme.row-hover;
     clip: true;
 
     Flickable {
@@ -134,7 +141,7 @@ export component ExplanationPanel inherits Rectangle {
                 if root.class != "": Rectangle {
                     width: badge.preferred-width + 16px;
                     border-radius: 5px;
-                    background: root.class == "good" ? #3a3a3a : root.accent.with-alpha(0.16);
+                    background: root.class == "good" ? Theme.hover : root.accent.with-alpha(0.16);
                     badge := Text {
                         text: (ReviewMarks.symbol(root.class) != "" ? ReviewMarks.symbol(root.class) + " " : "") + ReviewMarks.label(root.class);
                         color: root.accent;
@@ -146,31 +153,46 @@ export component ExplanationPanel inherits Rectangle {
                     text: root.move-label;
                     font-size: 15px;
                     font-weight: 700;
-                    color: #f4f4f4;
+                    color: Theme.ink;
                     vertical-alignment: center;
                     horizontal-stretch: 0;
                 }
                 Rectangle {
                     horizontal-stretch: 1;
                 }
-                if root.accuracy != "": Rectangle {
+                if root.accuracy != "" && root.width >= 285px: Rectangle {
                     width: acc.preferred-width + 16px;
                     border-radius: 5px;
-                    background: #333333;
+                    background: Theme.raised;
                     border-width: 1px;
-                    border-color: #404040;
+                    border-color: Theme.edge;
                     acc := Text {
                         text: "Accuracy " + root.accuracy;
                         font-size: 12px;
-                        color: #d4d4d4;
+                        color: Theme.soft;
                     }
                 }
             }
+            if root.empty: Text {
+                text: "An empty board";
+                font-size: 15px;
+                font-weight: 700;
+                color: Theme.ink;
+            }
             Text {
-                text: root.text != "" ? root.text : "Step to a move to see what it does.";
-                color: root.text != "" ? #f0f0f0 : #9a9a9a;
+                text: root.empty ? "Play moves on the board, or open a game from the Database."
+                    : root.text != "" ? root.text : "Step to a move to see what it does.";
+                color: root.text != "" ? Theme.ink : Theme.muted;
                 font-size: root.text != "" ? 15px : 14px;
                 wrap: word-wrap;
+            }
+            if root.empty: HorizontalLayout {
+                alignment: start;
+                PanelButton {
+                    text: "Open the Database";
+                    checked: true;
+                    clicked => { root.open-database(); }
+                }
             }
             if root.engine-line != "": HorizontalLayout {
                 spacing: 8px;
@@ -178,14 +200,14 @@ export component ExplanationPanel inherits Rectangle {
                     text: "ENGINE LINE";
                     font-size: 10px;
                     font-weight: 600;
-                    color: #9a9a9a;
+                    color: Theme.muted;
                     vertical-alignment: center;
                     horizontal-stretch: 0;
                 }
                 Text {
                     text: root.engine-line;
                     font-size: 13px;
-                    color: #b8b8b8;
+                    color: Theme.soft;
                     wrap: word-wrap;
                     horizontal-stretch: 1;
                 }
@@ -194,73 +216,105 @@ export component ExplanationPanel inherits Rectangle {
     }
 }
 
-// How many moves of each kind each side made, or the review's status
-// before there is one. A fixed height, so it never moves the cards above.
-export component ReviewTable inherits Rectangle {
+// The review: an offer to run one, its progress, or how many moves of each
+// kind each side made.
+export component ReviewCard inherits Card {
     in property <[ReviewRow]> rows;
-    in property <string> status;
     in property <bool> reviewing;
+    // 0 to 1 while reviewing.
+    in property <float> progress;
+    // Problems, how far a review is, or where it was saved.
+    in property <string> status;
+    // How long a review can take, for the offer.
+    in property <string> offer;
+    in property <bool> can-review;
+    // No room for the title beside the button.
+    in property <bool> narrow;
+    callback toggle();
     property <length> row-height: 22px;
-    height: 8 * root.row-height + 24px;
-    background: #262626;
-    border-radius: 8px;
-    border-width: 1px;
-    border-color: #313131;
+    vertical-stretch: 0;
 
-    // Placed, not laid out, so the wrapped text can't size the window.
     VerticalLayout {
-        x: 0;
-        y: 0;
-        width: parent.width;
-        height: parent.height;
-        padding: 10px;
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 0;
+        padding: 12px;
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: root.rows.length > 0 && !root.reviewing ? 0 : 10px;
         alignment: start;
-        HorizontalLayout {
-            height: root.row-height;
-            Text {
-                text: "REVIEW";
-                font-size: 11px;
-                font-weight: 600;
-                color: #9a9a9a;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
+        if root.reviewing: Text {
+            text: root.status;
+            color: Theme.ink;
+            font-size: 14px;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        if root.reviewing: ProgressBar {
+            fraction: root.progress;
+        }
+        if root.reviewing: HorizontalLayout {
+            alignment: start;
+            PanelButton {
+                text: "Stop";
+                clicked => { root.toggle(); }
             }
-            if root.rows.length > 0: HorizontalLayout {
+        }
+        if !root.reviewing && root.rows.length == 0: Text {
+            text: "Not reviewed yet";
+            color: Theme.ink;
+            font-size: 15px;
+            font-weight: 700;
+        }
+        if !root.reviewing && root.rows.length == 0: Text {
+            text: root.status != "" ? root.status : root.offer;
+            color: root.status != "" ? Theme.warning : Theme.muted;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+        if !root.reviewing && root.rows.length == 0: HorizontalLayout {
+            alignment: start;
+            PanelButton {
+                text: "Review game";
+                checked: true;
+                enabled: root.can-review;
+                clicked => { root.toggle(); }
+            }
+        }
+        if !root.reviewing && root.rows.length > 0: HorizontalLayout {
+            height: 32px;
+            spacing: 6px;
+            if !root.narrow: Text {
+                text: "Review";
+                font-size: 14px;
+                font-weight: 700;
+                color: Theme.ink;
+                vertical-alignment: center;
+            }
+            PanelButton {
+                text: "Review again";
+                quiet: true;
+                enabled: root.can-review;
+                clicked => { root.toggle(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            for side in [{ white: true, name: "White" }, { white: false, name: "Black" }]: HorizontalLayout {
+                width: 62px;
                 spacing: 6px;
-                for side in [{ white: true, name: "White" }, { white: false, name: "Black" }]: HorizontalLayout {
-                    width: 72px;
-                    spacing: 6px;
-                    alignment: end;
-                    Rectangle {
-                        width: 10px;
-                        Rectangle {
-                            y: (parent.height - self.height) / 2;
-                            height: 10px;
-                            border-radius: 5px;
-                            background: side.white ? #f4f4f4 : #121212;
-                            border-width: 1px;
-                            border-color: #8a8a8a;
-                        }
-                    }
-                    Text {
-                        text: side.name;
-                        font-size: 12px;
-                        font-weight: 600;
-                        color: #d4d4d4;
-                        vertical-alignment: center;
-                    }
+                alignment: end;
+                Disc { white: side.white; }
+                Text {
+                    text: side.name;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: Theme.soft;
+                    vertical-alignment: center;
                 }
             }
         }
-        for row in root.rows: Rectangle {
+        for row in root.reviewing ? [] : root.rows: Rectangle {
             height: root.row-height;
             Rectangle {
                 y: 0;
                 height: 1px;
-                background: #303030;
+                background: Theme.line;
             }
             HorizontalLayout {
                 spacing: 6px;
@@ -275,38 +329,24 @@ export component ReviewTable inherits Rectangle {
                 Text {
                     text: row.label;
                     font-size: 13px;
-                    color: #d6d6d6;
+                    color: Theme.soft;
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                 }
-                Text {
-                    width: 72px;
-                    text: row.white;
+                for count in [row.white, row.black]: Text {
+                    width: 62px;
+                    text: count;
                     font-size: 13px;
-                    color: row.white > 0 ? #f0f0f0 : #7a7a7a;
-                    horizontal-alignment: right;
-                    vertical-alignment: center;
-                }
-                Text {
-                    width: 72px;
-                    text: row.black;
-                    font-size: 13px;
-                    color: row.black > 0 ? #f0f0f0 : #7a7a7a;
+                    color: count > 0 ? Theme.ink : Theme.faint;
                     horizontal-alignment: right;
                     vertical-alignment: center;
                 }
             }
         }
-        if root.status != "": Text {
+        if !root.reviewing && root.rows.length > 0 && root.status != "": Text {
             text: root.status;
-            color: #a8a8a8;
+            color: Theme.muted;
             font-size: 12px;
-            wrap: word-wrap;
-        }
-        if root.rows.length == 0 && root.status == "": Text {
-            text: "Not reviewed yet. Review the game to judge every move and see each side's accuracy.";
-            color: #8f8f8f;
-            font-size: 13px;
             wrap: word-wrap;
         }
     }

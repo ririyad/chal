@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// A game on a small board beside a list, to look at before opening it.
+// Layout and bindings only.
+
+import { Board, PieceSprite, SquareData } from "board.slint";
+import { NavButton, PlayerInfo } from "game.slint";
+import { Disc, Theme } from "widgets.slint";
+
+export struct PreviewData {
+    // False while no game is chosen.
+    shown: bool,
+    squares: [SquareData],
+    pieces: [PieceSprite],
+    // The review's judgement of the last move, or empty.
+    class: string,
+    white: PlayerInfo,
+    black: PlayerInfo,
+    // Review accuracy per side, like "97.6"; empty without a review.
+    white-accuracy: string,
+    black-accuracy: string,
+    // "After 23. Nf3" and what is known about the game.
+    caption: string,
+    // The move's explanation, or what the game's author wrote about it.
+    text: string,
+}
+
+component NameLine inherits HorizontalLayout {
+    in property <PlayerInfo> player;
+    in property <bool> white;
+    in property <string> accuracy;
+    height: 22px;
+    spacing: 7px;
+    Disc { white: root.white; }
+    Text {
+        text: root.player.name;
+        color: Theme.ink;
+        font-size: 13px;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+        horizontal-stretch: 0;
+    }
+    if root.player.rating != "": Text {
+        text: root.player.rating;
+        color: Theme.muted;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+    Rectangle { horizontal-stretch: 1; }
+    if root.accuracy != "": Text {
+        text: "Accuracy " + root.accuracy;
+        color: Theme.muted;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+}
+
+export component PreviewPanel inherits Rectangle {
+    in property <PreviewData> data;
+    // Buttons to step through the game.
+    in property <bool> steps: true;
+    in property <string> empty-text;
+    callback step(string);
+    // The board's own size comes from the panel's, so that a long text
+    // can't move it; what is left below is for the text.
+    property <length> board-size: min(root.width, max(160px, root.height - 200px));
+
+    if !root.data.shown: Text {
+        width: parent.width;
+        text: root.empty-text;
+        color: Theme.muted;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+    }
+    if root.data.shown: VerticalLayout {
+        spacing: 6px;
+        NameLine {
+            player: root.data.black;
+            accuracy: root.data.black-accuracy;
+        }
+        Rectangle {
+            height: root.board-size;
+            Board {
+                width: root.board-size;
+                height: root.board-size;
+                interactive: false;
+                coordinates: false;
+                squares: root.data.squares;
+                pieces: root.data.pieces;
+                move-class: root.data.class;
+            }
+        }
+        NameLine {
+            white: true;
+            player: root.data.white;
+            accuracy: root.data.white-accuracy;
+        }
+        if root.steps: HorizontalLayout {
+            spacing: 6px;
+            for kind in ["start", "back", "forward", "end"]: NavButton {
+                kind: kind;
+                height: 30px;
+                clicked => { root.step(kind); }
+            }
+        }
+        Text {
+            text: root.data.caption;
+            color: Theme.muted;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+        Flickable {
+            vertical-stretch: 1;
+            min-height: 20px;
+            content-height: max(note.preferred-height, self.height);
+            note := Text {
+                y: 0;
+                width: parent.width;
+                height: self.preferred-height;
+                text: root.data.text;
+                color: Theme.soft;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

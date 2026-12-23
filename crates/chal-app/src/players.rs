@@ -16,7 +16,7 @@ pub fn show(window: &MainWindow, game: &Game) {
     window.set_game_title("".into());
 }
 
-fn player(game: &Game, colour: Color) -> PlayerInfo {
+pub fn player(game: &Game, colour: Color) -> PlayerInfo {
     let (name_tag, elo_tag, fallback) = match colour {
         Color::White => ("White", "WhiteElo", "White"),
         Color::Black => ("Black", "BlackElo", "Black"),
@@ -41,7 +41,7 @@ fn score(result: &str, colour: Color) -> &'static str {
 }
 
 /// The game's known tags for the top bar's chips.
-fn info(game: &Game) -> GameInfo {
+pub fn info(game: &Game) -> GameInfo {
     let tag = |name| {
         game.tag(name)
             .filter(|value| known(value))
@@ -66,7 +66,7 @@ fn info(game: &Game) -> GameInfo {
 }
 
 /// "2026.12.01" as it is, "1858.??.??" as "1858".
-fn date(value: &str) -> &str {
+pub fn date(value: &str) -> &str {
     let known_part = value.find(".?").map_or(value, |end| &value[..end]);
     if known(known_part) { known_part } else { "" }
 }

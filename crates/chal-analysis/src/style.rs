@@ -63,7 +63,7 @@ pub fn style_profile(
     if !filter.has_player() {
         return Ok(None);
     }
-    let (games, _) = db.find_games(filter, SortBy::Newest, limit)?;
+    let (games, _) = db.find_games(filter, SortBy::NEWEST, limit)?;
     let mut stats = StyleStats::default();
     for listing in &games {
         let Some(side) = side_of(listing, filter) else {
@@ -187,9 +187,9 @@ impl StyleStats {
                 format!("{:.1}", per_game(self.checks)),
                 reading(
                     per_game(self.checks),
-                    (2.0, "You rarely give check; you prefer quiet pressure."),
-                    (5.0, "You give check about as often as most players."),
-                    "You check a lot: you like forcing play against the king.",
+                    (2.0, "Rarely gives check; prefers quiet pressure."),
+                    (5.0, "Gives check about as often as most players."),
+                    "Checks a lot: likes forcing play against the king.",
                 ),
             ),
             measure(
@@ -197,9 +197,9 @@ impl StyleStats {
                 format!("{:.1}", per_game(self.captures)),
                 reading(
                     per_game(self.captures),
-                    (8.0, "You keep pieces on the board and the tension high."),
-                    (14.0, "You trade at a normal rate."),
-                    "You trade a lot and like to simplify.",
+                    (8.0, "Keeps pieces on the board and the tension high."),
+                    (14.0, "Trades at a normal rate."),
+                    "Trades a lot and likes to simplify.",
                 ),
             ),
             self.castling_measure(),
@@ -208,9 +208,9 @@ impl StyleStats {
                 format!("{:.0} moves", self.plies as f64 / games / 2.0),
                 reading(
                     self.plies as f64 / games / 2.0,
-                    (25.0, "Your games are short: they are decided early."),
-                    (45.0, "Your games run to a normal length."),
-                    "Your games are long: you play on into the endgame.",
+                    (25.0, "Short games, decided early."),
+                    (45.0, "Games of a normal length."),
+                    "Long games that go on into the endgame.",
                 ),
             ),
             self.repertoire_measure(),
@@ -239,11 +239,11 @@ impl StyleStats {
             self.mate_wins
         );
         let text = if endgame >= 50.0 {
-            "You win more often by grinding out endgames than by attacking."
+            "Wins more often by grinding out endgames than by attacking."
         } else {
-            "You win more often in the middlegame, by attack or tactics, than in the endgame."
+            "Wins more often in the middlegame, by attack or tactics, than in the endgame."
         };
-        measure("How you win", value, text.to_owned())
+        measure("How games are won", value, text.to_owned())
     }
 
     fn castling_measure(&self) -> StyleMeasure {
@@ -256,11 +256,11 @@ impl StyleStats {
             self.castled_queenside
         );
         let text = if (castled as f64) < games * 0.6 {
-            "You often leave your king in the centre. Castling earlier would keep it safer."
+            "Often leaves the king in the centre. Castling earlier would keep it safer."
         } else if self.castled_queenside * 3 >= castled.max(1) {
-            "You castle queenside quite often, which points to sharp, opposite-side games."
+            "Castles queenside quite often, which points to sharp, opposite-side games."
         } else {
-            "You castle regularly, mostly kingside."
+            "Castles regularly, mostly kingside."
         };
         measure("Castling", value, text.to_owned())
     }
@@ -276,9 +276,9 @@ impl StyleStats {
             ),
             reading(
                 share,
-                (0.3, "You stick to a narrow repertoire and know it well."),
-                (0.6, "Your repertoire is fairly broad."),
-                "You vary your openings a lot.",
+                (0.3, "Sticks to a narrow repertoire and knows it well."),
+                (0.6, "A fairly broad repertoire."),
+                "Varies the openings a lot.",
             ),
         )
     }
@@ -290,9 +290,9 @@ impl StyleStats {
             format!("{} in {} reviewed games", self.sacrifices, self.reviewed),
             reading(
                 per_game,
-                (0.1, "You rarely give up material: a solid, careful player."),
-                (0.3, "You sacrifice now and then when it works."),
-                "You often give up material for the initiative, and the engine agrees.",
+                (0.1, "Rarely gives up material: a solid, careful player."),
+                (0.3, "Sacrifices now and then when it works."),
+                "Often gives up material for the initiative, and the engine agrees.",
             ),
         )
     }
@@ -317,7 +317,7 @@ impl StyleStats {
             .filter(|_| phases.len() > 1);
         let text = weakest.map_or_else(String::new, |(phase, _)| {
             format!(
-                "Your {} is your weakest phase; that is where study pays most.",
+                "The {} is the weakest phase; that is where study pays most.",
                 phase.name().to_lowercase()
             )
         });
@@ -394,7 +394,7 @@ mod tests {
         assert_eq!(stats.reviewed, 0);
         let names: Vec<String> = stats.measures().into_iter().map(|m| m.name).collect();
         assert_eq!(names.len(), 6, "no review measures without reviews");
-        assert_eq!(names[0], "How you win");
+        assert_eq!(names[0], "How games are won");
     }
 
     #[test]
@@ -407,7 +407,7 @@ mod tests {
         let mut db = Database::open_in_memory().unwrap();
         db.import_pgn(pgn.as_bytes(), |_| ControlFlow::Continue(()))
             .unwrap();
-        let (games, _) = db.find_games(&rashed(), SortBy::Newest, 1).unwrap();
+        let (games, _) = db.find_games(&rashed(), SortBy::NEWEST, 1).unwrap();
         let game = db.game(games[0].id).unwrap().unwrap();
         let sans = ["e4", "e5", "Bc4", "Nf6", "Bxf7+", "Kxf7", "Nf3", "d6", ""];
         // The engine likes every move played, so each is "best".

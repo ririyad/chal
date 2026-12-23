@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The colours and small controls that every page shares. Layout and bindings
+// only.
+
+export global Theme {
+    out property <color> page: #17191c;
+    out property <color> bar: #1d2024;
+    out property <color> card: #202327;
+    // Table headings, buttons and chips.
+    out property <color> raised: #2c3035;
+    out property <color> hover: #383d43;
+    out property <color> pressed: #24272b;
+    out property <color> stripe: #23262a;
+    out property <color> row-hover: #2d3237;
+    out property <color> selected: #2a4a6b;
+    out property <color> sunken: #101214;
+    out property <color> line: #343940;
+    out property <color> edge: #434950;
+    out property <color> ink: #eef0f2;
+    out property <color> soft: #d3d7db;
+    out property <color> muted: #a3aab2;
+    out property <color> faint: #7d848c;
+    out property <color> accent: #3b78b5;
+    out property <color> accent-hover: #4585c4;
+    out property <color> good: #7fc26d;
+    out property <color> warning: #e8913a;
+}
+
+export component Card inherits Rectangle {
+    background: Theme.card;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.line;
+}
+
+// A button with a label: solid blue when it is the main thing to press or
+// the chosen one of several, plain when `quiet`.
+export component PanelButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    // Without a box until the pointer is over it.
+    in property <bool> quiet;
+    // Red, for a button that removes something.
+    in property <bool> danger;
+    callback clicked();
+    min-width: label.preferred-width + 24px;
+    min-height: 32px;
+    max-height: 32px;
+    border-radius: 6px;
+    background: !root.enabled ? (root.quiet ? transparent : Theme.pressed)
+        : root.checked ? (area.has-hover ? Theme.accent-hover : Theme.accent)
+        : root.danger ? (area.has-hover ? #c4453d : #a83a33)
+        : area.pressed ? Theme.pressed
+        : area.has-hover ? Theme.hover
+        : root.quiet ? transparent : Theme.raised;
+    border-width: root.quiet ? 0 : 1px;
+    border-color: !root.enabled ? Theme.line : root.checked ? #4a8acb : root.danger ? #c4453d : Theme.edge;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+    area := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    label := Text {
+        text: root.text;
+        color: !root.enabled ? Theme.faint : root.checked || root.danger ? #ffffff : root.quiet ? Theme.soft : Theme.ink;
+        font-size: 13px;
+        font-weight: root.checked ? 600 : 500;
+    }
+}
+
+// Buttons side by side of which one is chosen.
+export component Segments inherits Rectangle {
+    in property <[string]> labels;
+    in-out property <int> current;
+    callback chosen(int);
+    height: 34px;
+    width: row.preferred-width;
+    background: Theme.sunken;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.line;
+    row := HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for label[index] in root.labels: Rectangle {
+            min-width: text.preferred-width + 28px;
+            border-radius: 6px;
+            background: root.current == index ? Theme.accent : area.has-hover ? Theme.raised : transparent;
+            area := TouchArea {
+                clicked => {
+                    root.current = index;
+                    root.chosen(index);
+                }
+            }
+            text := Text {
+                text: label;
+                color: root.current == index ? #ffffff : Theme.soft;
+                font-size: 13px;
+                font-weight: root.current == index ? 600 : 500;
+            }
+        }
+    }
+}
+
+// A small solid label, vertically centred in the space it is given.
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <color> text-color: Theme.soft;
+    in property <color> fill: Theme.raised;
+    in property <color> edge: #3d4248;
+    in property <int> weight: 500;
+    in property <length> size: 12px;
+    in property <length> chip-height: 24px;
+    min-width: label.preferred-width + 16px;
+    max-width: self.min-width;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: root.chip-height;
+        border-radius: 5px;
+        background: root.fill;
+        border-width: 1px;
+        border-color: root.edge;
+        label := Text {
+            text: root.text;
+            color: root.text-color;
+            font-size: root.size;
+            font-weight: root.weight;
+        }
+    }
+}
+
+// White's or Black's colour, vertically centred.
+export component Disc inherits Rectangle {
+    in property <bool> white;
+    in property <length> size: 10px;
+    width: root.size;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: root.size;
+        border-radius: root.size / 2;
+        background: root.white ? #f4f4f4 : #101214;
+        border-width: 1px;
+        border-color: #8a9199;
+    }
+}
+
+export component TickBox inherits Rectangle {
+    in property <bool> ticked;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    background: root.ticked ? Theme.accent : #141619;
+    border-width: 1px;
+    border-color: root.ticked ? #4a8acb : #6a7077;
+    if root.ticked: Path {
+        width: 10px;
+        height: 8px;
+        viewbox-width: 10;
+        viewbox-height: 8;
+        commands: "M 1 4 L 4 7 L 9 1";
+        stroke: #ffffff;
+        stroke-width: 2px;
+    }
+}
+
+// "1-0" on white, "0-1" on black, "½-½" and "*" on grey.
+export component ResultBadge inherits Rectangle {
+    in property <string> result;
+    width: 40px;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 19px;
+        border-radius: 4px;
+        background: root.result == "1-0" ? #eceef0 : root.result == "0-1" ? #101214 : #4a5057;
+        border-width: 1px;
+        border-color: #6a7077;
+        Text {
+            text: root.result;
+            font-size: 11px;
+            font-weight: 700;
+            color: root.result == "1-0" ? #15171a : #f0f0f0;
+        }
+    }
+}
+
+// An on/off switch with its label.
+export component Switch inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled();
+    min-width: 34px + 9px + label.preferred-width;
+    min-height: 26px;
+    accessible-role: switch;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.toggled(); }
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => { root.toggled(); }
+    }
+    Rectangle {
+        x: 0;
+        width: 34px;
+        height: 19px;
+        border-radius: 9.5px;
+        background: root.on ? Theme.accent : root.enabled ? #4a5057 : #33383e;
+        Rectangle {
+            x: root.on ? 17px : 2px;
+            width: 15px;
+            height: 15px;
+            border-radius: 7.5px;
+            background: root.enabled ? #ffffff : #8a9199;
+            animate x { duration: 120ms; }
+        }
+    }
+    label := Text {
+        x: 43px;
+        text: root.text;
+        color: root.enabled ? Theme.ink : Theme.faint;
+        font-size: 14px;
+        font-weight: 600;
+    }
+}
+
+// A thin bar that fills from left to right; `fraction` from 0 to 1.
+export component ProgressBar inherits Rectangle {
+    in property <float> fraction;
+    height: 6px;
+    border-radius: 3px;
+    background: #3a4047;
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.fraction, 0, 1);
+        background: Theme.accent;
+        animate width { duration: 150ms; }
+    }
+}
+
+// A page with nothing to show yet: what it is for and what to do first.
+export component EmptyPage inherits Card {
+    in property <string> title;
+    in property <string> text;
+    in property <string> action;
+    callback acted();
+    VerticalLayout {
+        x: 0;
+        alignment: center;
+        padding: 20px;
+        spacing: 14px;
+        Text {
+            text: root.title;
+            color: Theme.ink;
+            font-size: 24px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: center;
+            Text {
+                width: min(root.width - 40px, 520px);
+                text: root.text;
+                color: Theme.muted;
+                font-size: 14px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        if root.action != "": HorizontalLayout {
+            alignment: center;
+            PanelButton {
+                text: root.action;
+                checked: true;
+                clicked => { root.acted(); }
+            }
+        }
+    }
+}

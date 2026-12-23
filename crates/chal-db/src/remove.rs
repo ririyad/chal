@@ -56,7 +56,7 @@ mod tests {
             player: white.to_owned(),
             ..GameFilter::default()
         };
-        db.find_games(&filter, SortBy::Newest, 1).unwrap().0[0].id
+        db.find_games(&filter, SortBy::NEWEST, 1).unwrap().0[0].id
     }
 
     fn analysis() -> StoredAnalysis {

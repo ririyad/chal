@@ -229,10 +229,10 @@ pub fn error_report(
     limit: usize,
 ) -> Result<ErrorReport, DbError> {
     let filter = GameFilter {
-        reviewed: true,
+        reviewed: Some(true),
         ..filter.clone()
     };
-    let (games, _) = db.find_games(&filter, SortBy::Newest, limit)?;
+    let (games, _) = db.find_games(&filter, SortBy::NEWEST, limit)?;
     let mut report = ErrorReport::default();
     for listing in &games {
         let Some(game) = db.game(listing.id)? else {
@@ -384,7 +384,7 @@ mod tests {
                     colour: Some(Color::White),
                     ..GameFilter::default()
                 },
-                SortBy::Newest,
+                SortBy::NEWEST,
                 10,
             )
             .unwrap();

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The database page: the list's source, filters, sort headers, game rows,
-// the opening tree and import progress. Layout and bindings only.
+// The Database page: which games to list on the left, the table of games
+// with its search and filters, and the chosen game on a small board. Layout
+// and bindings only.
 
-import { ComboBox, LineEdit } from "std-widgets.slint";
+import { ComboBox, LineEdit, ListView } from "std-widgets.slint";
+import { PreviewData, PreviewPanel } from "preview.slint";
+import { Card, PanelButton, ProgressBar, ResultBadge, Theme, TickBox } from "widgets.slint";
 
 // One game in the list, from a database or an opened PGN file.
 export struct GameRow {
@@ -14,91 +17,309 @@ export struct GameRow {
     black-elo: string,
     // "1-0", "0-1", "½-½" or "*".
     result: string,
-    details: string,
+    date: string,
+    event: string,
+    eco: string,
+    // How many full moves.
+    moves: string,
     reviewed: bool,
     // Brought by the last sync.
     is-new: bool,
-    // Chosen for removal while selecting games.
+    // Ticked for exporting or removing.
     ticked: bool,
 }
 
-// One move of the opening tree, with how it did in each database. The
-// fractions are White wins, draws and Black wins out of decided games.
-export struct OpeningRow {
-    san: string,
-    mine: string,
-    mine-white: float,
-    mine-draw: float,
-    mine-black: float,
-    masters: string,
-    masters-white: float,
-    masters-draw: float,
-    masters-black: float,
+// The table's column widths, shared by its heading and its rows.
+struct Columns {
+    name: length,
+    // 0 when there is no room for the event.
+    event: length,
 }
 
-// A dark button that can show as selected, in the app's own colours.
-export component PanelButton inherits Rectangle {
+global Table {
+    out property <length> tick: 24px;
+    out property <length> result: 46px;
+    out property <length> date: 80px;
+    out property <length> eco: 40px;
+    out property <length> moves: 50px;
+    out property <length> mark: 32px;
+    out property <length> gap: 10px;
+    out property <length> edge: 10px;
+    public pure function columns(width: length, ticks: bool) -> Columns {
+        let fixed = (ticks ? self.tick + self.gap : 0px) + self.result + self.date + self.eco + self.moves + self.mark
+            + 2 * self.edge + 6 * self.gap;
+        let free = width - fixed;
+        if (free < 460px) {
+            return { name: max(60px, free / 2), event: 0px };
+        }
+        return { name: (free - self.gap) * 0.36, event: (free - self.gap) * 0.28 };
+    }
+}
+
+// A column heading that sorts the list when it is pressed.
+component Heading inherits Rectangle {
     in property <string> text;
-    in property <bool> checked;
+    in property <string> column;
+    in property <string> sorted-by;
+    in property <bool> descending;
     in property <bool> enabled: true;
-    // Red, for a button that removes something.
-    in property <bool> danger;
-    callback clicked();
-    min-width: label.preferred-width + 20px;
-    height: 32px;
-    border-radius: 5px;
-    background: root.checked ? (area.has-hover ? #3a80c4 : #2f6fb2)
-        : !root.enabled ? #2e2e2e
-        : root.danger ? (area.has-hover ? #c4453d : #a83a33)
-        : area.pressed ? #303030 : area.has-hover ? #4a4a4a : #3c3c3c;
-    border-width: 1px;
-    border-color: root.checked ? #3a80c4 : #4c4c4c;
+    in property <TextHorizontalAlignment> align: left;
+    callback sort(string);
+    property <bool> active: root.enabled && root.column == root.sorted-by;
     area := TouchArea {
-        enabled: root.enabled;
+        enabled: root.enabled && root.column != "";
+        clicked => { root.sort(root.column); }
+    }
+    Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text + (root.active ? (root.descending ? " ↓" : " ↑") : "");
+        color: root.active ? #ffffff : area.has-hover ? Theme.ink : #c2c7cd;
+        font-size: 12px;
+        font-weight: root.active ? 700 : 500;
+        horizontal-alignment: root.align;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+component Cell inherits Text {
+    color: Theme.soft;
+    font-size: 13px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component NameCell inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> elo;
+    spacing: 6px;
+    Cell {
+        text: root.name;
+        color: Theme.ink;
+        horizontal-stretch: 1;
+    }
+    if root.elo != "": Text {
+        text: root.elo;
+        color: Theme.muted;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+}
+
+component GameRowView inherits Rectangle {
+    in property <GameRow> game;
+    in property <Columns> columns;
+    in property <bool> ticks;
+    in property <bool> selected;
+    in property <bool> striped;
+    callback clicked();
+    callback opened();
+    // The argument is true for a Shift-click.
+    callback toggled(bool);
+    height: 30px;
+    background: root.selected ? Theme.selected : area.has-hover ? Theme.row-hover : root.striped ? Theme.stripe : transparent;
+    area := TouchArea {
+        clicked => { root.clicked(); }
+        double-clicked => { root.opened(); }
+    }
+    HorizontalLayout {
+        x: 0;
+        padding-left: Table.edge;
+        padding-right: Table.edge;
+        spacing: Table.gap;
+        if root.ticks: tick := TouchArea {
+            property <bool> shift;
+            width: Table.tick;
+            pointer-event(event) => { self.shift = event.modifiers.shift; }
+            clicked => { root.toggled(self.shift); }
+            TickBox {
+                x: 0;
+                ticked: root.game.ticked;
+            }
+        }
+        NameCell {
+            width: root.columns.name;
+            name: root.game.white;
+            elo: root.game.white-elo;
+        }
+        NameCell {
+            width: root.columns.name;
+            name: root.game.black;
+            elo: root.game.black-elo;
+        }
+        ResultBadge {
+            width: Table.result;
+            result: root.game.result;
+        }
+        Cell {
+            width: Table.date;
+            text: root.game.date;
+        }
+        if root.columns.event > 0: Cell {
+            width: root.columns.event;
+            text: root.game.event;
+            color: Theme.muted;
+        }
+        Cell {
+            width: Table.eco;
+            text: root.game.eco;
+        }
+        Cell {
+            width: Table.moves;
+            text: root.game.moves;
+            horizontal-alignment: right;
+        }
+        Cell {
+            width: Table.mark;
+            text: root.game.is-new ? "New" : root.game.reviewed ? "✓" : "";
+            color: root.game.is-new ? #a9d1f7 : Theme.good;
+            font-size: root.game.is-new ? 11px : 13px;
+            font-weight: 700;
+            horizontal-alignment: right;
+        }
+    }
+}
+
+// One line of the list on the left.
+component RailItem inherits Rectangle {
+    in property <string> text;
+    in property <string> count;
+    in property <bool> checked;
+    callback clicked();
+    height: 32px;
+    border-radius: 6px;
+    background: root.checked ? Theme.selected : area.has-hover ? Theme.raised : transparent;
+    area := TouchArea {
         clicked => { root.clicked(); }
     }
-    label := Text {
-        text: root.text;
-        color: root.enabled ? #f0f0f0 : #808080;
-        font-weight: root.checked ? 600 : 400;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Text {
+            text: root.text;
+            color: root.checked ? #ffffff : Theme.ink;
+            font-size: 13px;
+            font-weight: root.checked ? 600 : 500;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.count;
+            color: Theme.muted;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
     }
 }
 
-// Buttons for the list's source, each with its game count.
-export component SourcePicker inherits HorizontalLayout {
+component RailTitle inherits Text {
+    x: 12px;
+    height: 24px;
+    color: Theme.muted;
+    font-size: 12px;
+    font-weight: 600;
+    vertical-alignment: center;
+}
+
+// What an import, a removal, an export or a sync is doing or has done.
+component Message inherits Card {
+    in property <string> text;
+    in property <bool> problem;
+    // 0 to 1, or less than 0 for none.
+    in property <float> progress: -1;
+    in property <bool> running;
+    callback dismissed();
+    height: row.preferred-height;
+    row := HorizontalLayout {
+        padding: 8px;
+        padding-left: 12px;
+        spacing: 8px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 6px;
+            Text {
+                text: root.text;
+                color: root.problem ? Theme.warning : Theme.soft;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            if root.progress >= 0: ProgressBar {
+                fraction: root.progress;
+            }
+        }
+        if !root.running: VerticalLayout {
+            alignment: center;
+            PanelButton {
+                text: "✕";
+                quiet: true;
+                clicked => { root.dismissed(); }
+            }
+        }
+    }
+}
+
+component FirstStep inherits Card {
+    in property <string> title;
+    in property <string> text;
+    in property <string> action;
+    in property <bool> main;
+    in property <bool> enabled: true;
+    callback clicked();
+    VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+        Text {
+            text: root.title;
+            color: Theme.ink;
+            font-size: 15px;
+            font-weight: 700;
+        }
+        Text {
+            text: root.text;
+            color: Theme.muted;
+            font-size: 13px;
+            wrap: word-wrap;
+            vertical-stretch: 1;
+        }
+        PanelButton {
+            text: root.action;
+            checked: root.main;
+            enabled: root.enabled;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+export component DatabasePage inherits Rectangle {
     in property <string> source;
     in property <bool> has-file;
     in property <string> my-count;
     in property <string> masters-count;
-    callback chosen(string);
-    spacing: 6px;
-    if root.has-file: PanelButton {
-        text: "PGN file";
-        checked: root.source == "file";
-        clicked => { root.chosen("file"); }
-    }
-    PanelButton {
-        text: root.my-count != "" ? "My games  " + root.my-count : "My games";
-        checked: root.source == "My games";
-        horizontal-stretch: 1;
-        clicked => { root.chosen("My games"); }
-    }
-    PanelButton {
-        text: root.masters-count != "" ? "Masters  " + root.masters-count : "Masters";
-        checked: root.source == "Masters";
-        horizontal-stretch: 1;
-        clicked => { root.chosen("Masters"); }
-    }
-    PanelButton {
-        text: "Openings";
-        checked: root.source == "Openings";
-        horizontal-stretch: 1;
-        clicked => { root.chosen("Openings"); }
-    }
-}
+    in property <bool> my-games-empty;
+    callback source-chosen(string);
+    // Which games to show: 0 all, 1 reviewed, 2 not reviewed.
+    in-out property <int> show;
 
-// Player, colour, result, ECO, date range and speed for a database.
-export component GameFilters inherits VerticalLayout {
+    in property <[GameRow]> games;
+    in property <string> games-status;
+    in property <int> selected-game;
+    in property <int> ticked-games;
+    in property <string> sort-column;
+    in property <bool> sort-descending;
+    callback sort(string);
+    callback game-selected(int);
+    callback game-opened(int);
+    callback game-ticked(int, bool);
+    callback tick-all();
+    callback untick-all();
+    callback export-ticked();
+    callback remove-ticked();
+
+    in-out property <string> text;
     in-out property <string> player;
     in-out property <int> colour;
     in-out property <int> result;
@@ -106,358 +327,456 @@ export component GameFilters inherits VerticalLayout {
     in-out property <string> date-from;
     in-out property <string> date-to;
     in-out property <int> speed;
-    callback changed();
-    spacing: 6px;
-    HorizontalLayout {
-        spacing: 6px;
-        LineEdit {
-            placeholder-text: "Player";
-            text <=> root.player;
-            min-width: 60px;
-            horizontal-stretch: 2;
-            edited => { root.changed(); }
-        }
-        LineEdit {
-            placeholder-text: "ECO";
-            text <=> root.eco;
-            min-width: 40px;
-            horizontal-stretch: 1;
-            edited => { root.changed(); }
-        }
-        LineEdit {
-            placeholder-text: "From";
-            text <=> root.date-from;
-            min-width: 40px;
-            horizontal-stretch: 1;
-            edited => { root.changed(); }
-        }
-        LineEdit {
-            placeholder-text: "To";
-            text <=> root.date-to;
-            min-width: 40px;
-            horizontal-stretch: 1;
-            edited => { root.changed(); }
-        }
-    }
-    HorizontalLayout {
-        spacing: 6px;
-        ComboBox {
-            model: ["Any colour", "White", "Black"];
-            current-index <=> root.colour;
-            min-width: 60px;
-            horizontal-stretch: 1;
-            selected => { root.changed(); }
-        }
-        ComboBox {
-            model: ["Any result", "1-0", "0-1", "½-½"];
-            current-index <=> root.result;
-            min-width: 60px;
-            horizontal-stretch: 1;
-            selected => { root.changed(); }
-        }
-        ComboBox {
-            model: ["Any speed", "Bullet", "Blitz", "Rapid", "Classical", "Correspondence"];
-            current-index <=> root.speed;
-            min-width: 60px;
-            horizontal-stretch: 1;
-            selected => { root.changed(); }
-        }
-    }
-}
+    in-out property <bool> filters-open;
+    // The position the list is narrowed to, in words; empty for none.
+    in property <string> position-label;
+    callback filter-changed();
+    callback clear-filters();
+    callback clear-position();
+    callback done-typing();
 
-// One clickable column heading; shows an arrow when it sorts the list.
-component SortLabel inherits Rectangle {
-    in property <string> text;
-    // "", "↓" or "↑".
-    in property <string> arrow;
-    callback clicked();
-    height: 24px;
-    area := TouchArea {
-        clicked => { root.clicked(); }
+    callback import-pgn();
+    callback open-pgn();
+    in property <bool> importing;
+    in-out property <string> import-status;
+    in property <float> import-progress;
+    in property <string> database-status;
+    in property <bool> has-accounts;
+    in property <bool> syncing;
+    in-out property <string> sync-status;
+    in property <bool> sync-problem;
+    in property <float> sync-progress;
+    callback sync();
+
+    in property <PreviewData> preview;
+    callback preview-step(string);
+    callback preview-open();
+    callback preview-export();
+
+    in property <string> engine-name;
+    in property <bool> engine-missing;
+    in property <bool> engine-downloading;
+    in property <string> engine-status;
+    callback download-engine();
+    callback open-board();
+
+    property <bool> from-file: root.source == "file";
+    property <bool> first-start: root.source == "My games" && root.my-games-empty && !root.importing && !root.syncing;
+    property <bool> busy: root.importing || root.syncing;
+    property <int> filters-on: (root.player != "" ? 1 : 0) + (root.eco != "" ? 1 : 0) + (root.date-from != "" ? 1 : 0)
+        + (root.date-to != "" ? 1 : 0) + (root.colour != 0 ? 1 : 0) + (root.speed != 0 ? 1 : 0);
+    property <bool> wide: root.width >= 940px;
+
+    // Keeps row `index` in view.
+    public function show-row(index: int) {
+        if (index >= 0) {
+            list.ensure-row-visible(index, ScrollBehavior.instant);
+        }
     }
-    Text {
+    public function to-top() {
+        list.content-y = 0;
+    }
+
+    HorizontalLayout {
         x: 0;
-        text: root.text + (root.arrow != "" ? " " + root.arrow : "");
-        color: root.arrow != "" ? #f0f0f0 : area.has-hover ? #d0d0d0 : #9a9a9a;
-        font-size: 12px;
-        font-weight: root.arrow != "" ? 600 : 400;
-        vertical-alignment: center;
-    }
-}
+        padding: 12px;
+        spacing: 12px;
 
-// Column headings that sort the list. `sort` uses the order of
-// `db_list::sort_from`: 0 newest, 1 oldest, 2 White A–Z, 3 Black A–Z,
-// 4 highest rated.
-export component SortHeader inherits HorizontalLayout {
-    in-out property <int> sort;
-    callback changed();
-    padding-left: 8px;
-    padding-right: 8px;
-    spacing: 12px;
-    SortLabel {
-        text: root.sort == 3 ? "Black" : root.sort == 2 ? "White" : "Players";
-        arrow: root.sort == 2 || root.sort == 3 ? "↓" : "";
-        horizontal-stretch: 1;
-        clicked => {
-            root.sort = root.sort == 2 ? 3 : 2;
-            root.changed();
-        }
-    }
-    SortLabel {
-        text: "Rating";
-        arrow: root.sort == 4 ? "↓" : "";
-        width: 56px;
-        clicked => {
-            root.sort = 4;
-            root.changed();
-        }
-    }
-    SortLabel {
-        text: "Date";
-        arrow: root.sort == 0 ? "↓" : root.sort == 1 ? "↑" : "";
-        width: 52px;
-        clicked => {
-            root.sort = root.sort == 0 ? 1 : 0;
-            root.changed();
-        }
-    }
-}
-
-component Disc inherits Rectangle {
-    in property <bool> white;
-    width: 10px;
-    height: 10px;
-    border-radius: 5px;
-    background: root.white ? #f4f4f4 : #121212;
-    border-width: 1px;
-    border-color: #8a8a8a;
-}
-
-export component TickBox inherits Rectangle {
-    in property <bool> ticked;
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
-    background: root.ticked ? #2f6fb2 : #1e1e1e;
-    border-width: 1px;
-    border-color: root.ticked ? #3a80c4 : #6a6a6a;
-    if root.ticked: Path {
-        width: 10px;
-        height: 8px;
-        viewbox-width: 10;
-        viewbox-height: 8;
-        commands: "M 1 4 L 4 7 L 9 1";
-        stroke: #ffffff;
-        stroke-width: 2px;
-    }
-}
-
-// One game: both players with colour discs, a result badge, the details.
-export component GameRowView inherits Rectangle {
-    in property <GameRow> game;
-    in property <bool> selected;
-    // Shows a tick box; clicks tick the game instead of opening it.
-    in property <bool> selecting;
-    callback clicked();
-    // The argument is true for a Shift-click.
-    callback toggled(bool);
-    height: 52px;
-    background: (root.selecting ? root.game.ticked : root.selected) ? #3f4f5f : area.has-hover ? #353535 : transparent;
-    border-radius: 4px;
-    area := TouchArea {
-        property <bool> shift;
-        pointer-event(event) => { self.shift = event.modifiers.shift; }
-        clicked => {
-            if (root.selecting) {
-                root.toggled(self.shift);
-            } else {
-                root.clicked();
+        VerticalLayout {
+            width: 176px;
+            spacing: 4px;
+            RailTitle { text: "Databases"; }
+            RailItem {
+                text: "My games";
+                count: root.my-count;
+                checked: root.source == "My games";
+                clicked => { root.source-chosen("My games"); }
+            }
+            RailItem {
+                text: "Masters";
+                count: root.masters-count;
+                checked: root.source == "Masters";
+                clicked => { root.source-chosen("Masters"); }
+            }
+            if root.has-file: RailItem {
+                text: "PGN file";
+                checked: root.from-file;
+                clicked => { root.source-chosen("file"); }
+            }
+            Rectangle { height: 8px; }
+            if !root.from-file && !root.first-start: RailTitle { text: "Show"; }
+            for label[index] in root.from-file || root.first-start ? [] : ["All games", "Reviewed", "Not reviewed"]: RailItem {
+                text: label;
+                checked: root.show == index;
+                clicked => {
+                    root.show = index;
+                    root.filter-changed();
+                }
+            }
+            Rectangle { vertical-stretch: 1; }
+            PanelButton {
+                text: root.importing ? "Stop import" : root.source == "Masters" ? "Import into Masters…" : "Import into My games…";
+                enabled: !root.syncing;
+                clicked => { root.import-pgn(); }
+            }
+            Rectangle { height: 4px; }
+            PanelButton {
+                text: "Open PGN…";
+                clicked => { root.open-pgn(); }
+            }
+            if root.has-accounts: Rectangle { height: 4px; }
+            if root.has-accounts: PanelButton {
+                text: root.syncing ? "Stop sync" : "Sync now";
+                enabled: !root.importing;
+                clicked => { root.sync(); }
             }
         }
-    }
-    HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 8px;
-        if root.selecting: VerticalLayout {
-            alignment: center;
-            TickBox { ticked: root.game.ticked; }
-        }
+
         VerticalLayout {
-            alignment: center;
-            spacing: 3px;
             horizontal-stretch: 1;
-            for side[index] in [
-                { name: root.game.white, elo: root.game.white-elo, white: true },
-                { name: root.game.black, elo: root.game.black-elo, white: false },
-            ]: HorizontalLayout {
-                spacing: 6px;
-                VerticalLayout {
-                    alignment: center;
-                    Disc { white: side.white; }
-                }
-                Text {
-                    text: side.name;
-                    color: #f0f0f0;
-                    font-weight: 600;
-                    overflow: elide;
-                    horizontal-stretch: 0;
-                }
-                if side.elo != "": Text {
-                    text: side.elo;
-                    color: #9a9a9a;
-                    font-size: 12px;
-                    vertical-alignment: center;
-                }
-                Rectangle { horizontal-stretch: 1; }
+            spacing: 10px;
+            if root.database-status != "": Message {
+                text: root.database-status;
+                problem: true;
+                running: true;
             }
-        }
-        // The details give way to the names: without a cap, their full
-        // width squeezes the names down to "...".
-        VerticalLayout {
-            alignment: center;
-            spacing: 3px;
-            max-width: root.width * 0.45;
-            HorizontalLayout {
-                alignment: end;
-                spacing: 6px;
-                if root.game.is-new: Rectangle {
-                    width: new-label.preferred-width + 10px;
-                    height: 18px;
-                    border-radius: 3px;
-                    background: #1f3f60;
-                    new-label := Text {
-                        text: "New";
-                        color: #a9d1f7;
-                        font-size: 10px;
-                    }
-                }
-                if root.game.reviewed: Rectangle {
-                    width: reviewed-label.preferred-width + 10px;
-                    height: 18px;
-                    border-radius: 3px;
-                    background: #2d4a2d;
-                    reviewed-label := Text {
-                        text: "Reviewed";
-                        color: #9fd49f;
-                        font-size: 10px;
-                    }
-                }
-                Rectangle {
-                    width: 40px;
-                    height: 20px;
-                    border-radius: 4px;
-                    background: root.game.result == "1-0" ? #e8e8e8
-                        : root.game.result == "0-1" ? #151515
-                        : #4a4a4a;
-                    border-width: 1px;
-                    border-color: #6a6a6a;
-                    Text {
-                        text: root.game.result;
-                        font-size: 12px;
-                        font-weight: 700;
-                        color: root.game.result == "1-0" ? #151515 : #f0f0f0;
-                    }
-                }
+            if root.sync-status != "": Message {
+                text: root.sync-status;
+                problem: root.sync-problem;
+                running: root.syncing;
+                progress: root.syncing ? root.sync-progress : -1;
+                dismissed => { root.sync-status = ""; }
             }
-            Text {
-                text: root.game.details;
-                color: #9a9a9a;
-                font-size: 11px;
-                horizontal-alignment: right;
-                overflow: elide;
+            if root.import-status != "": Message {
+                text: root.import-status;
+                running: root.importing;
+                progress: root.importing ? root.import-progress : -1;
+                dismissed => { root.import-status = ""; }
             }
-        }
-    }
-}
 
-// White wins, draws and Black wins as one bar.
-component ScoreBar inherits Rectangle {
-    in property <float> white;
-    in property <float> draw;
-    in property <float> black;
-    height: 8px;
-    border-radius: 2px;
-    background: #3a3a3a;
-    clip: true;
-    Rectangle {
-        x: 0;
-        width: parent.width * root.white;
-        background: #ececec;
-    }
-    Rectangle {
-        x: parent.width * root.white;
-        width: parent.width * root.draw;
-        background: #8a8a8a;
-    }
-    Rectangle {
-        x: parent.width * (root.white + root.draw);
-        width: parent.width * root.black;
-        background: #141414;
-    }
-}
-
-// One move of the opening tree with My games and Masters side by side.
-export component OpeningRowView inherits Rectangle {
-    in property <OpeningRow> item;
-    callback clicked();
-    height: 48px;
-    border-radius: 4px;
-    background: area.has-hover ? #353535 : transparent;
-    area := TouchArea {
-        clicked => { root.clicked(); }
-    }
-    HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 10px;
-        Text {
-            text: root.item.san;
-            width: 52px;
-            font-size: 15px;
-            font-weight: 700;
-            color: #f0f0f0;
-            vertical-alignment: center;
-        }
-        VerticalLayout {
-            alignment: center;
-            spacing: 3px;
-            for part in [
-                { label: root.item.mine, w: root.item.mine-white, d: root.item.mine-draw, b: root.item.mine-black },
-                { label: root.item.masters, w: root.item.masters-white, d: root.item.masters-draw, b: root.item.masters-black },
-            ]: HorizontalLayout {
+            if !root.first-start && !root.from-file: HorizontalLayout {
+                height: 32px;
                 spacing: 8px;
-                Text {
-                    text: part.label;
-                    width: 150px;
-                    color: #c0c0c0;
-                    font-size: 11px;
-                    overflow: elide;
+                LineEdit {
+                    placeholder-text: "Search players, events, openings or years";
+                    text <=> root.text;
+                    horizontal-stretch: 1;
+                    edited => { root.filter-changed(); }
+                    accepted => { root.done-typing(); }
                 }
-                VerticalLayout {
-                    alignment: center;
-                    ScoreBar {
-                        white: part.w;
-                        draw: part.d;
-                        black: part.b;
+                ComboBox {
+                    width: 116px;
+                    model: ["Any result", "1-0", "0-1", "½-½"];
+                    current-index <=> root.result;
+                    selected => {
+                        root.filter-changed();
+                        root.done-typing();
+                    }
+                }
+                PanelButton {
+                    text: root.filters-on > 0 ? "Filters (" + root.filters-on + ")" : "More filters";
+                    checked: root.filters-open;
+                    clicked => { root.filters-open = !root.filters-open; }
+                }
+                if root.filters-on > 0 || root.text != "" || root.result != 0: PanelButton {
+                    text: "Clear";
+                    clicked => { root.clear-filters(); }
+                }
+            }
+            if !root.first-start && !root.from-file && root.filters-open: HorizontalLayout {
+                height: 32px;
+                spacing: 8px;
+                LineEdit {
+                    placeholder-text: "Player";
+                    text <=> root.player;
+                    min-width: 70px;
+                    horizontal-stretch: 2;
+                    edited => { root.filter-changed(); }
+                    accepted => { root.done-typing(); }
+                }
+                ComboBox {
+                    model: ["Any colour", "White", "Black"];
+                    current-index <=> root.colour;
+                    min-width: 80px;
+                    horizontal-stretch: 1;
+                    selected => {
+                        root.filter-changed();
+                        root.done-typing();
+                    }
+                }
+                ComboBox {
+                    model: ["Any speed", "Bullet", "Blitz", "Rapid", "Classical", "Correspondence"];
+                    current-index <=> root.speed;
+                    min-width: 80px;
+                    horizontal-stretch: 1;
+                    selected => {
+                        root.filter-changed();
+                        root.done-typing();
+                    }
+                }
+                LineEdit {
+                    placeholder-text: "ECO";
+                    text <=> root.eco;
+                    width: 62px;
+                    edited => { root.filter-changed(); }
+                    accepted => { root.done-typing(); }
+                }
+                LineEdit {
+                    placeholder-text: "From";
+                    text <=> root.date-from;
+                    width: 74px;
+                    edited => { root.filter-changed(); }
+                    accepted => { root.done-typing(); }
+                }
+                LineEdit {
+                    placeholder-text: "To";
+                    text <=> root.date-to;
+                    width: 74px;
+                    edited => { root.filter-changed(); }
+                    accepted => { root.done-typing(); }
+                }
+            }
+            if !root.first-start && !root.from-file && root.position-label != "": HorizontalLayout {
+                alignment: start;
+                PanelButton {
+                    text: root.position-label + "  ✕";
+                    checked: true;
+                    clicked => { root.clear-position(); }
+                }
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+                min-height: 120px;
+                // Always there, because the functions above scroll it.
+                table := Card {
+                    visible: !root.first-start;
+                    clip: true;
+                    property <Columns> columns: Table.columns(list.visible-width, !root.from-file);
+                    VerticalLayout {
+                        Rectangle {
+                            height: 32px;
+                            background: Theme.raised;
+                            // Placed, so that the columns can follow the width.
+                            HorizontalLayout {
+                                x: 0;
+                                padding-left: Table.edge;
+                                alignment: start;
+                                spacing: Table.gap;
+                                if !root.from-file: TouchArea {
+                                    width: Table.tick;
+                                    clicked => { root.tick-all(); }
+                                    TickBox {
+                                        x: 0;
+                                        ticked: root.games.length > 0 && root.ticked-games == root.games.length;
+                                    }
+                                }
+                                for side in [{ text: "White", column: "white" }, { text: "Black", column: "black" }]: HorizontalLayout {
+                                    width: table.columns.name;
+                                    Heading {
+                                        text: side.text;
+                                        column: side.column;
+                                        sorted-by: root.sort-column;
+                                        descending: root.sort-descending;
+                                        enabled: !root.from-file;
+                                        horizontal-stretch: 1;
+                                        sort(column) => { root.sort(column); }
+                                    }
+                                    // Both headings sort by the two ratings together.
+                                    Heading {
+                                        text: "Rating";
+                                        column: "rating";
+                                        sorted-by: root.sort-column;
+                                        descending: root.sort-descending;
+                                        enabled: !root.from-file;
+                                        align: right;
+                                        width: 56px;
+                                        sort(column) => { root.sort(column); }
+                                    }
+                                }
+                                for heading in [
+                                    { text: "Result", column: "result", width: Table.result },
+                                    { text: "Date", column: "date", width: Table.date },
+                                ]: Heading {
+                                    width: heading.width;
+                                    text: heading.text;
+                                    column: heading.column;
+                                    sorted-by: root.sort-column;
+                                    descending: root.sort-descending;
+                                    enabled: !root.from-file;
+                                    sort(column) => { root.sort(column); }
+                                }
+                                if table.columns.event > 0: Heading {
+                                    width: table.columns.event;
+                                    text: "Event";
+                                    column: "event";
+                                    sorted-by: root.sort-column;
+                                    descending: root.sort-descending;
+                                    enabled: !root.from-file;
+                                    sort(column) => { root.sort(column); }
+                                }
+                                for heading in [
+                                    { text: "ECO", column: "eco", width: Table.eco },
+                                    { text: "Moves", column: "moves", width: Table.moves },
+                                ]: Heading {
+                                    width: heading.width;
+                                    text: heading.text;
+                                    column: heading.column;
+                                    sorted-by: root.sort-column;
+                                    descending: root.sort-descending;
+                                    enabled: !root.from-file;
+                                    align: heading.column == "moves" ? right : left;
+                                    sort(column) => { root.sort(column); }
+                                }
+                            }
+                        }
+                        list := ListView {
+                            vertical-stretch: 1;
+                            for game[index] in root.games: GameRowView {
+                                game: game;
+                                columns: table.columns;
+                                ticks: !root.from-file;
+                                striped: mod(index, 2) == 1;
+                                selected: root.selected-game == game.number;
+                                clicked => { root.game-selected(game.number); }
+                                opened => { root.game-opened(game.number); }
+                                toggled(range) => { root.game-ticked(index, range); }
+                            }
+                        }
+                        Rectangle {
+                            height: 44px;
+                            background: root.ticked-games > 0 ? #263445 : transparent;
+                            Rectangle {
+                                y: 0;
+                                height: 1px;
+                                background: Theme.line;
+                            }
+                            HorizontalLayout {
+                                padding: 6px;
+                                padding-left: 12px;
+                                padding-right: root.ticked-games > 0 ? 6px : 12px;
+                                spacing: 8px;
+                                Text {
+                                    text: root.ticked-games > 0 ? root.ticked-games + " ticked" : root.games-status;
+                                    color: root.ticked-games > 0 ? Theme.ink : Theme.muted;
+                                    font-size: 13px;
+                                    font-weight: root.ticked-games > 0 ? 700 : 400;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
+                                }
+                                if root.ticked-games == 0: Text {
+                                    text: "↑ ↓ browse · Enter opens";
+                                    color: Theme.muted;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                                if root.ticked-games > 0: PanelButton {
+                                    text: "Export…";
+                                    clicked => { root.export-ticked(); }
+                                }
+                                if root.ticked-games > 0: PanelButton {
+                                    text: root.ticked-games == 1 ? "Remove 1 game…" : "Remove " + root.ticked-games + " games…";
+                                    enabled: !root.busy;
+                                    danger: true;
+                                    clicked => { root.remove-ticked(); }
+                                }
+                                if root.ticked-games > 0: PanelButton {
+                                    text: "Clear";
+                                    quiet: true;
+                                    clicked => { root.untick-all(); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if root.first-start: Card {
+                    VerticalLayout {
+                        x: 0;
+                        padding: 24px;
+                        spacing: 20px;
+                        alignment: center;
+                        Text {
+                            text: "Start with a few games";
+                            color: Theme.ink;
+                            font-size: 26px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                        }
+                        HorizontalLayout {
+                            alignment: center;
+                            steps := HorizontalLayout {
+                                property <length> step: (min(root.width - 280px, 760px) - 2 * self.spacing) / 3;
+                                height: 168px;
+                                spacing: 12px;
+                                FirstStep {
+                                    width: steps.step;
+                                    title: "Import a PGN file";
+                                    text: "Your own games or a collection. They stay on this computer.";
+                                    action: "Import PGN…";
+                                    main: true;
+                                    clicked => { root.import-pgn(); }
+                                }
+                                FirstStep {
+                                    width: steps.step;
+                                    title: "Get Stockfish";
+                                    text: root.engine-name != "" ? "Ready to review your games." : root.engine-downloading ? root.engine-status
+                                        : "Chal needs this free engine to review games. Nothing is downloaded until you press the button.";
+                                    action: root.engine-name != "" ? root.engine-name + " is ready" : root.engine-downloading ? "Downloading…" : "Download Stockfish";
+                                    enabled: root.engine-missing && !root.engine-downloading;
+                                    clicked => { root.download-engine(); }
+                                }
+                                FirstStep {
+                                    width: steps.step;
+                                    title: "Play some moves";
+                                    text: "Try a line on an empty board and save it as a game.";
+                                    action: "Open the board";
+                                    clicked => { root.open-board(); }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: center;
+                            Text {
+                                width: min(root.width - 280px, 620px);
+                                text: "Chal works fully offline. If you play on Lichess or Chess.com, you can also copy those games in. That is optional, and it is in Settings.";
+                                color: Theme.muted;
+                                font-size: 13px;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+                        }
                     }
                 }
             }
         }
-    }
-}
 
-// A thin bar that fills from left to right; `fraction` from 0 to 1.
-export component ProgressBar inherits Rectangle {
-    in property <float> fraction;
-    height: 6px;
-    border-radius: 3px;
-    background: #3a3a3a;
-    clip: true;
-    Rectangle {
-        x: 0;
-        width: parent.width * clamp(root.fraction, 0, 1);
-        background: #3a80c4;
-        animate width { duration: 150ms; }
+        if root.wide && !root.first-start: Card {
+            width: 312px;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 8px;
+                PreviewPanel {
+                    vertical-stretch: 1;
+                    data: root.preview;
+                    empty-text: "Choose a game to see it here.";
+                    step(kind) => { root.preview-step(kind); }
+                }
+                if root.preview.shown: HorizontalLayout {
+                    spacing: 8px;
+                    PanelButton {
+                        text: "Open game";
+                        checked: true;
+                        horizontal-stretch: 1;
+                        clicked => { root.preview-open(); }
+                    }
+                    if !root.from-file: PanelButton {
+                        text: "Export…";
+                        clicked => { root.preview-export(); }
+                    }
+                }
+            }
+        }
     }
 }

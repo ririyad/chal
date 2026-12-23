@@ -1,254 +1,322 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The reports window. The error report counts the errors in your last
-//! reviewed games in My games and lists each one (clicking an entry opens
-//! it on the board); the style profile describes how a player plays.
+//! The Reports page. The error report counts the errors in a player's last
+//! reviewed games in My games and lists each one, with the chosen one on a
+//! small board; the style profile describes how they play.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use chal_analysis::{
-    Counts, DEFAULT_GAMES, ErrorEntry, ErrorReport, StyleStats, error_report, style_profile,
+    Classification, Counts, ErrorEntry, ErrorReport, StyleStats, error_report, style_profile,
 };
 use chal_core::{Color, Game, NodeId};
 use chal_db::{Database, GameFilter};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
-use crate::ui::{MainWindow, ReportCount, ReportEntry, ReportWindow, StyleRow};
+use crate::board_view::PieceLayer;
+use crate::databases::{count_text, plural};
+use crate::people::{self, Person};
+use crate::preview::{Loaded, Preview};
+use crate::ui::{
+    MainWindow, PreviewData, ReportCount, ReportEntry, ReportTable, Reports, StyleRow,
+};
 
-/// The database the report reads: the user's own games.
+pub const PAGE: &str = "reports";
+/// The database the reports read: the user's own games.
 const DATABASE: &str = "My games";
-
+/// The choices of the Games box, in its order.
+const AMOUNTS: [usize; 3] = [50, 200, usize::MAX];
 /// At most this many "what went wrong" rows, so the column fits.
 const TAG_ROWS: usize = 8;
 
+/// What was counted last, so that switching between the reports is instant.
+struct Counted {
+    person: Person,
+    errors: ErrorReport,
+    style: Option<StyleStats>,
+}
+
 thread_local! {
-    static WINDOW: RefCell<Option<ReportWindow>> = const { RefCell::new(None) };
-    /// The listed entries' games and plies, in row order.
-    static ENTRIES: RefCell<Vec<(i64, u32)>> = const { RefCell::new(Vec::new()) };
+    static COUNTED: RefCell<Option<Counted>> = const { RefCell::new(None) };
+    static PIECES: PieceLayer = PieceLayer::default();
+    /// Counts requests, so a slow one that finishes late is dropped.
+    static COUNT: Cell<u64> = const { Cell::new(0) };
+    static PREVIEW: Cell<u64> = const { Cell::new(0) };
 }
 
-/// Opens the report window (or brings it back) and counts again.
-pub fn open(main: &MainWindow) {
-    let report = WINDOW.with(|window| {
-        let mut window = window.borrow_mut();
-        if window.is_none() {
-            *window = create(main.as_weak());
+/// Wires the page's callbacks.
+pub fn connect(window: &MainWindow) {
+    let page = window.global::<Reports>();
+    let weak = window.as_weak();
+    page.on_changed(move || {
+        if let Some(window) = weak.upgrade() {
+            refresh(&window);
         }
-        window.as_ref().map(ComponentHandle::clone_strong)
     });
-    if let Some(report) = report {
-        let _ = report.show();
-        refresh(main, &report);
+    let weak = window.as_weak();
+    page.on_mode_changed(move || {
+        if let Some(window) = weak.upgrade() {
+            show(&window);
+        }
+    });
+    let weak = window.as_weak();
+    page.on_entry_selected(move |index| {
+        if let Some(window) = weak.upgrade() {
+            select(&window, index);
+        }
+    });
+    let weak = window.as_weak();
+    page.on_entry_opened(move |index| {
+        if let Some(window) = weak.upgrade() {
+            open_entry(&window, index);
+        }
+    });
+}
+
+/// The page was opened: counts again, because games may have been reviewed.
+pub fn opened(window: &MainWindow) {
+    people::refresh(window, refresh);
+}
+
+/// Counts again after games were removed. Until then the page's entries
+/// open nothing, because their games may be gone.
+pub fn games_removed(window: &MainWindow) {
+    COUNTED.with(|counted| counted.borrow_mut().take());
+    if window.get_page() == PAGE {
+        refresh(window);
     }
 }
 
-/// Counts again after games were removed, if the window is showing. Until
-/// then its entries open nothing, because their games may be gone.
-pub fn refresh_if_open(main: &MainWindow) {
-    ENTRIES.with(|list| list.borrow_mut().clear());
-    let report = WINDOW.with(|window| window.borrow().as_ref().map(ComponentHandle::clone_strong));
-    if let Some(report) = report.filter(|report| report.window().is_visible()) {
-        refresh(main, &report);
-    }
-}
-
-fn create(main: Weak<MainWindow>) -> Option<ReportWindow> {
-    let report = ReportWindow::new().ok()?;
-    let weak = main.clone();
-    report.on_entry_clicked(move |index| {
-        if let Some(main) = weak.upgrade() {
-            entry_clicked(&main, index);
-        }
-    });
-    let weak_report = report.as_weak();
-    report.on_refresh(move || {
-        if let (Some(main), Some(report)) = (main.upgrade(), weak_report.upgrade()) {
-            refresh(&main, &report);
-        }
-    });
-    Some(report)
-}
-
-/// Counts on a worker thread, using the main window's filter boxes.
-fn refresh(main: &MainWindow, report: &ReportWindow) {
-    let filter = GameFilter {
-        position: None,
-        names: crate::sync::own_names(),
-        ..crate::db_list::filter_from(main)
-    };
+/// Counts on a worker thread.
+pub fn refresh(window: &MainWindow) {
+    let page = window.global::<Reports>();
     let Some(path) = crate::databases::path_of(DATABASE) else {
-        report.set_heading(format!("{DATABASE} is not open.").into());
+        page.set_nothing_title(format!("{DATABASE} is not open").into());
         return;
     };
-    report.set_heading("Counting…".into());
-    report.set_style_heading("Counting…".into());
-    let weak = report.as_weak();
+    let person = people::current();
+    let filter = GameFilter {
+        names: person.names.clone(),
+        ..GameFilter::default()
+    };
+    let limit = usize::try_from(page.get_amount())
+        .ok()
+        .and_then(|index| AMOUNTS.get(index).copied())
+        .unwrap_or(AMOUNTS[0]);
+    let count = next(&COUNT);
+    page.set_summary("Counting…".into());
+    let weak = window.as_weak();
     std::thread::spawn(move || {
         let found = Database::open_another(&path).and_then(|db| {
-            let errors = error_report(&db, &filter, DEFAULT_GAMES)?;
-            let style = style_profile(&db, &filter, DEFAULT_GAMES)?;
+            let mut errors = error_report(&db, &filter, limit)?;
+            worst_first(&mut errors.entries);
+            let style = style_profile(&db, &filter, limit)?;
             Ok((errors, style))
         });
-        let _ = weak.upgrade_in_event_loop(move |report| match found {
-            Ok((errors, style)) => {
-                show(&report, &errors, &filter);
-                show_style(&report, style.as_ref(), &filter);
+        let _ = weak.upgrade_in_event_loop(move |window| {
+            if COUNT.with(Cell::get) != count {
+                return;
             }
-            Err(error) => {
-                report.set_heading(format!("Could not count: {error}").into());
-                report.set_style_heading(format!("Could not count: {error}").into());
+            match found {
+                Ok((errors, style)) => {
+                    COUNTED.with(|counted| {
+                        *counted.borrow_mut() = Some(Counted {
+                            person,
+                            errors,
+                            style,
+                        });
+                    });
+                    show(&window);
+                }
+                Err(error) => window
+                    .global::<Reports>()
+                    .set_summary(format!("Could not count: {error}").into()),
             }
         });
     });
 }
 
-fn show_style(window: &ReportWindow, stats: Option<&StyleStats>, filter: &GameFilter) {
-    let Some(stats) = stats.filter(|s| s.games > 0) else {
-        window.set_style_heading("Style profile".into());
-        window.set_style_summary(
-            if !filter.has_player() {
-                "Type your name in the Player box of the game list, then press Count again."
-                    .to_owned()
-            } else if filter.player.trim().is_empty() {
-                format!(
-                    "No games in {DATABASE} played as {} match the filters. To see another \
-                     player, type a name in the Player box, then press Count again.",
-                    filter.names.join(" or ")
-                )
-            } else {
-                format!("None of the games in {DATABASE} match that player and the filters.")
-            }
-            .into(),
-        );
-        window.set_style_rows(ModelRc::default());
-        return;
-    };
-    window.set_style_heading(match filter.player.trim() {
-        "" => "Your style".into(),
-        player => format!("{player}'s style").into(),
-    });
-    let reviewed = if stats.reviewed == 0 {
-        " Review some of these games to add sacrifices and accuracy by phase.".to_owned()
-    } else {
-        let verb = if stats.reviewed == 1 { "is" } else { "are" };
-        format!(" {} of them {verb} reviewed.", stats.reviewed)
-    };
-    window.set_style_summary(
-        format!(
-            "From the newest {} games in {DATABASE} matching the filters.{reviewed}",
-            stats.games
-        )
-        .into(),
-    );
-    let rows: Vec<StyleRow> = stats
-        .measures()
-        .into_iter()
-        .map(|m| StyleRow {
-            name: m.name.into(),
-            value: m.value.into(),
-            reading: m.reading.into(),
-        })
-        .collect();
-    window.set_style_rows(model(rows));
+fn next(counter: &'static std::thread::LocalKey<Cell<u64>>) -> u64 {
+    counter.with(|count| {
+        count.set(count.get() + 1);
+        count.get()
+    })
 }
 
-fn show(window: &ReportWindow, report: &ErrorReport, filter: &GameFilter) {
-    window.set_heading(heading(filter).into());
-    window.set_summary(summary(report, filter).into());
-    let phases: Vec<ReportCount> = report
-        .by_phase()
-        .iter()
-        .map(|(phase, counts)| count_row(phase.name(), counts))
-        .collect();
-    let colours: Vec<ReportCount> = report
-        .by_colour()
-        .iter()
-        .map(|(colour, counts)| count_row(colour_name(*colour), counts))
-        .collect();
-    let clocks: Vec<ReportCount> = report
-        .by_clock()
-        .iter()
-        .map(|(band, counts)| count_row(band.name(), counts))
-        .collect();
-    let tags: Vec<ReportCount> = report
-        .by_tag()
-        .iter()
-        .take(TAG_ROWS)
-        .map(|(tag, counts)| count_row(&capitalised(tag), counts))
-        .collect();
-    let entries: Vec<ReportEntry> = report.entries.iter().map(entry_row).collect();
-    ENTRIES.with(|list| {
-        *list.borrow_mut() = report.entries.iter().map(|e| (e.game_id, e.ply)).collect();
+/// Blunders, then mistakes, then inaccuracies; newest game first in each.
+fn worst_first(entries: &mut [ErrorEntry]) {
+    entries.sort_by_key(|entry| match entry.classification {
+        Classification::Blunder => 0,
+        Classification::Mistake => 1,
+        _ => 2,
     });
-    window.set_phases(model(phases));
-    window.set_colours(model(colours));
-    window.set_clocks(model(clocks));
-    window.set_tags(model(tags));
-    window.set_entries(model(entries));
+}
+
+fn show(window: &MainWindow) {
+    let page = window.global::<Reports>();
+    COUNTED.with(|counted| {
+        let counted = counted.borrow();
+        let Some(counted) = counted.as_ref() else {
+            return;
+        };
+        let nothing = if page.get_mode() == 0 {
+            show_errors(&page, &counted.errors);
+            page.set_summary(errors_summary(&counted.errors).into());
+            no_errors(&counted.errors, &counted.person)
+        } else {
+            let style = counted.style.as_ref().filter(|style| style.games > 0);
+            page.set_summary(style.map(style_summary).unwrap_or_default().into());
+            page.set_style_rows(style.map(style_rows).unwrap_or_default());
+            no_style(style, &counted.person)
+        };
+        let nothing = nothing.unwrap_or_default();
+        if !nothing.title.is_empty() {
+            page.set_summary("".into());
+        }
+        page.set_nothing_title(nothing.title.into());
+        page.set_nothing_text(nothing.text.into());
+        page.set_nothing_action(nothing.action.into());
+    });
+    if page.get_mode() == 0 {
+        select(window, 0);
+    }
+}
+
+/// What the page says when it has nothing to show, and what its button does.
+#[derive(Debug, Default, PartialEq)]
+struct Nothing {
+    title: String,
+    text: String,
+    action: &'static str,
+}
+
+const OPEN_DATABASE: &str = "Open the Database";
+
+fn no_errors(report: &ErrorReport, person: &Person) -> Option<Nothing> {
+    if report.games > 0 && !report.entries.is_empty() {
+        return None;
+    }
+    if report.games > 0 {
+        return Some(Nothing {
+            title: "No errors".into(),
+            text: format!(
+                "Stockfish found no inaccuracies, mistakes or blunders in {} reviewed {}.",
+                report.games,
+                if report.games == 1 { "game" } else { "games" }
+            ),
+            action: "",
+        });
+    }
+    Some(if person.is_everyone() {
+        Nothing {
+            title: "Reports count your reviewed games".into(),
+            text: "Open a game from the Database and press Review game. Each review is saved,                    and this page then shows where the mistakes happen."
+                .into(),
+            action: OPEN_DATABASE,
+        }
+    } else {
+        Nothing {
+            title: format!("None of {} are reviewed yet", person.games()),
+            text: "Open one from the Database and press Review game, or choose another player                    above."
+                .into(),
+            action: OPEN_DATABASE,
+        }
+    })
+}
+
+fn no_style(style: Option<&StyleStats>, person: &Person) -> Option<Nothing> {
+    if style.is_some() {
+        return None;
+    }
+    Some(if person.is_everyone() {
+        Nothing {
+            title: "Whose style?".into(),
+            text: "The style profile describes one player. Choose one in the Player box above."
+                .into(),
+            action: "",
+        }
+    } else {
+        Nothing {
+            title: format!("{DATABASE} has none of {}", person.games()),
+            text: "Import some, or choose another player above.".into(),
+            action: OPEN_DATABASE,
+        }
+    })
+}
+
+/// "12 reviewed games, 480 moves".
+fn errors_summary(report: &ErrorReport) -> String {
+    let count = |n: usize| count_text(u64::try_from(n).ok());
+    format!(
+        "{} reviewed {}, {} moves",
+        count(report.games),
+        if report.games == 1 { "game" } else { "games" },
+        count(report.moves)
+    )
+}
+
+fn style_summary(stats: &StyleStats) -> String {
+    let games = plural(stats.games, "game");
+    match stats.reviewed {
+        0 => format!("{games}. Review some to add sacrifices and accuracy by phase."),
+        reviewed => format!("{games}, {reviewed} of them reviewed"),
+    }
+}
+
+fn style_rows(stats: &StyleStats) -> ModelRc<StyleRow> {
+    let rows = stats.measures().into_iter().map(|m| StyleRow {
+        name: m.name.into(),
+        value: m.value.into(),
+        reading: m.reading.into(),
+    });
+    model(rows.collect())
+}
+
+fn show_errors(page: &Reports<'_>, report: &ErrorReport) {
+    page.set_totals(count_row("", &report.totals()));
+    let phases = report.by_phase();
+    let colours = report.by_colour();
+    let clocks = report.by_clock();
+    let tags = report.by_tag();
+    let tables = [
+        table(
+            "By phase",
+            phases.iter().map(|(p, c)| count_row(p.name(), c)),
+        ),
+        table(
+            "By colour",
+            colours
+                .iter()
+                .map(|(side, c)| count_row(colour_name(*side), c)),
+        ),
+        table(
+            "By time left",
+            clocks.iter().map(|(band, c)| count_row(band.name(), c)),
+        ),
+        table(
+            "What went wrong",
+            tags.iter()
+                .take(TAG_ROWS)
+                .map(|(tag, c)| count_row(&capitalised(tag), c)),
+        ),
+    ];
+    // Without clock times in the games there is no table for them.
+    let tables = tables.into_iter().filter(|t| t.rows.row_count() > 0);
+    page.set_tables(model(tables.collect()));
+    page.set_entries(model(report.entries.iter().map(entry_row).collect()));
+}
+
+fn table(title: &str, rows: impl Iterator<Item = ReportCount>) -> ReportTable {
+    let rows: Vec<ReportCount> = rows.collect();
+    let total = |row: &ReportCount| row.inaccuracies + row.mistakes + row.blunders;
+    ReportTable {
+        title: title.into(),
+        most: rows.iter().map(total).max().unwrap_or(0),
+        rows: model(rows),
+    }
 }
 
 fn model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(rows))
-}
-
-fn heading(filter: &GameFilter) -> String {
-    let player = filter.player.trim();
-    if player.is_empty() && filter.has_player() {
-        format!("Your errors in the last {DEFAULT_GAMES} reviewed games")
-    } else if player.is_empty() {
-        format!("Errors in your last {DEFAULT_GAMES} reviewed games")
-    } else {
-        format!("{player}'s errors in the last {DEFAULT_GAMES} reviewed games")
-    }
-}
-
-fn summary(report: &ErrorReport, filter: &GameFilter) -> String {
-    let own = filter.player.trim().is_empty() && filter.has_player();
-    if report.games == 0 && own {
-        return format!(
-            "No reviewed games in {DATABASE} played as {} match. Open one and press \
-             Review game, or type another name in the Player box.",
-            filter.names.join(" or ")
-        );
-    }
-    if report.games == 0 {
-        return format!(
-            "No reviewed games in {DATABASE} match. Open games from {DATABASE} and \
-             press Review game; each review is saved and counted here."
-        );
-    }
-    let totals = report.totals();
-    let whose = if own {
-        format!(" Only moves played as {} count.", filter.names.join(" or "))
-    } else if filter.has_player() {
-        String::new()
-    } else {
-        " Both sides' moves count; type your name in the Player box to count only yours.".to_owned()
-    };
-    let filtered = GameFilter {
-        player: String::new(),
-        names: Vec::new(),
-        colour: None,
-        ..filter.clone()
-    } != GameFilter::default();
-    let games = if report.games == 1 { "game" } else { "games" };
-    format!(
-        "{} {games}, {} moves: {}, {}, {}.{}{}",
-        report.games,
-        report.moves,
-        plural(totals.inaccuracies, "inaccuracy", "inaccuracies"),
-        plural(totals.mistakes, "mistake", "mistakes"),
-        plural(totals.blunders, "blunder", "blunders"),
-        whose,
-        if filtered {
-            " The game list's filters apply."
-        } else {
-            ""
-        }
-    )
-}
-
-fn plural(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
 }
 
 fn count_row(label: &str, counts: &Counts) -> ReportCount {
@@ -262,22 +330,29 @@ fn count_row(label: &str, counts: &Counts) -> ReportCount {
 }
 
 fn entry_row(entry: &ErrorEntry) -> ReportEntry {
-    let mut detail = vec![
-        entry.players.clone(),
-        entry.date.clone(),
-        entry.phase.name().to_lowercase(),
-        entry.tags.join(", "),
-    ];
+    let mut wrong = entry.tags.join(", ");
     if let Some(clock) = entry.clock {
         let secs = clock.as_secs();
-        detail.push(format!("{}:{:02} left", secs / 60, secs % 60));
+        wrong.push_str(&format!(" · {}:{:02} left", secs / 60, secs % 60));
     }
-    detail.retain(|part| crate::game_list::known(part));
     ReportEntry {
-        title: entry.move_text.clone().into(),
-        detail: SharedString::from(detail.join(" · ")),
+        r#move: entry.move_text.as_str().into(),
         class: entry.classification.name().into(),
+        players: surnames(&entry.players).into(),
+        phase: entry.phase.name().into(),
+        wrong: capitalised(&wrong).into(),
     }
+}
+
+/// "Carlsen – Karjakin" from "Carlsen, Magnus – Karjakin, Sergey", so that
+/// both names fit on the row.
+fn surnames(players: &str) -> String {
+    let surname = |name: &str| name.split(',').next().unwrap_or(name).trim().to_owned();
+    players
+        .split(" – ")
+        .map(surname)
+        .collect::<Vec<_>>()
+        .join(" – ")
 }
 
 fn colour_name(colour: Color) -> &'static str {
@@ -294,32 +369,66 @@ fn capitalised(text: &str) -> String {
     })
 }
 
-/// Opens the entry's game on the board at the position after the error.
-fn entry_clicked(main: &MainWindow, index: i32) {
-    let entry = ENTRIES.with(|list| {
-        usize::try_from(index)
-            .ok()
-            .and_then(|i| list.borrow().get(i).copied())
-    });
-    let Some((game_id, ply)) = entry else {
+/// The game and ply of the error on row `index`.
+fn entry_at(index: i32) -> Option<(i64, u32)> {
+    let index = usize::try_from(index).ok()?;
+    COUNTED.with(|counted| {
+        let counted = counted.borrow();
+        let entry = counted.as_ref()?.errors.entries.get(index)?;
+        Some((entry.game_id, entry.ply))
+    })
+}
+
+/// Shows the error on row `index` on the small board; a row past either
+/// end changes nothing.
+fn select(window: &MainWindow, index: i32) {
+    let page = window.global::<Reports>();
+    let entry = entry_at(index);
+    if entry.is_none() && index != 0 {
+        return;
+    }
+    let request = next(&PREVIEW);
+    let path = crate::databases::path_of(DATABASE);
+    let (Some((id, ply)), Some(path)) = (entry, path) else {
+        page.set_selected(-1);
+        page.set_preview(PreviewData::default());
         return;
     };
-    main.set_panel("game".into());
-    crate::db_list::load_game_from(main, DATABASE, game_id);
-    let node = main_line_node(&crate::played_game(), ply);
-    crate::update_board(main, |state| state.go_to(node));
+    page.set_selected(index);
+    let weak = window.as_weak();
+    std::thread::spawn(move || {
+        let loaded = Loaded::from_database(&path, id);
+        let _ = weak.upgrade_in_event_loop(move |window| {
+            if PREVIEW.with(Cell::get) != request {
+                return;
+            }
+            let data = loaded.map(|loaded| {
+                let preview = Preview::new(loaded, usize::try_from(ply).ok());
+                PIECES.with(|pieces| preview.data(pieces))
+            });
+            window
+                .global::<Reports>()
+                .set_preview(data.unwrap_or_default());
+        });
+    });
+}
+
+/// Opens the entry's game on the board at the position after the error.
+fn open_entry(window: &MainWindow, index: i32) {
+    let Some((game_id, ply)) = entry_at(index) else {
+        return;
+    };
+    crate::open_page(window, "game");
+    let ply = usize::try_from(ply).unwrap_or(0);
+    crate::db_list::load_game_from(window, DATABASE, game_id, ply);
 }
 
 /// The main-line node `ply` moves from the start (or the last one).
-fn main_line_node(game: &Game, ply: u32) -> NodeId {
-    let mut node = Game::ROOT;
-    for _ in 0..ply {
-        match game.next(node) {
-            Some(next) => node = next,
-            None => break,
-        }
-    }
-    node
+pub fn main_line_node(game: &Game, ply: usize) -> NodeId {
+    std::iter::successors(Some(Game::ROOT), |&id| game.next(id))
+        .take(ply.saturating_add(1))
+        .last()
+        .unwrap_or(Game::ROOT)
 }
 
 #[cfg(test)]
@@ -334,6 +443,33 @@ mod tests {
         assert_eq!(main_line_node(&game, 0), Game::ROOT);
         assert_eq!(main_line_node(&game, 2), e5);
         assert_eq!(main_line_node(&game, 9), e5);
+    }
+
+    #[test]
+    fn shortens_names_to_fit_the_row() {
+        assert_eq!(
+            surnames("Carlsen, Magnus – Karjakin, Sergey"),
+            "Carlsen – Karjakin"
+        );
+        assert_eq!(surnames("player_1 – some_player"), "player_1 – some_player");
+    }
+
+    #[test]
+    fn says_why_there_is_nothing_to_show() {
+        let everyone = Person::default();
+        let none = no_errors(&ErrorReport::default(), &everyone).unwrap();
+        assert_eq!(none.title, "Reports count your reviewed games");
+        let clean = ErrorReport {
+            games: 1,
+            moves: 30,
+            entries: Vec::new(),
+        };
+        assert_eq!(errors_summary(&clean), "1 reviewed game, 30 moves");
+        let clean = no_errors(&clean, &everyone).unwrap();
+        assert_eq!((clean.title.as_str(), clean.action), ("No errors", ""));
+        let style = no_style(None, &everyone).unwrap();
+        assert_eq!(style.title, "Whose style?");
+        assert_eq!(no_style(Some(&StyleStats::default()), &everyone), None);
     }
 
     #[test]

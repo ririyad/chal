@@ -28,6 +28,9 @@ pub struct Settings {
     /// empty until they add one.
     pub lichess_username: String,
     pub chesscom_username: String,
+    /// Whose games Openings and Reports count: a player's name, or empty for
+    /// everyone. Without it Chal picks the user.
+    pub player: Option<String>,
 }
 
 /// Hash sizes offered in Settings, in MB.
@@ -49,6 +52,7 @@ impl Default for Settings {
             sounds: true,
             lichess_username: String::new(),
             chesscom_username: String::new(),
+            player: None,
         }
     }
 }
@@ -172,6 +176,7 @@ mod tests {
             sounds: false,
             lichess_username: "rook_fan".to_owned(),
             chesscom_username: String::new(),
+            player: Some("Friend".to_owned()),
         };
         settings.save_to(&path).unwrap();
         assert_eq!(Settings::load_from(&path), settings);
