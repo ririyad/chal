@@ -35,6 +35,11 @@ Milestones), one branch and one pull request per slice.
      game review, but with **no animated character**.
 8. The owner works on Chal about 10 hours a week and builds it mostly with
    Claude Code from this file, so slices must be small and self-contained.
+9. **2.0 scope** (chosen 2026-12-23):
+   - **Lichess and Chess.com sync**, moved here from v1.
+   - **Progress over time**: a report on whether the user is getting better.
+   - **Play it out**: Stockfish finishes a resigned game from its final
+     position.
 
 ## Out of scope for v1 (Proposal)
 
@@ -182,6 +187,32 @@ classification icon and the engine line. No animated character.
   index: moves played, games, score, average opponent rating, and the user's
   own results in that line compared with the Masters database.
 
+- **Progress over time** (Proposal, from the prototype
+  https://claude.ai/artifact/63LECnbJgctd5pUK4eEkUg): the last 1, 3 or 6
+  months against the same length of time before, for one speed at a time.
+  - Measures: mistakes and blunders per 100 of the user's moves (the main
+    one), mean accuracy, share of games without a blunder, and mean rating.
+    Rating is kept separate per site and speed. Win rate is left out: sites
+    pair players so that it stays near 50%.
+  - Only reviewed games count, except for rating.
+  - "Better" or "Worse" needs at least 20 games in both periods and a change
+    of more than 2 standard errors (for rating, 50 points). Otherwise it says
+    "Too few games" or "No clear change".
+  - Also accuracy by phase and errors per 100 moves by tag, now and before.
+
+**Play it out** (behaviour from the prototype the owner liked,
+https://claude.ai/artifact/KjPG8hZ3WbhrzftjzUD67h; the numbers are Proposals)
+
+- For a game with a winner whose last position is not checkmate, Stockfish
+  plays both sides from that position, about 0.5 s a move, until mate, a draw
+  or 100 added moves. If there is no mate, Chal says so.
+- Send the engine `position fen ... moves ...`, not only the current FEN, so
+  that it sees repetitions. With a FEN alone, a test on 45 great games had one
+  won game drift into a threefold repetition; the other 44 reached mate.
+- The added moves are the engine's, never part of the game: shown under their
+  own heading in their own colour, not saved, not counted in reviews or
+  reports, and cleared by "Remove".
+
 ### chal-app (Slint UI)
 
 - Main screens: Database (game list with filters and search), Game (board,
@@ -242,11 +273,6 @@ lands.
 - [x] 4.5 Tactic tags (fork, pin, skewer, discovered attack, back rank).
 - [x] 4.6 Review screen: move list with icons, explanation panel, eval graph.
 
-**M5: Sync**
-- [ ] 5.1 Lichess client with recorded fixtures.
-- [ ] 5.2 Chess.com client with recorded fixtures.
-- [ ] 5.3 Accounts in Settings, "Sync now", incremental state, de-duplication.
-
 **M6: Reports**
 - [x] 6.1 Opening stats tree with My games vs Masters comparison.
 - [x] 6.2 Error report across a selection of games.
@@ -255,7 +281,40 @@ lands.
 **M7: Release**
 - [x] 7.1 App icon, About box, licenses screen for dependencies.
 - [ ] 7.2 macOS `.app` (Apple Silicon) and Windows build artifacts from CI.
-- [ ] 7.3 v1.0 release notes.
+- [x] 7.3 v1.0 release notes.
+
+### 2.0
+
+Build in this order. M9 does not depend on the others and can move earlier.
+Show the owner a prototype before building a new screen; M8 and M9 have one.
+
+**M5: Sync**
+- [ ] 5.1 Lichess client in `chal-sync` with recorded fixtures.
+- [ ] 5.2 Chess.com client with recorded fixtures.
+- [ ] 5.3 Store synced games: source and source id, incremental state in
+  `sync_state`, de-duplication (also against games imported as PGN).
+- [ ] 5.4 Accounts in Settings, "Sync now" with progress and Stop. The
+  reports use the account names as "you" when the Player box is empty.
+
+**M8: Progress over time**
+- [ ] 8.1 Measures by month and period in `chal-analysis`, with tests.
+- [ ] 8.2 "Better", "Worse", "No clear change" and "Too few games", by the
+  rules under Reports.
+- [ ] 8.3 Progress page in the Reports window: speed and period switches, the
+  four measures and the summary sentence.
+- [ ] 8.4 Chart by month, accuracy by phase and errors by tag.
+
+**M9: Play it out**
+- [ ] 9.1 `chal-engine`: search from a start position plus moves.
+- [ ] 9.2 The playout itself: both sides, stop at mate, draw or 100 moves,
+  cancellable, tested with the fake engine.
+- [ ] 9.3 Game page: "X resigned here" with "Play it out", Stop and Remove;
+  the added moves under "Stockfish's finish, not part of the game", with
+  stepping and explanations.
+
+**M10: Release 2.0**
+- [ ] 10.1 README, screenshots, privacy policy (sync contacts Lichess and
+  Chess.com), changelog and version 2.0.0.
 
 ## Coding conventions
 
@@ -530,3 +589,5 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   `Database::remove_games` deletes in one transaction, and `positions` and
   `analyses` cascade. Ids can be reused after a removal, so the open game and the
   report entries let go of removed ones. Not possible during an import.
+- 2026-12-23: 2.0 planned with the owner: sync (M5, moved from v1), Progress
+  over time (M8) and Play it out (M9). Nothing built yet.
