@@ -40,9 +40,17 @@ export struct BoardArrow {
     best: bool,
 }
 
+// The two square colours of a board and the name Settings shows for them.
+export struct BoardPalette {
+    name: string,
+    light: color,
+    dark: color,
+}
+
 export global BoardColors {
-    out property <color> light: #eae9d4;
-    out property <color> dark: #547296;
+    // The colour chosen in Settings; Rust sets these.
+    in property <color> light: #eae9d4;
+    in property <color> dark: #547296;
     out property <color> check: #e0402f;
     out property <color> highlight: #cdd26a;
     out property <color> target: #14551e;

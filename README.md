@@ -105,7 +105,7 @@ The builds are not signed yet, so your system will warn you the first time:
 
 Want a quick look at a position instead? Play the moves on the board of the
 **Game** page and press **Space** (or **Live analysis**). Engine strength and
-review depth are in **Settings**.
+review depth are in **Settings**, and so is the colour of the board.
 
 ## Build from source
 

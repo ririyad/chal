@@ -2,6 +2,10 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## Unreleased
+
+- **Choose your board colour.** Settings now offers Blue, Green, Brown, Purple, Grey and Teal. The choice changes every board in Chal at once and is remembered.
+
 ## 2.1.1
 
 - **Get removed games back.** A sync leaves out games you removed, but Chal did not say so and there was no way back, even after removing the username. Now a sync that finds nothing new says how many games it left out, and Settings has "Bring back" beside your username: press it, then Sync now. Removing the username and adding it again starts afresh too.
