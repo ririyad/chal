@@ -3,15 +3,23 @@
 
 use crate::{Database, Result};
 
+/// How many games were removed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Removed {
+    pub games: usize,
+    /// Those of them that came from a sync, which now leaves them out.
+    pub synced: usize,
+}
+
 impl Database {
     /// Removes the games with these ids, with their indexed positions and
     /// saved reviews, and returns how many there were. Ids that are not in
     /// the database are ignored. Either every game goes or, on an error,
     /// none does. Synced games are remembered, so that a sync does not
-    /// bring them back.
-    pub fn remove_games(&mut self, ids: &[i64]) -> Result<usize> {
+    /// bring them back until [`Database::sync_afresh`].
+    pub fn remove_games(&mut self, ids: &[i64]) -> Result<Removed> {
         let tx = self.conn.transaction()?;
-        let mut removed = 0;
+        let mut removed = Removed::default();
         {
             let mut remember = tx.prepare(
                 "INSERT OR IGNORE INTO removed_games (source, source_id)
@@ -20,8 +28,8 @@ impl Database {
             // Positions and analyses follow through ON DELETE CASCADE.
             let mut statement = tx.prepare("DELETE FROM games WHERE id = ?1")?;
             for id in ids {
-                remember.execute([id])?;
-                removed += statement.execute([id])?;
+                removed.synced += remember.execute([id])?;
+                removed.games += statement.execute([id])?;
             }
         }
         tx.commit()?;
@@ -33,7 +41,7 @@ impl Database {
 mod tests {
     use std::ops::ControlFlow;
 
-    use crate::{Database, GameFilter, SortBy, StoredAnalysis};
+    use crate::{Database, GameFilter, Removed, SortBy, StoredAnalysis};
 
     const PGN: &str = "[White \"A\"]\n[Black \"B\"]\n\n1. e4 e5 *\n\n\
                        [White \"C\"]\n[Black \"D\"]\n\n1. d4 d5 *\n\n\
@@ -81,7 +89,11 @@ mod tests {
             db.save_analyses(id, &[analysis()]).unwrap();
         }
 
-        assert_eq!(db.remove_games(&[a, c]).unwrap(), 2);
+        let removed = Removed {
+            games: 2,
+            synced: 0,
+        };
+        assert_eq!(db.remove_games(&[a, c]).unwrap(), removed);
 
         assert_eq!(db.game_count().unwrap(), 1);
         assert!(db.game_pgn(a).unwrap().is_none());
@@ -96,8 +108,8 @@ mod tests {
     fn unknown_ids_are_ignored() {
         let mut db = Database::open_in_memory().unwrap();
         import(&mut db);
-        assert_eq!(db.remove_games(&[999]).unwrap(), 0);
-        assert_eq!(db.remove_games(&[]).unwrap(), 0);
+        assert_eq!(db.remove_games(&[999]).unwrap(), Removed::default());
+        assert_eq!(db.remove_games(&[]).unwrap(), Removed::default());
         assert_eq!(db.game_count().unwrap(), 3);
     }
 

@@ -87,6 +87,33 @@ impl Database {
         Ok(())
     }
 
+    /// How many games from `source` a sync leaves out, because the user
+    /// removed them.
+    pub fn removed_count(&self, source: &str) -> Result<u64> {
+        let count: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM removed_games WHERE source = ?1",
+            [source],
+            |row| row.get(0),
+        )?;
+        Ok(u64::try_from(count).unwrap_or(0))
+    }
+
+    /// Makes the next sync of `username` start from the beginning and bring
+    /// back removed games: forgets which games from `source` were removed and
+    /// how far its `streams` got. Games that are here are not added twice.
+    pub fn sync_afresh(&mut self, source: &str, streams: &[&str], username: &str) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        tx.execute("DELETE FROM removed_games WHERE source = ?1", [source])?;
+        for stream in streams {
+            tx.execute(
+                "DELETE FROM sync_state WHERE source = ?1 AND username = ?2",
+                [stream, username.to_lowercase().as_str()],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// When `username`'s games on `source` were last synced to the end, in
     /// Unix seconds.
     pub fn synced_at(&self, source: &str, username: &str) -> Result<Option<i64>> {
@@ -134,6 +161,7 @@ mod tests {
     use std::ops::ControlFlow;
 
     use super::*;
+    use crate::Removed;
 
     const PGN: &str = "[White \"Me\"]\n[Black \"A\"]\n[Date \"2026.12.01\"]\n\n1. e4 { [%clk 0:05:00] } e5 *\n\n\
                        [White \"B\"]\n[Black \"Me\"]\n[Date \"2026.12.02\"]\n\n1. d4 d5 *\n\n";
@@ -221,7 +249,11 @@ mod tests {
     fn a_removed_game_stays_removed() {
         let mut db = Database::open_in_memory().unwrap();
         sync(&mut db, 10);
-        assert_eq!(db.remove_games(&[1]).unwrap(), 1);
+        let removed = Removed {
+            games: 1,
+            synced: 1,
+        };
+        assert_eq!(db.remove_games(&[1]).unwrap(), removed);
         assert_eq!(sync(&mut db, 20), report(&[], 1, 1));
         assert_eq!(db.game_count().unwrap(), 1);
         // Importing it from a file is the user's own wish.
@@ -229,6 +261,29 @@ mod tests {
             .import_pgn(PGN.as_bytes(), |_| ControlFlow::Continue(()))
             .unwrap();
         assert_eq!(import.added, 1);
+    }
+
+    #[test]
+    fn syncing_afresh_brings_removed_games_back() {
+        let mut db = Database::open_in_memory().unwrap();
+        sync(&mut db, 10);
+        db.sync_finished("lichess", "me").unwrap();
+        db.remove_games(&[1]).unwrap();
+        assert_eq!(db.removed_count("lichess").unwrap(), 1);
+        assert_eq!(db.removed_count("chesscom").unwrap(), 0);
+
+        // Another site's account changes nothing here.
+        db.sync_afresh("chesscom", &["chesscom"], "me").unwrap();
+        assert_eq!(db.removed_count("lichess").unwrap(), 1);
+        assert_eq!(db.sync_time("lichess", "me").unwrap(), Some(10));
+
+        db.sync_afresh("lichess", &["lichess"], "ME").unwrap();
+        assert_eq!(db.removed_count("lichess").unwrap(), 0);
+        assert_eq!(db.sync_time("lichess", "me").unwrap(), None);
+        assert!(db.synced_at("lichess", "me").unwrap().is_some());
+        let again = sync(&mut db, 20);
+        assert_eq!((again.added.len(), again.known, again.removed), (1, 1, 0));
+        assert_eq!(db.game_count().unwrap(), 2);
     }
 
     #[test]

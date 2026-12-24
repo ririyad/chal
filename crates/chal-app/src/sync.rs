@@ -105,11 +105,28 @@ fn account_row(site: Site, username: Option<&str>, now: i64) -> AccountRow {
         (None, Some(username)) => stored_text(site, username, now),
         (None, None) => String::new(),
     };
+    let removed = username.map_or(0, |_| removed_count(site));
     AccountRow {
         site: site.label().into(),
         username: username.unwrap_or_default().into(),
         status: status.into(),
         problem: problem.is_some(),
+        removed: left_out_text(removed).into(),
+    }
+}
+
+fn removed_count(site: Site) -> u64 {
+    databases::with_database(MY_GAMES, |db| db.removed_count(site.source()))
+        .and_then(Result::ok)
+        .unwrap_or(0)
+}
+
+/// Why games may be missing after a sync; empty when none were removed.
+fn left_out_text(removed: u64) -> String {
+    match removed {
+        0 => String::new(),
+        1 => "1 game you removed is left out.".to_owned(),
+        _ => format!("{} you removed are left out.", games_text(removed)),
     }
 }
 
@@ -147,11 +164,55 @@ pub fn add_account(window: &MainWindow, index: i32, text: &str) {
     }
 }
 
-/// Forgets the username in row `index`. Its games stay.
+/// Forgets the username in row `index`. Its games stay, but adding it again
+/// starts afresh, so games the user removed come back too.
 pub fn remove_account(window: &MainWindow, index: i32) {
-    if let Some(site) = site_at(index).filter(|_| !window.get_syncing()) {
-        set_account(window, site, "");
+    let Some(site) = site_at(index).filter(|_| !window.get_syncing()) else {
+        return;
+    };
+    let username = Settings::load().account(site).map(str::to_owned);
+    set_account(window, site, "");
+    if let Some(username) = username {
+        sync_afresh(window, Account { site, username }, "");
     }
+}
+
+/// Lets the next sync of the username in row `index` bring back the games
+/// the user removed. Goes online only when they press "Sync now".
+pub fn bring_back(window: &MainWindow, index: i32) {
+    let Some(site) = site_at(index).filter(|_| !window.get_syncing()) else {
+        return;
+    };
+    let account = accounts().into_iter().find(|account| account.site == site);
+    if let Some(account) = account {
+        window.set_sync_problem(false);
+        let done = "Press Sync now to download the removed games again.";
+        sync_afresh(window, account, done);
+    }
+}
+
+/// On a worker thread, because a running import can hold the database.
+fn sync_afresh(window: &MainWindow, account: Account, done: &'static str) {
+    let Some(path) = databases::path_of(MY_GAMES) else {
+        return;
+    };
+    let weak = window.as_weak();
+    std::thread::spawn(move || {
+        let Account { site, username } = &account;
+        let result = Database::open_another(&path)
+            .and_then(|mut db| db.sync_afresh(site.source(), site.streams(), username));
+        let _ = weak.upgrade_in_event_loop(move |window| {
+            match result {
+                Ok(()) if window.get_syncing() => {}
+                Ok(()) => window.set_sync_status(done.into()),
+                Err(error) => set_problem(
+                    account.site,
+                    Some(format!("Could not bring removed games back: {error}.")),
+                ),
+            }
+            show_accounts(&window);
+        });
+    });
 }
 
 fn set_account(window: &MainWindow, site: Site, username: &str) {
@@ -202,6 +263,10 @@ pub fn clicked(window: &MainWindow) {
     window.set_sync_problem(false);
     window.set_sync_progress(-1.0);
     window.set_sync_status("Connecting…".into());
+    // Whatever is listed, this is where the games go.
+    if window.get_list_source() != MY_GAMES {
+        crate::db_list::choose(window, MY_GAMES);
+    }
     let weak = window.as_weak();
     std::thread::spawn(move || {
         let summary = Database::open_another(&path).map(|mut db| {
@@ -277,6 +342,8 @@ struct SiteDone {
     site: Site,
     added: usize,
     unreadable: usize,
+    /// Games the user removed, which a sync does not bring back.
+    left_out: u64,
     ended: Ended,
 }
 
@@ -330,6 +397,7 @@ fn sync_one(
         site,
         added: 0,
         unreadable: 0,
+        left_out: db.removed_count(site.source()).unwrap_or(0),
         ended: Ended::Stopped,
     };
     let (cursors, first) = match starting_point(db, account) {
@@ -482,6 +550,14 @@ fn summary_text(sites: &[SiteDone]) -> String {
         .any(|done| matches!(done.ended, Ended::Finished))
     {
         parts.push("No new games.".to_owned());
+        let left_out = sites.iter().map(|done| done.left_out).sum();
+        if left_out > 0 {
+            let them = if left_out == 1 { "it" } else { "them" };
+            parts.push(format!(
+                "{} Settings can bring {them} back.",
+                left_out_text(left_out)
+            ));
+        }
     }
     let unreadable: usize = sites.iter().map(|done| done.unreadable).sum();
     if unreadable > 0 {
@@ -701,6 +777,30 @@ mod tests {
         let third = sync(&lichess(&["c"]), &mut db, &me);
         assert_eq!(summary_text(&third.sites), "No new games.");
         assert!(!third.failed());
+    }
+
+    #[test]
+    fn a_sync_says_which_games_it_left_out_and_can_bring_them_back() {
+        let mut db = Database::open_in_memory().unwrap();
+        let me = [account(Site::Lichess)];
+        let net = lichess(&["a", "b"]);
+        sync(&net, &mut db, &me);
+        db.remove_games(&[1, 2]).unwrap();
+
+        let again = sync(&net, &mut db, &me);
+        assert_eq!(
+            summary_text(&again.sites),
+            "No new games. 2 games you removed are left out. Settings can bring them back."
+        );
+        assert_eq!(db.game_count().unwrap(), 0);
+
+        let site = Site::Lichess;
+        db.sync_afresh(site.source(), site.streams(), "Me").unwrap();
+        let back = sync(&net, &mut db, &me);
+        assert_eq!(summary_text(&back.sites), "2 new games from Lichess.");
+        assert_eq!(db.game_count().unwrap(), 2);
+        let third = sync(&net, &mut db, &me);
+        assert_eq!(summary_text(&third.sites), "No new games.");
     }
 
     #[test]

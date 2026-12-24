@@ -12,6 +12,8 @@ export struct AccountRow {
     // "Synced 2 hours ago. 1,204 games.", or what went wrong.
     status: string,
     problem: bool,
+    // "60 games you removed are left out."; empty for none.
+    removed: string,
 }
 
 component Hint inherits Text {
@@ -75,6 +77,7 @@ component AccountField inherits VerticalLayout {
     property <string> typed;
     callback add(string);
     callback remove();
+    callback bring-back();
     spacing: 4px;
     HorizontalLayout {
         spacing: 8px;
@@ -118,6 +121,19 @@ component AccountField inherits VerticalLayout {
         text: root.account.status;
         color: root.account.problem ? Theme.warning : Theme.muted;
     }
+    if root.account.removed != "": HorizontalLayout {
+        spacing: 8px;
+        Hint {
+            text: root.account.removed;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        PanelButton {
+            text: "Bring back";
+            enabled: !root.syncing;
+            clicked => { root.bring-back(); }
+        }
+    }
 }
 
 export component SettingsPage inherits Rectangle {
@@ -144,6 +160,7 @@ export component SettingsPage inherits Rectangle {
     in property <bool> sync-problem;
     callback add-account(int, string);
     callback remove-account(int);
+    callback bring-back(int);
     callback sync();
     callback check-update();
     callback changed();
@@ -284,6 +301,7 @@ export component SettingsPage inherits Rectangle {
                         syncing: root.syncing;
                         add(username) => { root.add-account(index, username); }
                         remove => { root.remove-account(index); }
+                        bring-back => { root.bring-back(index); }
                     }
                     if root.has-accounts: HorizontalLayout {
                         spacing: 10px;

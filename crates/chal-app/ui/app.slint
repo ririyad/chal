@@ -131,6 +131,8 @@ export component MainWindow inherits Window {
     in property <float> sync-progress: -1;
     callback add-account(int, string);
     callback remove-account(int);
+    // Lets the next sync download removed games again.
+    callback bring-back(int);
     callback sync-clicked();
     // Where the game list comes from: "file", "My games" or "Masters".
     in property <string> list-source: "file";
@@ -913,6 +915,10 @@ export component MainWindow inherits Window {
                     add-account(index, username) => { root.add-account(index, username); }
                     remove-account(index) => {
                         root.remove-account(index);
+                        keys.focus();
+                    }
+                    bring-back(index) => {
+                        root.bring-back(index);
                         keys.focus();
                     }
                     sync => {
