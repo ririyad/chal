@@ -96,7 +96,8 @@ The builds are not signed yet, so your system will warn you the first time:
 4. **Review it.** Click **Review game**. When it finishes, read the
    explanation of each move, and click the evaluation graph beside the board
    to jump to the turning points. The review is saved, so it opens instantly
-   next time.
+   next time. To review many games in one go, tick them in the **Database**
+   and press **Review**, or press **Review all**.
 5. **Try your own ideas.** Play a different move at any point. In a saved
    game it is kept as a side line; for a game from a PGN file, click
    **Save game** first. **Export…** writes a game to a PGN file for other

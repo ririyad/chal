@@ -54,6 +54,7 @@ pub fn start(window: &MainWindow, path: PathBuf, fen: String) {
         if let Err(err) = run(&path, &settings, &receiver, &weak) {
             let _ = weak.upgrade_in_event_loop(move |window| {
                 WORKER.with(|worker| worker.borrow_mut().take());
+                crate::review_many::game_page_changed(&window);
                 window.set_analysing(false);
                 window.set_analysis_lines(ModelRc::default());
                 window.set_engine_arrows(ModelRc::default());
@@ -68,6 +69,7 @@ pub fn start(window: &MainWindow, path: PathBuf, fen: String) {
             rows,
         });
     });
+    crate::review_many::game_page_changed(window);
     window.set_analysing(true);
     position_changed(window, &fen);
 }
@@ -76,6 +78,7 @@ pub fn stop(window: &MainWindow) {
     if let Some(worker) = WORKER.with(|worker| worker.borrow_mut().take()) {
         let _ = worker.commands.send(Command::Stop);
     }
+    crate::review_many::game_page_changed(window);
     window.set_analysing(false);
     window.set_analysis_lines(ModelRc::default());
     window.set_engine_arrows(ModelRc::default());

@@ -120,6 +120,28 @@ export component MainWindow inherits Window {
     callback game-ticked(int, bool);
     callback tick-all-games();
     callback untick-games();
+    // Reviewing many games in one go. How many of the ticked and of the
+    // listed games have no review yet, and how long they can take.
+    in property <int> ticked-to-review;
+    in property <string> ticked-review-time;
+    in property <string> listed-to-review;
+    in property <string> listed-review-time;
+    callback review-ticked();
+    callback review-listed();
+    // "running", "stopping", "waiting" (to go on), "done" or empty.
+    in property <string> many-state;
+    in property <string> many-text;
+    // The same in short, for the top bar of the other pages.
+    in property <string> many-chip;
+    in property <float> many-progress;
+    in property <bool> many-problem;
+    in property <bool> many-can-retry;
+    in property <bool> many-in-reports;
+    callback many-stop();
+    callback many-go-on();
+    callback many-forget();
+    callback many-retry();
+    callback many-dismiss();
     // Asks, then removes the ticked games, or the highlighted one.
     callback remove-games();
     // What an import, a removal or an export is doing or has done.
@@ -462,6 +484,22 @@ export component MainWindow inherits Window {
                                 color: Theme.warning;
                                 vertical-alignment: center;
                             }
+                        }
+                    }
+                    if root.many-chip != "" && root.page != "database": many := TouchArea {
+                        width: many-label.preferred-width + 24px;
+                        clicked => { root.open-page("database"); }
+                        Rectangle {
+                            height: 26px;
+                            background: many.has-hover ? #2a4a6b : #213850;
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: Theme.accent;
+                        }
+                        many-label := Text {
+                            text: root.many-chip;
+                            color: #d6e8fb;
+                            font-size: 12px;
                         }
                     }
                     // Which engine is ready; a click opens Settings.
@@ -857,6 +895,45 @@ export component MainWindow inherits Window {
                         root.remove-games();
                         keys.focus();
                     }
+                    ticked-to-review: root.ticked-to-review;
+                    ticked-review-time: root.ticked-review-time;
+                    listed-to-review: root.listed-to-review;
+                    listed-review-time: root.listed-review-time;
+                    review-ticked => {
+                        root.review-ticked();
+                        keys.focus();
+                    }
+                    review-listed => {
+                        root.review-listed();
+                        keys.focus();
+                    }
+                    many-state: root.many-state;
+                    many-text: root.many-text;
+                    many-progress: root.many-progress;
+                    many-problem: root.many-problem;
+                    many-can-retry: root.many-can-retry;
+                    many-in-reports: root.many-in-reports;
+                    many-stop => {
+                        root.many-stop();
+                        keys.focus();
+                    }
+                    many-go-on => {
+                        root.many-go-on();
+                        keys.focus();
+                    }
+                    many-forget => {
+                        root.many-forget();
+                        keys.focus();
+                    }
+                    many-retry => {
+                        root.many-retry();
+                        keys.focus();
+                    }
+                    many-dismiss => {
+                        root.many-dismiss();
+                        keys.focus();
+                    }
+                    open-reports => { root.open-page("reports"); }
                     text <=> root.filter-text;
                     player <=> root.filter-player;
                     colour <=> root.filter-colour;

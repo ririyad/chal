@@ -86,6 +86,13 @@ pub fn games_removed(window: &MainWindow) {
     }
 }
 
+/// Counts again after games were reviewed, if the page is open.
+pub fn games_reviewed(window: &MainWindow) {
+    if window.get_page() == PAGE {
+        refresh(window);
+    }
+}
+
 /// Counts on a worker thread.
 pub fn refresh(window: &MainWindow) {
     let page = window.global::<Reports>();

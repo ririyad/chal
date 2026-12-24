@@ -25,7 +25,7 @@ pub use mistakes::{MistakeFacts, mistake_facts};
 pub use playout::{
     Choice, Chooser, PLAYOUT_MOVES, PlayoutEnd, PlayoutError, PlayoutMove, play_out,
 };
-pub use queue::{QueueError, QueueProgress, queue_engine, review_queue};
+pub use queue::{GameInHand, QueueError, QueueProgress, queue_engine, review_queue};
 pub use report::{ClockBand, Counts, DEFAULT_GAMES, ErrorEntry, ErrorReport, Phase, error_report};
 pub use review::{Evaluation, Evaluator, GameReview, PositionReview, ReviewError, review_game};
 pub use stored::{review_from_stored, stored_review};

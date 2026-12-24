@@ -24,7 +24,7 @@ use crate::ui::{GraphMark, MainWindow, ReviewRow};
 
 /// The review's search per position from Settings: a depth or a time,
 /// whichever comes first (by default depth 18 or one second).
-fn limit(settings: &Settings) -> Limit {
+pub fn limit(settings: &Settings) -> Limit {
     Limit {
         depth: Some(settings.review_depth),
         movetime: Some(Duration::from_millis(u64::from(settings.review_ms))),
@@ -180,9 +180,14 @@ fn move_accuracy(node: NodeId) -> Option<f64> {
     JUDGED.with(|judged| judged.borrow().get(&node).map(|&(_, accuracy)| accuracy))
 }
 
+/// Whether the game on the board is being reviewed.
+pub fn is_running() -> bool {
+    RUNNING.with(Cell::get).is_some()
+}
+
 /// Starts a review, or stops the one running.
 pub fn toggle(window: &MainWindow) {
-    if RUNNING.with(Cell::get).is_some() {
+    if is_running() {
         clear(window);
         // An earlier review of this game is still there.
         if let Some((name, id)) = source() {
@@ -209,6 +214,7 @@ pub fn toggle(window: &MainWindow) {
     };
     RUNNING.with(|running| running.set(Some(run.id)));
     CANCEL.with(|cancel| *cancel.borrow_mut() = Some(Arc::clone(&run.cancel)));
+    crate::review_many::game_page_changed(window);
     window.set_reviewing(true);
     window.set_review_progress(0.0);
     window.set_review_status("Starting the engine…".into());
@@ -259,7 +265,9 @@ fn clear(window: &MainWindow) -> bool {
         flag.store(true, Ordering::Relaxed);
     }
     window.set_reviewing(false);
-    RUNNING.with(|running| running.take()).is_some()
+    let was_running = RUNNING.with(|running| running.take()).is_some();
+    crate::review_many::game_page_changed(window);
+    was_running
 }
 
 fn is_current(id: u64) -> bool {
@@ -286,6 +294,7 @@ fn finish(
             return;
         }
         RUNNING.with(|running| running.set(None));
+        crate::review_many::game_page_changed(&window);
         window.set_review_status("".into());
         CANCEL.with(|cancel| cancel.borrow_mut().take());
         window.set_reviewing(false);

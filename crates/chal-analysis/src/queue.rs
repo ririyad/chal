@@ -6,7 +6,7 @@
 //! through a list of games about twice to three times as fast as one engine
 //! with all the threads, at the same depth.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -34,7 +34,7 @@ const LONGEST_STEP: Duration = Duration::from_secs(30);
 const BUSY_WAIT: Duration = Duration::from_millis(500);
 
 /// How far a run has got.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct QueueProgress {
     /// Games reviewed and saved in this run.
     pub reviewed: usize,
@@ -49,6 +49,17 @@ pub struct QueueProgress {
     pub time_left: Option<Duration>,
     /// The game whose review was saved just now.
     pub saved: Option<i64>,
+    /// The games under review.
+    pub in_hand: Vec<GameInHand>,
+}
+
+/// A game under review.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GameInHand {
+    pub id: i64,
+    /// Positions reviewed so far, and in all.
+    pub done: u64,
+    pub positions: u64,
 }
 
 /// Why a run ended before the queue was empty, other than being stopped.
@@ -109,7 +120,7 @@ pub fn review_queue<E: Evaluator>(
             report: progress,
             progress: QueueProgress::default(),
             last_place: 0,
-            in_hand: HashMap::new(),
+            in_hand: BTreeMap::new(),
             queued_positions: 0,
             working: Duration::ZERO,
             last_step: Instant::now(),
@@ -192,13 +203,6 @@ fn review<E: Evaluator>(
     }
 }
 
-/// The game a worker has in hand.
-struct InHand {
-    queued: QueuedGame,
-    /// Positions reviewed so far.
-    done: u64,
-}
-
 /// The side of a run that hands out games and saves reviews. It is the only
 /// one to use the database.
 struct Run<'a, P> {
@@ -208,7 +212,7 @@ struct Run<'a, P> {
     report: P,
     progress: QueueProgress,
     last_place: i64,
-    in_hand: HashMap<usize, InHand>,
+    in_hand: BTreeMap<usize, (QueuedGame, GameInHand)>,
     /// Positions in the queued games, with those done in the games in hand.
     queued_positions: u64,
     /// Time spent, without the computer's sleep.
@@ -261,15 +265,21 @@ impl<P: FnMut(&QueueProgress) -> ControlFlow<()>> Run<'_, P> {
                 self.fail(queued, "The game could not be read.")?;
                 continue;
             };
+            let in_hand = GameInHand {
+                id: queued.game_id,
+                done: 0,
+                positions: std::iter::successors(Some(Game::ROOT), |&id| game.next(id)).count()
+                    as u64,
+            };
             if self.workers[worker].send(game).is_ok() {
-                self.in_hand.insert(worker, InHand { queued, done: 0 });
+                self.in_hand.insert(worker, (queued, in_hand));
             }
         }
         Ok(())
     }
 
     fn finished(&mut self, worker: usize, outcome: Outcome) -> Result<(), QueueError> {
-        let Some(InHand { queued, .. }) = self.in_hand.remove(&worker) else {
+        let Some((queued, _)) = self.in_hand.remove(&worker) else {
             return Ok(());
         };
         let mut saved = None;
@@ -336,7 +346,7 @@ impl<P: FnMut(&QueueProgress) -> ControlFlow<()>> Run<'_, P> {
 
     fn count_step(&mut self, worker: usize) {
         self.progress.positions += 1;
-        if let Some(game) = self.in_hand.get_mut(&worker) {
+        if let Some((_, game)) = self.in_hand.get_mut(&worker) {
             game.done += 1;
         }
         let now = Instant::now();
@@ -346,8 +356,9 @@ impl<P: FnMut(&QueueProgress) -> ControlFlow<()>> Run<'_, P> {
 
     /// Reports the progress and notes when the answer is to stop.
     fn tell(&mut self, saved: Option<i64>) {
-        let in_hand: u64 = self.in_hand.values().map(|game| game.done).sum();
         let progress = &mut self.progress;
+        progress.in_hand = self.in_hand.values().map(|&(_, game)| game).collect();
+        let in_hand: u64 = progress.in_hand.iter().map(|game| game.done).sum();
         progress.positions_left = self.queued_positions.saturating_sub(in_hand);
         progress.time_left = time_left(self.working, progress.positions, progress.positions_left);
         progress.saved = saved;
@@ -458,6 +469,8 @@ mod tests {
             let end = run(&mut db, engines, "", |progress| {
                 saved.extend(progress.saved);
                 left.push(progress.positions_left);
+                assert!(progress.in_hand.len() <= engines);
+                assert!(progress.in_hand.iter().all(|g| g.done <= g.positions));
                 ControlFlow::Continue(())
             })
             .unwrap();
@@ -465,6 +478,7 @@ mod tests {
             assert_eq!(end.positions, 10);
             assert_eq!(saved.len(), 3);
             assert_eq!((left[0], left.last()), (10, Some(&0)));
+            assert!(end.in_hand.is_empty());
             assert!(left.is_sorted_by(|a, b| a >= b), "{left:?}");
             for id in saved {
                 let game = db.game(id).unwrap().unwrap();

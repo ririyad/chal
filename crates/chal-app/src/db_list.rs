@@ -217,12 +217,20 @@ pub fn refresh(window: &MainWindow) {
         count.get()
     });
     window.set_games_status("Searching…".into());
+    crate::review_many::listing(window);
     let weak = window.as_weak();
     std::thread::spawn(move || {
-        let found =
-            Database::open_another(&path).and_then(|db| db.find_games(&filter, sort, LIMIT));
+        let is_current = move |window: &MainWindow, name: &str| {
+            SEARCH.with(Cell::get) == search && window.get_list_source() == name
+        };
+        let db = Database::open_another(&path);
+        let found = db.as_ref().map_err(ToString::to_string).and_then(|db| {
+            db.find_games(&filter, sort, LIMIT)
+                .map_err(|error| error.to_string())
+        });
+        let listed = name.clone();
         let _ = weak.upgrade_in_event_loop(move |window| {
-            if SEARCH.with(Cell::get) != search || window.get_list_source() != name.as_str() {
+            if !is_current(&window, &name) {
                 return;
             }
             match found {
@@ -245,6 +253,16 @@ pub fn refresh(window: &MainWindow) {
                     crate::remove_games::listed(&window, &name);
                     window.set_games_status(format!("Could not search {name}: {error}").into());
                 }
+            }
+        });
+        // Counted after the list is up, because it takes a while in a
+        // large database.
+        let to_review = db.and_then(|db| db.count_matching_reviews(&filter));
+        let _ = weak.upgrade_in_event_loop(move |window| {
+            if let Ok(to_review) = to_review
+                && is_current(&window, &listed)
+            {
+                crate::review_many::listed(&window, &listed, filter, sort, to_review);
             }
         });
     });
@@ -358,6 +376,7 @@ pub fn game_row(game: &GameListing, is_new: bool) -> GameRow {
         ply_count: usize::try_from(game.ply_count).unwrap_or(0),
         reviewed: game.reviewed,
         is_new,
+        queue: crate::review_many::queue_name(game.queued),
     }
     .row()
 }

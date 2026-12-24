@@ -29,6 +29,7 @@ mod preview;
 mod remove_games;
 mod reports;
 mod review;
+mod review_many;
 mod settings;
 mod settings_page;
 mod side_lines;
@@ -220,6 +221,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     openings::connect(&window);
     reports::connect(&window);
+    review_many::connect(&window);
     let weak = window.as_weak();
     window.global::<People>().on_chosen(move || {
         if let Some(window) = weak.upgrade() {
@@ -382,6 +384,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     engine_setup::detect_at_startup(&window);
     databases::open_defaults(&window);
+    review_many::show_state(&window);
 
     // `chal some.pgn` opens that file straight away.
     // Otherwise the list starts on My games.
