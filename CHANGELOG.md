@@ -4,6 +4,7 @@ Each section is used as the notes of the GitHub release with the same version: t
 
 ## Unreleased
 
+- **Choose your board colour.** Settings now offers Blue, Green, Brown, Purple, Grey and Teal. The choice changes every board in Chal at once and is remembered.
 - **Play it out.** Masters resign long before the mate. When a game ended that way, press "Play it out" under its moves and Stockfish plays both sides on to the finish, usually within half a minute. Step through the added moves with an explanation for each, or try your own. They are violet, under their own heading, and never become part of the saved game; "Remove" takes them away.
 
 ## 2.1.1

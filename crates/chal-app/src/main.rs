@@ -8,6 +8,7 @@
 mod about;
 mod analysis;
 mod arrows;
+mod board_colours;
 mod board_state;
 mod board_view;
 mod databases;
