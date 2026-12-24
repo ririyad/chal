@@ -5,7 +5,7 @@
 //! and stepping through the game.
 
 use chal_core::{
-    BoardView, Color, Game, MoveInput, NodeId, Position, RemovedLine, Role, Square, square_at,
+    BoardView, Color, Eval, Game, MoveInput, NodeId, Position, RemovedLine, Role, Square, square_at,
 };
 
 /// One square as the UI draws it.
@@ -38,6 +38,9 @@ pub struct BoardState {
     /// after it or beside the main line. `None` on a board they started
     /// themselves, where every move is theirs.
     end: Option<NodeId>,
+    /// The engine's finish of the game, move by move, starting after `end`.
+    /// It is never saved.
+    finish: Vec<NodeId>,
     /// The line just deleted, until the user does something else.
     deleted: Option<RemovedLine>,
     /// Goes up whenever the user adds, deletes or puts back moves.
@@ -66,6 +69,7 @@ impl BoardState {
             .last();
         Self {
             end,
+            finish: Vec::new(),
             deleted: None,
             edits: 0,
             game,
@@ -86,6 +90,73 @@ impl BoardState {
         match self.end {
             Some(end) => self.game.ending_at(end),
             None => self.game.clone(),
+        }
+    }
+
+    /// The game to save or export: with the user's moves, without the
+    /// engine's finish. Ids are the same as in [`Self::game`].
+    pub fn kept_game(&self) -> Game {
+        let mut game = self.game.clone();
+        if let Some(&first) = self.finish.first() {
+            game.remove(first);
+        }
+        game
+    }
+
+    /// The last move of the game as it was played.
+    pub fn end(&self) -> Option<NodeId> {
+        self.end
+    }
+
+    /// The engine's finish, move by move; empty before a playout.
+    pub fn finish(&self) -> &[NodeId] {
+        &self.finish
+    }
+
+    /// Adds the engine's next move after the game's end. `eval_before` is
+    /// its evaluation of the position the move is played in.
+    pub fn add_finish_move(&mut self, san: &str, eval_before: Option<Eval>) {
+        let Some(end) = self.end else {
+            return;
+        };
+        let last = self.finish.last().copied();
+        if let Some(last) = last {
+            self.game.node_mut(last).eval = eval_before;
+        }
+        if let Ok(node) = self.game.add_san(last.unwrap_or(end), san) {
+            self.finish.push(node);
+        }
+    }
+
+    /// Takes the engine's finish off the board, with any moves tried in it.
+    pub fn remove_finish(&mut self) {
+        let Some(&first) = self.finish.first() else {
+            return;
+        };
+        if self.in_finish(self.current)
+            && let Some(end) = self.end
+        {
+            self.go_to(end);
+        }
+        // Moves deleted inside the finish can't come back without it.
+        self.deleted = None;
+        self.game.remove(first);
+        self.finish.clear();
+    }
+
+    /// True for the engine's moves and for moves tried between them.
+    pub fn in_finish(&self, node: NodeId) -> bool {
+        self.finish.first().is_some_and(|&first| {
+            std::iter::successors(Some(node), |&id| self.game.previous(id)).any(|id| id == first)
+        })
+    }
+
+    /// The move that stepping forward goes to: after the game's end, the
+    /// engine's finish comes before the user's own moves.
+    fn next(&self, node: NodeId) -> Option<NodeId> {
+        match self.finish.first() {
+            Some(&first) if self.end == Some(node) => Some(first),
+            _ => self.game.next(node),
         }
     }
 
@@ -112,6 +183,7 @@ impl BoardState {
     /// can be deleted.
     pub fn is_added(&self, node: NodeId) -> bool {
         node != Game::ROOT
+            && !self.finish.contains(&node)
             && self.end.is_none_or(|end| {
                 !self.game.is_mainline(node) || self.game.ply(node) > self.game.ply(end)
             })
@@ -126,7 +198,7 @@ impl BoardState {
         if let Some(line) = self.game.remove(self.current) {
             self.go_to(line.parent);
             self.deleted = Some(line);
-            self.edits += 1;
+            self.count_edit();
         }
     }
 
@@ -139,7 +211,7 @@ impl BoardState {
         if let Some(line) = self.deleted.take() {
             self.game.restore(line);
             self.go_to(line.id);
-            self.edits += 1;
+            self.count_edit();
         }
     }
 
@@ -162,7 +234,7 @@ impl BoardState {
     }
 
     pub fn step_forward(&mut self) {
-        if let Some(next) = self.game.next(self.current) {
+        if let Some(next) = self.next(self.current) {
             self.go_to(next);
         }
     }
@@ -178,7 +250,8 @@ impl BoardState {
     }
 
     pub fn go_to_end(&mut self) {
-        self.go_to(self.game.line_end(self.current));
+        let last = std::iter::successors(Some(self.current), |&id| self.next(id)).last();
+        self.go_to(last.unwrap_or(self.current));
     }
 
     /// The move to make a sound for after the board went from `before` (a
@@ -295,7 +368,9 @@ impl BoardState {
         let node = existing.or_else(|| self.game.add_san(self.current, san).ok());
         if let Some(node) = node {
             self.go_to(node);
-            self.count_edit(moves);
+            if self.game.len() > moves {
+                self.count_edit();
+            }
         }
     }
 
@@ -373,13 +448,16 @@ impl BoardState {
         let moves = self.game.len();
         if let Ok(node) = self.game.play(self.current, input) {
             self.go_to(node);
-            self.count_edit(moves);
+            if self.game.len() > moves {
+                self.count_edit();
+            }
         }
     }
 
-    /// Counts an edit if the game had only `moves` nodes before it.
-    fn count_edit(&mut self, moves: usize) {
-        if self.game.len() > moves {
+    /// Counts an edit made at the current move. Moves tried in the engine's
+    /// finish are not kept, so they are none.
+    fn count_edit(&mut self) {
+        if !self.in_finish(self.current) {
             self.edits += 1;
         }
     }
@@ -507,6 +585,68 @@ mod tests {
         state.press(idx(Square::E2));
         state.press(idx(Square::A5));
         assert!(state.squares().iter().all(|sq| !sq.selected));
+    }
+
+    /// 1. f3 e5 with the engine's finish 2. g4 Qh4#.
+    fn finished() -> BoardState {
+        let mut game = Game::default();
+        let f3 = game.add_san(Game::ROOT, "f3").unwrap();
+        game.add_san(f3, "e5").unwrap();
+        let mut state = BoardState::with_game(game);
+        state.go_to_end();
+        state.add_finish_move("g4", Some(Eval::Centipawns(-20)));
+        state.add_finish_move("Qh4#", Some(Eval::Mate(-1)));
+        state
+    }
+
+    #[test]
+    fn the_finish_is_stepped_through_but_not_kept() {
+        let mut state = finished();
+        let end = state.end().unwrap();
+        assert_eq!(state.current(), end);
+        assert_eq!(state.game().node(end).eval, None);
+        let g4 = state.finish()[0];
+        assert_eq!(state.game().node(g4).eval, Some(Eval::Mate(-1)));
+        state.go_to_start();
+        state.go_to_end();
+        assert_eq!(state.status(), "Checkmated");
+        assert!(!state.is_added(state.current()));
+        assert_eq!(state.kept_game().next(end), None);
+        assert_eq!(state.played_game().next(end), None);
+        assert_eq!(state.edits(), 0);
+        state.remove_finish();
+        assert_eq!(state.current(), end);
+        assert_eq!(state.game().next(end), None);
+        assert!(state.finish().is_empty());
+    }
+
+    #[test]
+    fn moves_tried_in_the_finish_go_with_it() {
+        let mut state = finished();
+        state.step_forward();
+        state.play_san("d5");
+        assert!(state.in_finish(state.current()) && state.is_added(state.current()));
+        state.delete_line();
+        state.undo_delete();
+        assert_eq!(state.edits(), 0);
+        state.remove_finish();
+        assert_eq!(state.current(), state.end().unwrap());
+    }
+
+    #[test]
+    fn the_users_own_moves_after_the_end_stay() {
+        let mut state = finished();
+        let end = state.end().unwrap();
+        state.play_san("a3");
+        assert_eq!(state.edits(), 1);
+        let a3 = state.current();
+        assert!(state.is_added(a3));
+        assert_eq!(state.kept_game().next(end), Some(a3));
+        state.go_to(end);
+        state.step_forward();
+        assert_eq!(state.current(), state.finish()[0]);
+        state.remove_finish();
+        assert_eq!(state.game().next(end), Some(a3));
     }
 
     #[test]

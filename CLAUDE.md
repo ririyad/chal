@@ -337,10 +337,10 @@ Show the owner a prototype before building a new screen; M9 and M10 have one.
 - [ ] 9.4 Chart by month, accuracy by phase and errors by tag.
 
 **M10: Play it out**
-- [ ] 10.1 `chal-engine`: search from a start position plus moves.
-- [ ] 10.2 The playout itself: both sides, stop at mate, draw or 100 moves,
+- [x] 10.1 `chal-engine`: search from a start position plus moves.
+- [x] 10.2 The playout itself: both sides, stop at mate, draw or 100 moves,
   cancellable, tested with the fake engine.
-- [ ] 10.3 Game page: "X resigned here" with "Play it out", Stop and Remove;
+- [x] 10.3 Game page: "X resigned here" with "Play it out", Stop and Remove;
   the added moves under "Stockfish's finish, not part of the game", with
   stepping and explanations.
 
@@ -689,3 +689,13 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   that adds nothing says how many games it left out, and one started while
   Masters or a file is listed switches the list to My games.
 - 2026-12-24: Version 2.1.1 (owner's request): 2.1.0 plus the fix above.
+- 2026-12-24: M10 done, Play it out (owner's go-ahead, from the prototype he
+  liked). `Engine::analyse_after` sends the start position and the moves;
+  `chal-analysis::play_out` plays both sides with it. `chal-app/play_out.rs`
+  runs it from the bar above "Not saved in My games" (0.5 s or depth 30 a
+  move, whichever comes first), offered for a game with a winner that did not
+  end in mate; "resigned" is assumed unless the Termination tag says
+  otherwise. The added moves are nodes in the board's game listed in
+  `BoardState::finish`; saving and exporting use `BoardState::kept_game`,
+  which leaves them out. On the 50 great games, all 45 that ended without
+  mate were mated by the player who won (17 moves in the middle, 79 at most).

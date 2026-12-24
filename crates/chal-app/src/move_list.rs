@@ -7,6 +7,7 @@ use chal_core::{Color, Eval, Game, NodeId};
 /// Variation rows wrap after a Black move once they hold this many tokens
 /// (move numbers count too), so rows break between move pairs.
 const WRAP_TOKENS: usize = 6;
+const FINISH_HEADING: &str = "Stockfish's finish, not part of the game";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Line {
@@ -15,6 +16,8 @@ pub struct Line {
     pub tokens: Vec<Token>,
     /// Set for comment rows, which have no tokens.
     pub comment: String,
+    /// Set for a row that only says what the rows below it are.
+    pub heading: &'static str,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,28 +30,55 @@ pub struct Token {
 }
 
 /// The rows for `game`. A comment before the first move is not among them:
-/// the explanation card shows it at the start position.
-pub fn lines(game: &Game) -> Vec<Line> {
+/// the explanation card shows it at the start position. The engine's
+/// `finish`, given by its first move, comes last under its own heading.
+pub fn lines(game: &Game, finish: Option<NodeId>) -> Vec<Line> {
     let mut out = Vec::new();
-    emit_line(game, Game::ROOT, None, 0, &mut out);
+    let tree = Tree { game, finish };
+    emit_line(tree, Game::ROOT, None, 0, &mut out);
+    if let Some(first) = finish
+        && let Some(end) = game.previous(first)
+    {
+        out.push(Line {
+            heading: FINISH_HEADING,
+            ..Line::default()
+        });
+        emit_line(tree, end, Some(first), 0, &mut out);
+    }
     out
+}
+
+/// A game whose engine finish is kept apart from the moves around it.
+#[derive(Clone, Copy)]
+struct Tree<'a> {
+    game: &'a Game,
+    finish: Option<NodeId>,
+}
+
+impl Tree<'_> {
+    /// The moves after `id`, without the engine's finish.
+    fn children(self, id: NodeId) -> impl Iterator<Item = NodeId> {
+        let children = self.game.node(id).children.iter().copied();
+        children.filter(move |&child| Some(child) != self.finish)
+    }
 }
 
 /// Emits the line that starts after `parent`: with `first` if given (a
 /// variation), otherwise with `parent`'s own continuation.
 fn emit_line(
-    game: &Game,
+    tree: Tree,
     mut parent: NodeId,
     first: Option<NodeId>,
     indent: usize,
     out: &mut Vec<Line>,
 ) {
+    let game = tree.game;
     let mut line = Line {
         indent,
         ..Line::default()
     };
     let mut need_number = true;
-    let mut node = first.or_else(|| game.next(parent));
+    let mut node = first.or_else(|| tree.children(parent).next());
 
     while let Some(id) = node {
         let white_moved = game.node(parent).position.side_to_move() == Color::White;
@@ -66,16 +96,16 @@ fn emit_line(
         });
 
         let comment = clean_comment(&game.node(id).comment);
-        let alternatives = if game.next(parent) == Some(id) {
-            &game.node(parent).children[1..]
+        let alternatives: Vec<NodeId> = if tree.children(parent).next() == Some(id) {
+            tree.children(parent).skip(1).collect()
         } else {
-            &[]
+            Vec::new()
         };
         if !comment.is_empty() || !alternatives.is_empty() {
             flush(&mut line, out);
             push_comment(out, indent, &comment);
-            for &alt in alternatives {
-                emit_line(game, parent, Some(alt), indent + 1, out);
+            for alt in alternatives {
+                emit_line(tree, parent, Some(alt), indent + 1, out);
             }
             need_number = true;
         } else if !white_moved && (indent == 0 || line.tokens.len() >= WRAP_TOKENS) {
@@ -83,7 +113,7 @@ fn emit_line(
         }
 
         parent = id;
-        node = game.next(id);
+        node = tree.children(id).next();
     }
     flush(&mut line, out);
 }
@@ -106,8 +136,8 @@ fn push_comment(out: &mut Vec<Line>, indent: usize, comment: &str) {
     if !comment.is_empty() {
         out.push(Line {
             indent,
-            tokens: Vec::new(),
             comment,
+            ..Line::default()
         });
     }
 }
@@ -173,7 +203,7 @@ mod tests {
     }
 
     fn layout(game: &Game) -> Vec<String> {
-        lines(game).iter().map(texts).collect()
+        lines(game, None).iter().map(texts).collect()
     }
 
     fn game_from(moves: &[(usize, &str)]) -> (Game, Vec<NodeId>) {
@@ -229,10 +259,27 @@ mod tests {
     #[test]
     fn tokens_point_at_their_moves() {
         let (game, ids) = game_from(&[(0, "e4"), (1, "e5")]);
-        let line = &lines(&game)[0];
+        let line = &lines(&game, None)[0];
         assert_eq!(line.tokens[0].node, None);
         assert_eq!(line.tokens[1].node, Some(ids[1]));
         assert_eq!(line.tokens[2].node, Some(ids[2]));
+    }
+
+    #[test]
+    fn the_finish_has_its_own_rows() {
+        // 1. e4 e5, the finish 2. Nf3 Nc6 with a try, and the user's 2. d4.
+        let (game, ids) = game_from(&[
+            (0, "e4"),
+            (1, "e5"),
+            (2, "Nf3"),
+            (3, "Nc6"),
+            (2, "d4"),
+            (3, "d6"),
+        ]);
+        let rows = lines(&game, Some(ids[3]));
+        assert_eq!(rows[2].heading, FINISH_HEADING);
+        let rows: Vec<_> = rows.iter().map(texts).collect();
+        assert_eq!(rows, ["1. e4 e5", "2. d4", "{}", "2. Nf3 Nc6", "  2... d6"]);
     }
 
     #[test]

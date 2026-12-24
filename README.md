@@ -24,6 +24,8 @@ browser engine inside.
 - **Keep a database.** Import PGN files into **My games** and a separate
   **Masters** database. Type a player, event, opening or year to find a game,
   look through it beside the list, and export or remove one or many at a time.
+- **See how a resigned game would have ended.** Masters resign long before the
+  mate. Press **Play it out** and Stockfish plays both sides to the finish.
 - **Study openings.** Play through an opening and see how your games and the
   masters' score at every step, and which games reached that position.
 - **Work offline.** Your games stay on your computer. If you like, Chal can

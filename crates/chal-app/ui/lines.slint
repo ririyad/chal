@@ -53,6 +53,56 @@ export component LineBar inherits Card {
     }
 }
 
+export struct PlayOutInfo {
+    // "Spassky resigned here"; empty hides the bar.
+    title: string,
+    detail: string,
+    // "Play it out", "Stop" or "Remove".
+    button: string,
+    // The button is the main thing to press.
+    main: bool,
+}
+
+// Offers to play a resigned game out, and says how that went.
+export component PlayOutBar inherits Card {
+    in property <PlayOutInfo> info;
+    in property <bool> has-engine;
+    property <bool> ready: root.has-engine || !root.info.main;
+    callback clicked();
+    // Beside the button there is no room for the words.
+    property <bool> narrow: root.width < 260px;
+    height: root.narrow ? 88px : 52px;
+    text := VerticalLayout {
+        x: 10px;
+        y: root.narrow ? 7px : (root.height - self.height) / 2;
+        width: root.narrow ? root.width - 20px : button.x - 18px;
+        height: self.preferred-height;
+        Text {
+            text: root.info.title;
+            color: Theme.ink;
+            font-size: 13px;
+            font-weight: 600;
+            overflow: elide;
+        }
+        Text {
+            text: root.ready ? root.info.detail : "Needs Stockfish";
+            color: Theme.muted;
+            font-size: 12px;
+            overflow: elide;
+        }
+    }
+    button := PanelButton {
+        x: root.narrow ? 7px : root.width - self.width - 7px;
+        y: root.narrow ? root.height - self.height - 7px : (root.height - self.height) / 2;
+        width: self.min-width;
+        height: 32px;
+        text: root.info.button;
+        checked: root.info.main && root.ready;
+        enabled: root.ready;
+        clicked => { root.clicked(); }
+    }
+}
+
 component TickRow inherits TouchArea {
     in property <string> text;
     in-out property <bool> ticked;

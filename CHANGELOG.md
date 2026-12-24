@@ -2,6 +2,10 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## Unreleased
+
+- **Play it out.** Masters resign long before the mate. When a game ended that way, press "Play it out" under its moves and Stockfish plays both sides on to the finish, usually within half a minute. Step through the added moves with an explanation for each, or try your own. They are violet, under their own heading, and never become part of the saved game; "Remove" takes them away.
+
 ## 2.1.1
 
 - **Get removed games back.** A sync leaves out games you removed, but Chal did not say so and there was no way back, even after removing the username. Now a sync that finds nothing new says how many games it left out, and Settings has "Bring back" beside your username: press it, then Sync now. Removing the username and adding it again starts afresh too.
