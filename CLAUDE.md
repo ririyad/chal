@@ -241,7 +241,7 @@ Proposals)
   approved on 2026-12-23): Game (board, move list, engine, explanation,
   evaluation graph, review), Database (table with search and filters beside a
   small board), Openings (its own board and the opening tree), Reports (Errors
-  and Style) and Settings (engine, review, sounds, accounts to sync, About).
+  and Style) and Settings (engine, review, board colour, sounds, accounts to sync, About).
   Chal starts on Database. No page may waste space or look cramped, from
   900 x 620 up; the owner's window is about 1288 x 710.
 - Board (Proposal): self-drawn in Slint with the cburnett SVG piece set (also
@@ -706,3 +706,9 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   movetime now gives up 30 s after it. `cargo run --release -p chal-analysis
   --example review_queue -- STOCKFISH GAMES.pgn NEW.sqlite` tries it with a
   real engine.
+- 2026-12-24: Board colour in Settings (owner's request, from a prototype he
+  approved): Blue (the default), Green, Brown, Purple, Grey and Teal, saved by
+  name as `board_colour` in `settings.toml`; an unknown name means Blue.
+  `board_colours.rs` holds the shades and sets `BoardColors`, which every
+  board reads. Highlights, review marks and arrows keep their colours, so the
+  shades are picked for those to stand out.

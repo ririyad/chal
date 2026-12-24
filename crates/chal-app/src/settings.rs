@@ -24,6 +24,8 @@ pub struct Settings {
     pub review_ms: u32,
     /// Play a sound for each move on the board.
     pub sounds: bool,
+    /// The name of the board colour, one of those offered in Settings.
+    pub board_colour: String,
     /// The user's Lichess and Chess.com usernames, if they want to sync;
     /// empty until they add one.
     pub lichess_username: String,
@@ -50,6 +52,7 @@ impl Default for Settings {
             review_depth: 18,
             review_ms: 1000,
             sounds: true,
+            board_colour: crate::board_colours::known("").to_owned(),
             lichess_username: String::new(),
             chesscom_username: String::new(),
             player: None,
@@ -119,6 +122,7 @@ impl Settings {
             .review_depth
             .clamp(*REVIEW_DEPTHS.start(), *REVIEW_DEPTHS.end());
         self.review_ms = nearest(&REVIEW_TIMES, self.review_ms);
+        self.board_colour = crate::board_colours::known(&self.board_colour).to_owned();
         self
     }
 
@@ -174,6 +178,7 @@ mod tests {
             review_depth: 22,
             review_ms: 3000,
             sounds: false,
+            board_colour: "Green".to_owned(),
             lichess_username: "rook_fan".to_owned(),
             chesscom_username: String::new(),
             player: Some("Friend".to_owned()),
@@ -205,11 +210,22 @@ mod tests {
         assert_eq!(settings.review_ms, 1000);
         assert_eq!(settings.lines, 3);
         assert!(settings.sounds);
+        assert_eq!(settings.board_colour, "Blue");
         assert!(
             Site::ALL
                 .iter()
                 .all(|&site| settings.account(site).is_none())
         );
+    }
+
+    #[test]
+    fn an_unknown_board_colour_keeps_the_other_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.toml");
+        std::fs::write(&path, "sounds = false\nboard_colour = \"tartan\"\n").unwrap();
+        let settings = Settings::load_from(&path);
+        assert_eq!(settings.board_colour, "Blue");
+        assert!(!settings.sounds);
     }
 
     #[test]
