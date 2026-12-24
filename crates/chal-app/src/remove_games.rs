@@ -4,11 +4,11 @@
 
 use std::cell::{Cell, RefCell};
 
-use chal_db::Database;
+use chal_db::{Database, Removed};
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use slint::{ComponentHandle, Model};
 
-use crate::databases;
+use crate::databases::{self, plural};
 use crate::ui::{GameRow, MainWindow};
 
 const REMOVE: &str = "Remove";
@@ -241,8 +241,9 @@ fn remove(window: &MainWindow, name: String, ids: Vec<i64>) {
         let _ = weak.upgrade_in_event_loop(move |window| {
             BUSY.with(|busy| busy.set(false));
             match removed {
-                Ok(count) => {
-                    window.set_import_status(removed_text(&name, count).into());
+                Ok(removed) => {
+                    let syncs = window.get_has_accounts();
+                    window.set_import_status(removed_text(&name, removed, syncs).into());
                     finish(&window, &name, &ids);
                 }
                 Err(error) => window.set_import_status(
@@ -259,6 +260,10 @@ fn finish(window: &MainWindow, name: &str, ids: &[i64]) {
     crate::review::forget_removed(name, ids);
     crate::side_lines::forget_removed(name, ids);
     crate::sync::forget_removed(name, ids);
+    if !window.get_syncing() {
+        // "60 new games from Lichess." may no longer be true.
+        window.set_sync_status("".into());
+    }
     crate::refresh_side_lines(window);
     if window.get_list_source() == name {
         let rows: Vec<i64> = window
@@ -286,9 +291,17 @@ fn left_over(rows: &[i64], removed: &[i64], selected: i64) -> i64 {
         .unwrap_or(0)
 }
 
-fn removed_text(name: &str, count: usize) -> String {
-    let games = if count == 1 { "game" } else { "games" };
-    format!("Removed {count} {games} from {name}.")
+/// What was removed and, for someone who syncs, what that means for synced
+/// games.
+fn removed_text(name: &str, removed: Removed, syncs: bool) -> String {
+    let games = plural(removed.games, "game");
+    let sync = match removed.synced {
+        0 => "",
+        _ if !syncs => "",
+        1 if removed.games == 1 => " Syncing leaves it out; Settings can bring it back.",
+        _ => " Syncing leaves synced games out; Settings can bring them back.",
+    };
+    format!("Removed {games} from {name}.{sync}")
 }
 
 #[cfg(test)]
@@ -337,6 +350,23 @@ mod tests {
         assert_eq!(left_over(&rows, &[2, 9], 2), 7);
         assert_eq!(left_over(&rows, &rows, 7), 0);
         assert_eq!(left_over(&[], &[7], 7), 0);
+    }
+
+    #[test]
+    fn says_how_to_get_synced_games_back() {
+        let text =
+            |games, synced, syncs| removed_text("My games", Removed { games, synced }, syncs);
+        assert_eq!(text(2, 0, true), "Removed 2 games from My games.");
+        assert_eq!(text(1, 1, false), "Removed 1 game from My games.");
+        assert_eq!(
+            text(1, 1, true),
+            "Removed 1 game from My games. Syncing leaves it out; Settings can bring it back."
+        );
+        assert_eq!(
+            text(60, 58, true),
+            "Removed 60 games from My games. \
+             Syncing leaves synced games out; Settings can bring them back."
+        );
     }
 
     #[test]

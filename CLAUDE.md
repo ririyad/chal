@@ -155,7 +155,8 @@ depends on Slint.
 - Sync is incremental and idempotent: games are de-duplicated by source and
   source id, then by content hash. Each batch is saved together with how far
   the sync got, so a stopped sync goes on from there. A synced game the user
-  removed is not brought back (`removed_games`).
+  removed is not brought back (`removed_games`) until they press "Bring back"
+  in Settings or remove the username (`Database::sync_afresh`).
 - No network access in tests: store recorded responses as fixtures.
 
 ### chal-analysis
@@ -680,3 +681,10 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   off the Game page (`PAUSED` in `main.rs`). After a drop-down closes,
   `list-closing` in `app.slint` gives the keyboard back to the page, or the
   arrow keys would change the drop-down.
+- 2026-12-24: Removed games can be synced again (owner's report: games removed
+  after a sync never came back, not even after removing the username).
+  `Database::sync_afresh` forgets a site's removed games and how far the
+  username's sync got; "Bring back" in Settings and removing a username call
+  it. Neither goes online: the next "Sync now" downloads the games. A sync
+  that adds nothing says how many games it left out, and one started while
+  Masters or a file is listed switches the list to My games.

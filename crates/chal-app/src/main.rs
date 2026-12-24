@@ -312,6 +312,12 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let weak = window.as_weak();
+    window.on_bring_back(move |index| {
+        if let Some(window) = weak.upgrade() {
+            sync::bring_back(&window, index);
+        }
+    });
+    let weak = window.as_weak();
     window.on_sync_clicked(move || {
         if let Some(window) = weak.upgrade() {
             sync::clicked(&window);
