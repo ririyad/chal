@@ -164,6 +164,16 @@ impl Game {
         std::iter::successors(self.previous(id), |&n| self.previous(n)).count()
     }
 
+    /// The moves from the start position to `id`.
+    pub fn line_to(&self, id: NodeId) -> Vec<&PlayedMove> {
+        let mut moves: Vec<&PlayedMove> =
+            std::iter::successors(Some(id), |&node| self.previous(node))
+                .filter_map(|node| self.node(node).played.as_ref())
+                .collect();
+        moves.reverse();
+        moves
+    }
+
     /// Full-move number of the move at `id`, as PGN numbers it, taking the
     /// start position's move counter into account.
     pub fn move_number(&self, id: NodeId) -> u32 {
@@ -307,6 +317,18 @@ mod tests {
         assert!(game.is_mainline(e4) && game.is_mainline(e5) && game.is_mainline(nf3));
         assert!(!game.is_mainline(c5) && !game.is_mainline(nf3_side));
         assert_eq!(game.line_end(c5), nf3_side);
+    }
+
+    #[test]
+    fn line_to_follows_the_side_line() {
+        let (game, [_, _, _, nf3_side, _]) = sample();
+        let sans: Vec<&str> = game
+            .line_to(nf3_side)
+            .iter()
+            .map(|played| played.san.as_str())
+            .collect();
+        assert_eq!(sans, ["e4", "c5", "Nf3"]);
+        assert!(game.line_to(Game::ROOT).is_empty());
     }
 
     #[test]

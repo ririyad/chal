@@ -7,6 +7,7 @@ mod classify;
 mod export;
 mod facts;
 mod mistakes;
+mod playout;
 mod report;
 mod review;
 mod stored;
@@ -20,6 +21,9 @@ pub use classify::{Classification, MoveJudgement, Summary, judge_moves, move_acc
 pub use export::{ExportError, ExportOptions, ReviewMark, export_game, export_games};
 pub use facts::{Castle, MoveFacts, move_facts};
 pub use mistakes::{MistakeFacts, mistake_facts};
+pub use playout::{
+    Choice, Chooser, PLAYOUT_MOVES, PlayoutEnd, PlayoutError, PlayoutMove, play_out,
+};
 pub use report::{ClockBand, Counts, DEFAULT_GAMES, ErrorEntry, ErrorReport, Phase, error_report};
 pub use review::{Evaluation, Evaluator, GameReview, PositionReview, ReviewError, review_game};
 pub use stored::{review_from_stored, stored_review};

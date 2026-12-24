@@ -4,9 +4,12 @@
 //!
 //! Modes (first argument): none for normal behaviour, `silent` never sends
 //! `uciok`, `crash` exits when asked to search, `other` gives a name that
-//! is not Stockfish.
+//! is not Stockfish, `mate` plays the fool's mate from the start position by
+//! counting the moves it is sent.
 
 use std::io::{self, BufRead, Write};
+
+const FOOLS_MATE: [&str; 4] = ["f2f3", "e7e5", "g2g4", "d8h4"];
 
 fn main() -> io::Result<()> {
     // The mode can also come from the program's own name, so a test can
@@ -23,6 +26,7 @@ fn main() -> io::Result<()> {
     let mut out = io::stdout().lock();
     let mut multipv = 1;
     let mut searching_infinite = false;
+    let mut moves_sent = 0;
 
     for line in stdin.lock().lines() {
         let line = line?;
@@ -43,7 +47,16 @@ fn main() -> io::Result<()> {
             ["setoption", "name", "MultiPV", "value", value] => {
                 multipv = value.parse().unwrap_or(1);
             }
+            ["position", rest @ ..] => {
+                let moves = rest.iter().skip_while(|&&word| word != "moves").skip(1);
+                moves_sent = moves.count();
+            }
             ["go", ..] if mode == "crash" => return Ok(()),
+            ["go", ..] if mode == "mate" => {
+                let best = FOOLS_MATE.get(moves_sent).unwrap_or(&"(none)");
+                writeln!(out, "info depth 1 score cp -50 pv {best}")?;
+                writeln!(out, "bestmove {best}")?;
+            }
             ["go", rest @ ..] => {
                 writeln!(out, "info string fake search")?;
                 for depth in 1..=2 {

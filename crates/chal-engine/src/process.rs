@@ -114,7 +114,23 @@ impl Engine {
 
     /// Starts searching the position given as FEN.
     pub fn go(&mut self, fen: &str, limit: Limit) -> Result<(), EngineError> {
-        self.send(&format!("position fen {fen}"))?;
+        self.go_after(fen, &[], limit)
+    }
+
+    /// Starts searching the position after `moves` (in UCI notation) from
+    /// `fen`. Knowing the moves, the engine sees repetitions coming.
+    pub fn go_after(
+        &mut self,
+        fen: &str,
+        moves: &[String],
+        limit: Limit,
+    ) -> Result<(), EngineError> {
+        let mut position = format!("position fen {fen}");
+        if !moves.is_empty() {
+            position.push_str(" moves ");
+            position.push_str(&moves.join(" "));
+        }
+        self.send(&position)?;
         let mut go = String::from("go");
         if let Some(depth) = limit.depth {
             go.push_str(&format!(" depth {depth}"));
@@ -148,9 +164,21 @@ impl Engine {
         &mut self,
         fen: &str,
         limit: Limit,
+        on_info: impl FnMut(&Info),
+    ) -> Result<BestMove, EngineError> {
+        self.analyse_after(fen, &[], limit, on_info)
+    }
+
+    /// Like [`Engine::analyse`], for the position after `moves` (in UCI
+    /// notation) from `fen`.
+    pub fn analyse_after(
+        &mut self,
+        fen: &str,
+        moves: &[String],
+        limit: Limit,
         mut on_info: impl FnMut(&Info),
     ) -> Result<BestMove, EngineError> {
-        self.go(fen, limit)?;
+        self.go_after(fen, moves, limit)?;
         loop {
             match self.lines.recv().map_err(|_| EngineError::Exited)? {
                 EngineLine::Info(info) if info.score.is_some() => on_info(&info),

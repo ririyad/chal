@@ -32,6 +32,18 @@ pub struct MoveInput {
     pub promotion: Option<Role>,
 }
 
+impl MoveInput {
+    /// The move as engines write it: `e2e4`, or `e7e8q` for a promotion.
+    pub fn uci(self) -> String {
+        UciMove::Normal {
+            from: self.from,
+            to: self.to,
+            promotion: self.promotion,
+        }
+        .to_string()
+    }
+}
+
 /// A move that was played, with its SAN and the squares a board highlights.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayedMove {
@@ -103,6 +115,17 @@ impl Position {
 
     pub fn is_stalemate(&self) -> bool {
         self.inner.is_stalemate()
+    }
+
+    /// True when neither side has the pieces left to give mate.
+    pub fn is_insufficient_material(&self) -> bool {
+        self.inner.is_insufficient_material()
+    }
+
+    /// Plies since the last capture or pawn move; the game is a draw by the
+    /// 50-move rule at 100.
+    pub fn halfmove_clock(&self) -> u32 {
+        self.inner.halfmoves()
     }
 
     /// Squares the piece on `from` can legally move to, without repeats.
@@ -286,6 +309,24 @@ mod tests {
         let stale = Position::from_fen("7k/5Q2/8/8/8/8/8/6K1 b - - 0 1").unwrap();
         assert!(stale.is_stalemate());
         assert!(!Position::start().is_checkmate());
+    }
+
+    #[test]
+    fn detects_drawn_endings() {
+        let bare = Position::from_fen("4k3/8/8/8/8/8/8/4KB2 w - - 99 80").unwrap();
+        assert!(bare.is_insufficient_material());
+        assert_eq!(bare.halfmove_clock(), 99);
+        assert!(!Position::start().is_insufficient_material());
+    }
+
+    #[test]
+    fn writes_moves_as_uci() {
+        assert_eq!(mv(Square::E1, Square::G1).uci(), "e1g1");
+        let promotion = MoveInput {
+            promotion: Some(Role::Queen),
+            ..mv(Square::A7, Square::A8)
+        };
+        assert_eq!(promotion.uci(), "a7a8q");
     }
 
     #[test]
