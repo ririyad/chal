@@ -115,6 +115,8 @@ export component ExplanationPanel inherits Rectangle {
     // "97%" after a review, otherwise empty.
     in property <string> accuracy;
     in property <string> engine-line;
+    // A move of Stockfish's finish, not of the game.
+    in property <bool> engine-move;
     // No moves on the board yet: offers to find a game.
     in property <bool> empty;
     callback open-database();
@@ -138,6 +140,17 @@ export component ExplanationPanel inherits Rectangle {
             if root.move-label != "": HorizontalLayout {
                 height: 24px;
                 spacing: 8px;
+                if root.engine-move: Rectangle {
+                    width: engine-badge.preferred-width + 16px;
+                    border-radius: 5px;
+                    background: Theme.engine-fill;
+                    engine-badge := Text {
+                        text: root.width < 285px ? "Stockfish" : "Stockfish's move";
+                        color: Theme.engine;
+                        font-size: 13px;
+                        font-weight: 600;
+                    }
+                }
                 if root.class != "": Rectangle {
                     width: badge.preferred-width + 16px;
                     border-radius: 5px;

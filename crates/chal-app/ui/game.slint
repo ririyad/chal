@@ -38,6 +38,8 @@ export struct MoveToken {
     text: string,
     node: int,
     current: bool,
+    // Stockfish added it after the game's end.
+    engine: bool,
     // Evaluation after the move, like "+0.35"; empty when unknown.
     eval: string,
     // Review verdict: "brilliant", "great", "best", "good", "inaccuracy",
@@ -237,7 +239,7 @@ component MoveCell inherits Rectangle {
             vertical-alignment: center;
             color: root.token.current ? #ffffff
                 : root.token.class != "" && root.token.class != "good" ? ReviewMarks.colour(root.token.class)
-                : root.token.node < 0 ? Theme.faint : Theme.ink;
+                : root.token.node < 0 ? Theme.faint : root.token.engine ? Theme.engine : Theme.ink;
             horizontal-stretch: 0;
         }
         Text {
@@ -248,6 +250,24 @@ component MoveCell inherits Rectangle {
             horizontal-alignment: right;
             horizontal-stretch: 1;
         }
+    }
+}
+
+// Heads the moves Stockfish added after the game's end.
+export component FinishHeading inherits Rectangle {
+    in property <string> text;
+    in property <bool> narrow;
+    height: root.narrow ? 46px : 30px;
+    background: Theme.engine-fill;
+    Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: root.text;
+        color: Theme.engine;
+        font-size: 13px;
+        font-weight: 600;
+        wrap: word-wrap;
+        vertical-alignment: center;
     }
 }
 

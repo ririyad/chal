@@ -130,6 +130,8 @@ fn status(state: &BoardState, source: Option<&str>) -> &'static str {
         "Saves when the import has finished"
     } else if state.can_undo() {
         "Moves deleted"
+    } else if state.in_finish(state.current()) {
+        "Stockfish's finish is not saved"
     } else if source.is_none() {
         if state.game().next(Game::ROOT).is_none() {
             "Play a move to start"

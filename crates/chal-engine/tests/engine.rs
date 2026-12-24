@@ -71,6 +71,19 @@ fn multipv_gives_one_line_per_rank() {
 }
 
 #[test]
+fn searches_the_position_after_moves() {
+    let mut engine = Engine::start_command(fake("mate")).unwrap();
+    let mut moves = Vec::new();
+    for _ in 0..4 {
+        let best = engine
+            .analyse_after(START, &moves, Limit::default(), |_| {})
+            .unwrap();
+        moves.extend(best.best);
+    }
+    assert_eq!(moves, ["f2f3", "e7e5", "g2g4", "d8h4"]);
+}
+
+#[test]
 fn infinite_search_ends_on_stop() {
     let mut engine = Engine::start_command(fake("")).unwrap();
     engine.go(START, Limit::default()).unwrap();

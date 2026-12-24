@@ -4,23 +4,25 @@
 import { ListView, Palette } from "std-widgets.slint";
 import { Board, BoardArrow, BoardColors, BoardPalette, PieceSprite, PromotionPicker, SquareData } from "board.slint";
 import { DatabasePage, GameRow } from "database.slint";
-import { ExportDialog, LineBar } from "lines.slint";
+import { ExportDialog, LineBar, PlayOutBar, PlayOutInfo } from "lines.slint";
 import { EvalGraph, ExplanationPanel, GraphMark, ReviewCard, ReviewMarks, ReviewRow } from "review.slint";
 import { ReportCount, ReportEntry, Reports, ReportsPage, ReportTable, StyleRow } from "report.slint";
-import { AnalysisLine, EngineCard, GameInfo, MoveRow, MoveToken, NavButton, PlayerBar, PlayerInfo } from "game.slint";
+import { AnalysisLine, EngineCard, FinishHeading, GameInfo, MoveRow, MoveToken, NavButton, PlayerBar, PlayerInfo } from "game.slint";
 import { OpeningGame, OpeningRow, Openings, OpeningsPage, PathMove, People } from "openings.slint";
 import { PreviewData } from "preview.slint";
 import { AboutWindow, LicenseRow } from "about.slint";
 import { AccountRow, SettingsPage } from "settings.slint";
 import { Card, Chip, Theme } from "widgets.slint";
 
-export { AboutWindow, AccountRow, AnalysisLine, BoardArrow, BoardColors, BoardPalette, GameInfo, GameRow, GraphMark, LicenseRow, MoveToken, OpeningGame, OpeningRow, Openings, PathMove, People, PieceSprite, PlayerInfo, PreviewData, ReportCount, ReportEntry, Reports, ReportTable, ReviewRow, SquareData, StyleRow }
+export { AboutWindow, AccountRow, AnalysisLine, BoardArrow, BoardColors, BoardPalette, GameInfo, GameRow, GraphMark, LicenseRow, MoveToken, OpeningGame, OpeningRow, Openings, PathMove, People, PieceSprite, PlayerInfo, PlayOutInfo, PreviewData, ReportCount, ReportEntry, Reports, ReportTable, ReviewRow, SquareData, StyleRow }
 
 // One row of the move list: either tokens or a comment.
 export struct MoveLine {
     indent: int,
     tokens: [MoveToken],
     comment: string,
+    // Says what the rows below are; such a row has nothing else.
+    heading: string,
 }
 
 // One of the page tabs in the top bar.
@@ -83,6 +85,11 @@ export component MainWindow inherits Window {
     in property <[MoveLine]> move-lines;
     // The move list's row that holds the current move, or -1.
     in property <int> current-line: -1;
+    // The last row while Stockfish adds moves to it, otherwise -1.
+    in property <int> growing-line: -1;
+    // Playing a resigned game out; no title hides the bar.
+    in property <PlayOutInfo> play-out-info;
+    callback play-out();
     // Why a game could not be loaded; shown in the top bar.
     in property <string> game-title;
     // Which engine Chal uses, or why there is none.
@@ -178,6 +185,8 @@ export component MainWindow inherits Window {
     // "12. Nf3" for the current move, and its accuracy after a review.
     in property <string> explanation-move;
     in property <string> explanation-accuracy;
+    // The move is one of those Stockfish added after the game.
+    in property <bool> explanation-engine-move;
     // How many moves of each kind each side made, after a review.
     in property <[ReviewRow]> review-rows;
     // The current move's judgement ("blunder", "best", ...) and the
@@ -621,6 +630,7 @@ export component MainWindow inherits Window {
                             text: root.explanation;
                             accuracy: root.explanation-accuracy;
                             engine-line: root.engine-line;
+                            engine-move: root.explanation-engine-move;
                             empty: root.move-lines.length == 0;
                             open-database => { root.open-page("database"); }
                         }
@@ -665,8 +675,18 @@ export component MainWindow inherits Window {
                                         self.content-y = 0;
                                     }
                                 }
+                                property <int> growing: root.growing-line;
+                                changed growing => {
+                                    if self.growing >= 0 {
+                                        self.ensure-row-visible(self.growing, ScrollBehavior.smooth);
+                                    }
+                                }
                                 for line[row] in root.move-lines: VerticalLayout {
-                                    if line.indent == 0 && line.comment == "": MoveRow {
+                                    if line.heading != "": FinishHeading {
+                                        text: line.heading;
+                                        narrow: narrow;
+                                    }
+                                    if line.indent == 0 && line.comment == "" && line.heading == "": MoveRow {
                                         tokens: line.tokens;
                                         shaded: mod(row, 2) == 1;
                                         narrow: narrow;
@@ -711,6 +731,14 @@ export component MainWindow inherits Window {
                                         }
                                     }
                                 }
+                            }
+                        }
+                        if root.play-out-info.title != "": PlayOutBar {
+                            info: root.play-out-info;
+                            has-engine: root.engine-name != "";
+                            clicked => {
+                                root.play-out();
+                                keys.focus();
                             }
                         }
                         LineBar {

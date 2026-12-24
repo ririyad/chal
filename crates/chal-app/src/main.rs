@@ -23,6 +23,7 @@ mod open_files;
 mod openings;
 mod people;
 mod pieces;
+mod play_out;
 mod players;
 mod preview;
 mod remove_games;
@@ -80,7 +81,7 @@ pub fn update_board(window: &MainWindow, update: impl FnOnce(&mut BoardState)) {
         }
         // Another game starts again from no edits, so it is not saved here.
         if state.edits() > edits {
-            side_lines::save(window, state.game());
+            side_lines::save(window, &state.kept_game());
         }
         refresh(window, &state);
         state.fen()
@@ -140,6 +141,7 @@ fn main() -> Result<(), slint::PlatformError> {
     window.on_reset(move || {
         if let Some(window) = weak.upgrade() {
             review::leave(&window);
+            play_out::leave();
             review::forget_source();
             update_board(&window, BoardState::reset);
             players::show(&window, &Game::default());
@@ -372,6 +374,12 @@ fn main() -> Result<(), slint::PlatformError> {
             review::toggle(&window);
         }
     });
+    let weak = window.as_weak();
+    window.on_play_out(move || {
+        if let Some(window) = weak.upgrade() {
+            play_out::clicked(&window);
+        }
+    });
     engine_setup::detect_at_startup(&window);
     databases::open_defaults(&window);
 
@@ -470,6 +478,7 @@ fn on<A: 'static>(
 /// moves after the first `plies` are the user's own.
 pub fn show_game(window: &MainWindow, game: Game, plies: usize) {
     review::leave(window);
+    play_out::leave();
     review::forget_source();
     players::show(window, &game);
     update_board(window, |state| *state = BoardState::with_plies(game, plies));
@@ -509,17 +518,18 @@ pub fn played_game() -> Game {
     STATE.with(|state| state.borrow().played_game())
 }
 
-/// The game on the board as it was played, the same with every added move,
+/// The game on the board as it was played, the same with the user's moves,
 /// and how many main-line moves were played.
 pub fn games_on_board() -> (Game, Game, usize) {
     STATE.with(|state| {
         let state = state.borrow();
-        (
-            state.played_game(),
-            state.game().clone(),
-            state.played_plies(),
-        )
+        (state.played_game(), state.kept_game(), state.played_plies())
     })
+}
+
+/// Whether Stockfish added moves after the end of the board's game.
+pub fn has_finish() -> bool {
+    STATE.with(|state| !state.borrow().finish().is_empty())
 }
 
 /// Shows the bar under the move list again after something was saved.
@@ -548,6 +558,7 @@ fn refresh(window: &MainWindow, state: &BoardState) {
     review::show(window, state.current());
     review::show_offer(window, state);
     side_lines::show(window, state);
+    play_out::show(window, state);
 }
 
 /// ("12. Nf3", "Develops the knight to f3.") for the current move, or who
@@ -625,32 +636,34 @@ fn show_move_lines(window: &MainWindow, state: &BoardState) {
     let count = lines.len();
     let current_line = lines
         .iter()
-        .position(|(_, _, tokens)| tokens.iter().any(|token| token.current));
+        .position(|line| line.tokens.iter().any(|token| token.current));
     MOVE_LINES.with(|model| {
         LINE_TOKENS.with(|line_tokens| {
             let mut line_tokens = line_tokens.borrow_mut();
-            for (row, (indent, comment, tokens)) in lines.into_iter().enumerate() {
+            for (row, line) in lines.into_iter().enumerate() {
                 let same_shape = model.row_data(row).is_some_and(|old| {
-                    old.indent == indent
-                        && old.comment == comment
+                    old.indent == line.indent
+                        && old.comment == line.comment
+                        && old.heading == line.heading
                         && line_tokens
                             .get(row)
-                            .is_some_and(|old| old.row_count() == tokens.len())
+                            .is_some_and(|old| old.row_count() == line.tokens.len())
                 });
                 if same_shape {
                     let old = &line_tokens[row];
-                    for (index, token) in tokens.into_iter().enumerate() {
+                    for (index, token) in line.tokens.into_iter().enumerate() {
                         if old.row_data(index).as_ref() != Some(&token) {
                             old.set_row_data(index, token);
                         }
                     }
                     continue;
                 }
-                let new_tokens = Rc::new(VecModel::from(tokens));
+                let new_tokens = Rc::new(VecModel::from(line.tokens));
                 let line = MoveLine {
-                    indent,
+                    indent: line.indent,
                     tokens: ModelRc::from(Rc::clone(&new_tokens)),
-                    comment,
+                    comment: line.comment,
+                    heading: line.heading,
                 };
                 if row < model.row_count() {
                     line_tokens[row] = new_tokens;
@@ -674,10 +687,18 @@ fn show_move_lines(window: &MainWindow, state: &BoardState) {
     );
 }
 
-/// The game's move list rows: indent, comment and the row's tokens.
-fn move_lines(state: &BoardState) -> Vec<(i32, SharedString, Vec<MoveToken>)> {
+/// A row of the move list before its tokens go into a model.
+struct Row {
+    indent: i32,
+    tokens: Vec<MoveToken>,
+    comment: SharedString,
+    heading: SharedString,
+}
+
+/// The game's move list rows.
+fn move_lines(state: &BoardState) -> Vec<Row> {
     let current = state.current();
-    move_list::lines(state.game())
+    move_list::lines(state.game(), state.finish().first().copied())
         .into_iter()
         .map(column_main_line)
         .map(|line| {
@@ -691,6 +712,7 @@ fn move_lines(state: &BoardState) -> Vec<(i32, SharedString, Vec<MoveToken>)> {
                         .and_then(|id| i32::try_from(id.0).ok())
                         .unwrap_or(-1),
                     current: token.node == Some(current),
+                    engine: token.node.is_some_and(|id| state.finish().contains(&id)),
                     eval: token
                         .eval
                         .map(analysis::eval_text)
@@ -704,11 +726,12 @@ fn move_lines(state: &BoardState) -> Vec<(i32, SharedString, Vec<MoveToken>)> {
                         .into(),
                 })
                 .collect();
-            (
-                i32::try_from(line.indent).unwrap_or(0),
-                line.comment.into(),
+            Row {
+                indent: i32::try_from(line.indent).unwrap_or(0),
                 tokens,
-            )
+                comment: line.comment.into(),
+                heading: line.heading.into(),
+            }
         })
         .collect()
 }
@@ -716,7 +739,7 @@ fn move_lines(state: &BoardState) -> Vec<(i32, SharedString, Vec<MoveToken>)> {
 /// Main-line rows are shown as columns (number, White, Black), so a row
 /// that starts with Black's move gets "N." and an empty White cell.
 fn column_main_line(mut line: move_list::Line) -> move_list::Line {
-    if line.indent > 0 || !line.comment.is_empty() {
+    if line.indent > 0 || line.tokens.is_empty() {
         return line;
     }
     if let Some(number) = line.tokens.first_mut()
