@@ -6,6 +6,7 @@ import { Board, BoardArrow, BoardColors, BoardPalette, PieceSprite, PromotionPic
 import { DatabasePage, GameRow } from "database.slint";
 import { ExportDialog, LineBar, PlayOutBar, PlayOutInfo } from "lines.slint";
 import { EvalGraph, ExplanationPanel, GraphMark, ReviewCard, ReviewMarks, ReviewRow } from "review.slint";
+import { Progress, ProgressMonth, ProgressPair, ProgressTick, ProgressTile } from "progress.slint";
 import { ReportCount, ReportEntry, Reports, ReportsPage, ReportTable, StyleRow } from "report.slint";
 import { AnalysisLine, EngineCard, FinishHeading, GameInfo, MoveRow, MoveToken, NavButton, PlayerBar, PlayerInfo } from "game.slint";
 import { OpeningGame, OpeningRow, Openings, OpeningsPage, PathMove, People } from "openings.slint";
@@ -14,7 +15,7 @@ import { AboutWindow, LicenseRow } from "about.slint";
 import { AccountRow, SettingsPage } from "settings.slint";
 import { Card, Chip, Theme } from "widgets.slint";
 
-export { AboutWindow, AccountRow, AnalysisLine, BoardArrow, BoardColors, BoardPalette, GameInfo, GameRow, GraphMark, LicenseRow, MoveToken, OpeningGame, OpeningRow, Openings, PathMove, People, PieceSprite, PlayerInfo, PlayOutInfo, PreviewData, ReportCount, ReportEntry, Reports, ReportTable, ReviewRow, SquareData, StyleRow }
+export { AboutWindow, AccountRow, AnalysisLine, BoardArrow, BoardColors, BoardPalette, GameInfo, GameRow, GraphMark, LicenseRow, MoveToken, OpeningGame, OpeningRow, Openings, PathMove, People, PieceSprite, PlayerInfo, PlayOutInfo, PreviewData, Progress, ProgressMonth, ProgressPair, ProgressTick, ProgressTile, ReportCount, ReportEntry, Reports, ReportTable, ReviewRow, SquareData, StyleRow }
 
 // One row of the move list: either tokens or a comment.
 export struct MoveLine {

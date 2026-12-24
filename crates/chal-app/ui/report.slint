@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Reports page: where a player's errors happen, with each one on a
-// small board, and how they play. Layout and bindings only; Rust counts and
+// small board, how they play, and whether they are getting better. Layout and bindings only; Rust counts and
 // fills `Reports`.
 
 import { ComboBox, ListView, ScrollView } from "std-widgets.slint";
 import { People } from "openings.slint";
 import { PreviewData, PreviewPanel } from "preview.slint";
+import { Progress, ProgressView } from "progress.slint";
 import { ReviewMarks } from "review.slint";
 import { Card, EmptyPage, PanelButton, Segments, Theme } from "widgets.slint";
 
@@ -42,7 +43,7 @@ export struct StyleRow {
 }
 
 export global Reports {
-    // 0 errors, 1 style.
+    // 0 errors, 1 style, 2 progress.
     in-out property <int> mode;
     // An index of the choices in "Games".
     in-out property <int> amount;
@@ -182,6 +183,8 @@ component EntryLine inherits Rectangle {
 export component ReportsPage inherits Rectangle {
     // Gives the arrow keys back to the page after a click.
     callback used();
+    // Progress has the most to choose: without room, its labels go.
+    property <bool> narrow: Reports.mode == 2 && root.width < 1080px;
     // Keeps row `index` of the errors in view.
     public function show-row(index: int) {
         if (index >= 0) {
@@ -197,7 +200,7 @@ export component ReportsPage inherits Rectangle {
             height: 34px;
             spacing: 12px;
             Segments {
-                labels: ["Errors", "Style"];
+                labels: ["Errors", "Style", "Progress"];
                 current <=> Reports.mode;
                 chosen => {
                     Reports.mode-changed();
@@ -212,7 +215,7 @@ export component ReportsPage inherits Rectangle {
             }
             ComboBox {
                 y: 1px;
-                width: 220px;
+                width: root.narrow ? 180px : 220px;
                 height: 32px;
                 model: People.names;
                 current-index <=> People.current;
@@ -221,13 +224,49 @@ export component ReportsPage inherits Rectangle {
                     root.used();
                 }
             }
-            Text {
+            if Reports.mode == 2 && Reports.nothing-title == "": HorizontalLayout {
+                horizontal-stretch: 0;
+                alignment: start;
+                spacing: 12px;
+                if !root.narrow: Text {
+                    text: "Speed";
+                    color: Theme.muted;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+                ComboBox {
+                    y: 1px;
+                    width: 136px;
+                    height: 32px;
+                    model: Progress.speeds;
+                    current-index <=> Progress.speed;
+                    selected => {
+                        Progress.chosen();
+                        root.used();
+                    }
+                }
+                if !root.narrow: Text {
+                    text: "Compare the last";
+                    color: Theme.muted;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+                Segments {
+                    labels: ["Month", "3 months", "6 months"];
+                    current <=> Progress.span;
+                    chosen => {
+                        Progress.chosen();
+                        root.used();
+                    }
+                }
+            }
+            if Reports.mode != 2: Text {
                 text: "Games";
                 color: Theme.muted;
                 font-size: 13px;
                 vertical-alignment: center;
             }
-            ComboBox {
+            if Reports.mode != 2: ComboBox {
                 y: 1px;
                 width: 116px;
                 height: 32px;
@@ -342,6 +381,12 @@ export component ReportsPage inherits Rectangle {
                         }
                     }
                 }
+            }
+
+            if Reports.nothing-title == "" && Reports.mode == 2 && Progress.tiles.length > 0: ProgressView {
+                width: 100%;
+                height: 100%;
+                used => { root.used(); }
             }
 
             if Reports.nothing-title == "" && Reports.mode == 1: cards := ScrollView {

@@ -32,6 +32,8 @@ browser engine inside.
   copy your own games from Lichess and Chess.com with one click.
 - **See your patterns.** Reports list your recurring errors, blunders first,
   and describe your playing style, for you or any other player.
+- **See if you are getting better.** Progress compares your last months with the
+  months before, and tells a real change from luck.
 - **Analyse live.** An eval bar, the engine's best lines and arrows on the
   board follow every position you look at.
 

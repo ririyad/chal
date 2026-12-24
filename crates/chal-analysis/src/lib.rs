@@ -8,6 +8,7 @@ mod export;
 mod facts;
 mod mistakes;
 mod playout;
+mod progress;
 mod queue;
 mod report;
 mod review;
@@ -24,6 +25,10 @@ pub use facts::{Castle, MoveFacts, move_facts};
 pub use mistakes::{MistakeFacts, mistake_facts};
 pub use playout::{
     Choice, Chooser, PLAYOUT_MOVES, PlayoutEnd, PlayoutError, PlayoutMove, play_out,
+};
+pub use progress::{
+    CHART_MONTHS, ErrorKind, Estimate, MIN_GAMES, Measure, MeasureReport, Month, NowAndBefore,
+    Period, ProgressGames, ProgressReport, Verdict, progress_games,
 };
 pub use queue::{GameInHand, QueueError, QueueProgress, queue_engine, review_queue};
 pub use report::{ClockBand, Counts, DEFAULT_GAMES, ErrorEntry, ErrorReport, Phase, error_report};

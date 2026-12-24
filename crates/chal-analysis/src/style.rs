@@ -81,7 +81,7 @@ pub fn style_profile(
     Ok(Some(stats))
 }
 
-fn side_of(game: &GameListing, filter: &GameFilter) -> Option<Color> {
+pub(crate) fn side_of(game: &GameListing, filter: &GameFilter) -> Option<Color> {
     [(Color::White, &game.white), (Color::Black, &game.black)]
         .into_iter()
         .find(|&(c, name)| filter.is_player(name) && filter.colour.is_none_or(|wanted| wanted == c))

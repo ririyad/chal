@@ -25,7 +25,7 @@ pub use chal_pgn::GameError;
 pub use edits::BoardGame;
 pub use import::{INDEXED_PLIES, ImportProgress, ImportReport, content_hash};
 pub use opening::MoveStats;
-pub use query::{GameFilter, GameListing, GameResult, SortBy, SortColumn, Speed};
+pub use query::{GameFilter, GameListing, GameResult, GameSite, SortBy, SortColumn, Speed};
 pub use remove::Removed;
 pub use review_queue::{QueueState, QueuedGame, ReviewQueue};
 pub use sync::{SyncPoint, SyncReport};

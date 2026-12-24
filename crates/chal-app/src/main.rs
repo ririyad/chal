@@ -26,6 +26,7 @@ mod pieces;
 mod play_out;
 mod players;
 mod preview;
+mod progress;
 mod remove_games;
 mod reports;
 mod review;
@@ -221,6 +222,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     openings::connect(&window);
     reports::connect(&window);
+    progress::connect(&window);
     review_many::connect(&window);
     let weak = window.as_weak();
     window.global::<People>().on_chosen(move || {

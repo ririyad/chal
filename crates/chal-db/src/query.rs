@@ -59,6 +59,35 @@ impl Speed {
     }
 }
 
+/// A chess site with its own ratings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GameSite {
+    Lichess,
+    ChessCom,
+}
+
+impl GameSite {
+    /// From a game's `source`, or for an imported PGN from its Site tag:
+    /// Lichess writes the game's address there, Chess.com its own name.
+    fn of(source: &str, site: &str) -> Option<GameSite> {
+        let site = site.to_lowercase();
+        if source == "lichess" || site.contains("lichess.org") {
+            Some(GameSite::Lichess)
+        } else if source == "chesscom" || site.contains("chess.com") {
+            Some(GameSite::ChessCom)
+        } else {
+            None
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            GameSite::Lichess => "Lichess",
+            GameSite::ChessCom => "Chess.com",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GameResult {
     WhiteWins,
@@ -196,6 +225,8 @@ pub struct GameListing {
     pub reviewed: bool,
     /// Whether the game is in the review queue.
     pub queued: Option<QueueState>,
+    /// Where the game was played online, if it was.
+    pub played_on: Option<GameSite>,
 }
 
 impl GameListing {
@@ -220,6 +251,7 @@ impl GameListing {
                     QueueState::Waiting
                 }
             }),
+            played_on: GameSite::of(&row.get::<_, String>(13)?, &row.get::<_, String>(14)?),
         })
     }
 }
@@ -243,7 +275,8 @@ impl Database {
             "SELECT id, white, black, white_elo, black_elo, result, date, event, eco,
                     time_control, ply_count,
                     EXISTS (SELECT 1 FROM analyses WHERE analyses.game_id = games.id),
-                    (SELECT problem IS NOT NULL FROM review_queue WHERE game_id = games.id)
+                    (SELECT problem IS NOT NULL FROM review_queue WHERE game_id = games.id),
+                    source, site
              FROM games{clause} ORDER BY {} LIMIT {}",
             sort.order(),
             i64::try_from(limit).unwrap_or(i64::MAX),
@@ -400,6 +433,19 @@ mod tests {
             "[White \"{white}\"]\n[Black \"{black}\"]\n[Result \"{result}\"]\n[Date \"{date}\"]\n\
              [ECO \"{eco}\"]\n[TimeControl \"{tc}\"]\n[WhiteElo \"1500\"]\n\n1. e4 {result}\n\n"
         )
+    }
+
+    #[test]
+    fn knows_the_site_a_game_was_played_on() {
+        let of = GameSite::of;
+        assert_eq!(of("lichess", ""), Some(GameSite::Lichess));
+        assert_eq!(
+            of("pgn", "https://lichess.org/abcd1234"),
+            Some(GameSite::Lichess)
+        );
+        assert_eq!(of("chesscom", "Chess.com"), Some(GameSite::ChessCom));
+        assert_eq!(of("pgn", "Chess.com"), Some(GameSite::ChessCom));
+        assert_eq!(of("pgn", "Paris FRA"), None);
     }
 
     fn database() -> Database {

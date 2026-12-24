@@ -332,12 +332,12 @@ Show the owner a prototype before building a new screen; M9 and M10 have one.
   when the user presses "Go on".
 
 **M9: Progress over time**
-- [ ] 9.1 Measures by month and period in `chal-analysis`, with tests.
-- [ ] 9.2 "Better", "Worse", "No clear change" and "Too few games", by the
+- [x] 9.1 Measures by month and period in `chal-analysis`, with tests.
+- [x] 9.2 "Better", "Worse", "No clear change" and "Too few games", by the
   rules under Reports.
-- [ ] 9.3 "Progress" beside Errors and Style on the Reports page: speed and
+- [x] 9.3 "Progress" beside Errors and Style on the Reports page: speed and
   period switches, the four measures and the summary sentence.
-- [ ] 9.4 Chart by month, accuracy by phase and errors by tag.
+- [x] 9.4 Chart by month, accuracy by phase and errors by tag.
 
 **M10: Play it out**
 - [x] 10.1 `chal-engine`: search from a start position plus moves.
@@ -733,3 +733,14 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   engines, and they share the hash size. The engines rest (`PAUSED`) while
   the Game page analyses, reviews or plays out a game. The small board now
   needs a window 1140 wide: from 940 it cut off names and the marks.
+- 2026-12-24: M9 done, Progress over time (owner's go-ahead, from the prototype
+  he saw). `chal-analysis::progress_games` reads one player's games once (816
+  games took 0.35 s), and `ProgressGames::report` compares periods without the
+  database. Periods are calendar months and end with the month of the newest
+  game of that speed, not today, so older collections work too. A player with
+  games on both sites gets a rating tile for each (`GameListing::played_on`).
+  Blunder-free games use Agresti and Coull's error, so 20 alike games do not
+  count as certain. A phase is called the weakest only when it is 2 points
+  below the next. Months with fewer than 5 games show no range. The page is
+  `progress.slint` with `progress.rs`; Reports now counts only the report on
+  show, and the others when they are chosen.
