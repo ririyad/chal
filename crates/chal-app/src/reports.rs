@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Reports page. The error report counts the errors in a player's last
 //! reviewed games in My games and lists each one, with the chosen one on a
-//! small board; the style profile describes how they play.
+//! small board; the style profile describes how they play. Progress is in
+//! `progress.rs`.
 
 use std::cell::{Cell, RefCell};
 
@@ -19,6 +20,9 @@ use crate::preview::{Loaded, Preview};
 use crate::ui::{
     MainWindow, PreviewData, ReportCount, ReportEntry, ReportTable, Reports, StyleRow,
 };
+
+/// The index of Progress among the page's reports.
+const PROGRESS: i32 = 2;
 
 pub const PAGE: &str = "reports";
 /// The database the reports read: the user's own games.
@@ -55,7 +59,11 @@ pub fn connect(window: &MainWindow) {
     let weak = window.as_weak();
     page.on_mode_changed(move || {
         if let Some(window) = weak.upgrade() {
-            show(&window);
+            if is_counted(&window) {
+                show(&window);
+            } else {
+                refresh(&window);
+            }
         }
     });
     let weak = window.as_weak();
@@ -80,7 +88,7 @@ pub fn opened(window: &MainWindow) {
 /// Counts again after games were removed. Until then the page's entries
 /// open nothing, because their games may be gone.
 pub fn games_removed(window: &MainWindow) {
-    COUNTED.with(|counted| counted.borrow_mut().take());
+    forget();
     if window.get_page() == PAGE {
         refresh(window);
     }
@@ -93,13 +101,33 @@ pub fn games_reviewed(window: &MainWindow) {
     }
 }
 
-/// Counts on a worker thread.
+fn is_counted(window: &MainWindow) -> bool {
+    if window.global::<Reports>().get_mode() == PROGRESS {
+        crate::progress::is_read()
+    } else {
+        COUNTED.with(|counted| counted.borrow().is_some())
+    }
+}
+
+fn forget() {
+    next(&COUNT);
+    COUNTED.with(|counted| counted.borrow_mut().take());
+    crate::progress::forget();
+}
+
+/// Counts on a worker thread what the page shows; the other reports are
+/// counted again when they are chosen.
 pub fn refresh(window: &MainWindow) {
     let page = window.global::<Reports>();
     let Some(path) = crate::databases::path_of(DATABASE) else {
         page.set_nothing_title(format!("{DATABASE} is not open").into());
         return;
     };
+    forget();
+    if page.get_mode() == PROGRESS {
+        crate::progress::refresh(window, DATABASE);
+        return;
+    }
     let person = people::current();
     let filter = GameFilter {
         names: person.names.clone(),
@@ -158,8 +186,16 @@ fn worst_first(entries: &mut [ErrorEntry]) {
     });
 }
 
-fn show(window: &MainWindow) {
+/// Shows the chosen report from what was counted.
+pub fn show(window: &MainWindow) {
     let page = window.global::<Reports>();
+    if page.get_mode() == PROGRESS {
+        if crate::progress::is_read() {
+            page.set_summary("".into());
+            show_nothing(&page, crate::progress::show(window));
+        }
+        return;
+    }
     COUNTED.with(|counted| {
         let counted = counted.borrow();
         let Some(counted) = counted.as_ref() else {
@@ -175,28 +211,32 @@ fn show(window: &MainWindow) {
             page.set_style_rows(style.map(style_rows).unwrap_or_default());
             no_style(style, &counted.person)
         };
-        let nothing = nothing.unwrap_or_default();
-        if !nothing.title.is_empty() {
+        if nothing.is_some() {
             page.set_summary("".into());
         }
-        page.set_nothing_title(nothing.title.into());
-        page.set_nothing_text(nothing.text.into());
-        page.set_nothing_action(nothing.action.into());
+        show_nothing(&page, nothing);
     });
     if page.get_mode() == 0 {
         select(window, 0);
     }
 }
 
-/// What the page says when it has nothing to show, and what its button does.
-#[derive(Debug, Default, PartialEq)]
-struct Nothing {
-    title: String,
-    text: String,
-    action: &'static str,
+fn show_nothing(page: &Reports<'_>, nothing: Option<Nothing>) {
+    let nothing = nothing.unwrap_or_default();
+    page.set_nothing_title(nothing.title.into());
+    page.set_nothing_text(nothing.text.into());
+    page.set_nothing_action(nothing.action.into());
 }
 
-const OPEN_DATABASE: &str = "Open the Database";
+/// What the page says when it has nothing to show, and what its button does.
+#[derive(Debug, Default, PartialEq)]
+pub struct Nothing {
+    pub title: String,
+    pub text: String,
+    pub action: &'static str,
+}
+
+pub const OPEN_DATABASE: &str = "Open the Database";
 
 fn no_errors(report: &ErrorReport, person: &Person) -> Option<Nothing> {
     if report.games > 0 && !report.entries.is_empty() {

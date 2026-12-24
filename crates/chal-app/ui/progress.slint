@@ -1,0 +1,520 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// "Progress" on the Reports page: a player's last months against the months
+// before. Layout and bindings only; Rust counts and fills `Progress`.
+
+import { Card, PanelButton, Theme } from "widgets.slint";
+
+// One measure, now and before.
+export struct ProgressTile {
+    name: string,
+    value: string,
+    // "better", "worse" or empty.
+    class: string,
+    verdict: string,
+    before: string,
+}
+
+// One month of the chart. Heights go from 0 at the top to 1.
+export struct ProgressMonth {
+    label: string,
+    // "Dec 2026".
+    name: string,
+    // Empty without games.
+    value: string,
+    y: float,
+    range: string,
+    games: string,
+}
+
+export struct ProgressTick {
+    label: string,
+    y: float,
+}
+
+// A number now and before, as fractions of the row's width; below 0 when
+// there is none.
+export struct ProgressPair {
+    label: string,
+    before: string,
+    now: string,
+    before-at: float,
+    now-at: float,
+}
+
+export global Progress {
+    in property <[string]> speeds;
+    in-out property <int> speed;
+    // An index of 1, 3 and 6 months.
+    in-out property <int> span: 1;
+    in property <string> headline;
+    in property <string> detail;
+    in property <[ProgressTile]> tiles;
+    in-out property <int> tile;
+    in property <string> chart-title;
+    in property <string> chart-note;
+    in property <[ProgressMonth]> months;
+    in property <[ProgressTick]> ticks;
+    // How many of the chart's last months are "now"; as many before it are
+    // "before".
+    in property <int> period: 3;
+    in property <string> now-name;
+    in property <string> before-name;
+    in property <[ProgressPair]> phases;
+    in property <[ProgressPair]> kinds;
+    in-out property <bool> table;
+    // Another speed, period or measure was chosen.
+    callback chosen();
+    // Path commands for the chart at this size. `version` changes with the
+    // chart, so that the paths are drawn again.
+    in property <int> version;
+    pure callback line-path(length, length, int) -> string;
+    pure callback band-path(length, length, int) -> string;
+
+    out property <color> now-colour: #78a6d6;
+    out property <color> before-colour: #8d949c;
+}
+
+component Tile inherits Card {
+    in property <ProgressTile> tile;
+    in property <bool> chosen;
+    callback clicked();
+    horizontal-stretch: 1;
+    min-width: 120px;
+    preferred-width: 120px;
+    background: area.has-hover && !root.chosen ? Theme.row-hover : Theme.card;
+    border-width: root.chosen ? 2px : 1px;
+    border-color: root.chosen ? Progress.now-colour : Theme.line;
+    accessible-role: button;
+    accessible-label: root.tile.name + ": " + root.tile.value + ", " + root.tile.verdict + root.tile.before;
+    accessible-action-default => { root.clicked(); }
+    area := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    VerticalLayout {
+        padding: 10px;
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 1px;
+        Text {
+            text: root.tile.name;
+            color: Theme.muted;
+            font-size: 13px;
+            overflow: elide;
+        }
+        Text {
+            text: root.tile.value;
+            color: Theme.ink;
+            font-size: 26px;
+            font-weight: 700;
+        }
+        HorizontalLayout {
+            Text {
+                horizontal-stretch: 0;
+                text: root.tile.verdict;
+                color: root.tile.class == "better" ? Theme.good : root.tile.class == "worse" ? #f08a80 : Theme.ink;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.tile.before;
+                color: Theme.muted;
+                font-size: 12px;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+component Chart inherits Rectangle {
+    // The month under the pointer, or -1.
+    property <int> hovered: area.has-hover && Progress.months.length > 0
+        ? clamp(floor((area.mouse-x - plot.x) / plot.column), 0, Progress.months.length - 1) : -1;
+    property <ProgressMonth> shown: Progress.months[root.hovered];
+
+    plot := Rectangle {
+        property <length> column: self.width / max(1, Progress.months.length);
+        x: 44px;
+        y: 22px;
+        width: parent.width - self.x;
+        height: parent.height - self.y - 24px;
+
+        for zone in [
+            { name: "Before", back: 2, fill: #282c31 },
+            { name: "Now", back: 1, fill: #2a3542 },
+        ]: Rectangle {
+            x: (Progress.months.length - zone.back * Progress.period) * plot.column + 1px;
+            y: -22px;
+            width: Progress.period * plot.column - 2px;
+            height: plot.height + 22px;
+            background: zone.fill;
+            Text {
+                y: 3px;
+                text: zone.name;
+                color: Theme.muted;
+                font-size: 12px;
+            }
+        }
+        for tick in Progress.ticks: Rectangle {
+            y: tick.y * parent.height;
+            height: 1px;
+            background: #41474e;
+            Text {
+                x: -44px;
+                y: -8px;
+                width: 36px;
+                text: tick.label;
+                color: Theme.muted;
+                font-size: 12px;
+                horizontal-alignment: right;
+            }
+        }
+        // The viewboxes are as large as the plot, so nothing is scaled.
+        Path {
+            viewbox-width: self.width / 1px;
+            viewbox-height: self.height / 1px;
+            commands: Progress.band-path(self.width, self.height, Progress.version);
+            fill: Progress.now-colour.with-alpha(0.17);
+        }
+        if root.hovered >= 0: Rectangle {
+            x: (root.hovered + 0.5) * plot.column;
+            width: 1px;
+            background: Theme.muted;
+        }
+        Path {
+            viewbox-width: self.width / 1px;
+            viewbox-height: self.height / 1px;
+            commands: Progress.line-path(self.width, self.height, Progress.version);
+            stroke: Progress.now-colour;
+            stroke-width: 2px;
+        }
+        for month[index] in Progress.months: Rectangle {
+            x: index * plot.column;
+            width: plot.column;
+            if month.value != "": Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: month.y * plot.height - self.height / 2;
+                width: 11px;
+                height: 11px;
+                border-radius: 5.5px;
+                background: Progress.now-colour;
+                border-width: 1.5px;
+                border-color: Theme.card;
+            }
+            Text {
+                y: plot.height + 6px;
+                text: month.label;
+                color: root.hovered == index ? Theme.ink : Theme.muted;
+                font-size: 12px;
+            }
+        }
+    }
+    area := TouchArea { }
+    if root.hovered >= 0: Rectangle {
+        property <length> line: plot.x + (root.hovered + 0.5) * plot.column;
+        x: self.line + self.width + 12px > root.width ? self.line - self.width - 10px : self.line + 11px;
+        y: 26px;
+        width: tip.preferred-width;
+        height: tip.preferred-height;
+        background: #101214;
+        border-radius: 7px;
+        border-width: 1px;
+        border-color: Theme.edge;
+        tip := VerticalLayout {
+            padding: 8px;
+            padding-left: 11px;
+            padding-right: 11px;
+            spacing: 1px;
+            Text {
+                text: root.shown.value == "" ? "–" : root.shown.value;
+                color: Theme.ink;
+                font-size: 16px;
+                font-weight: 700;
+            }
+            for line in [root.shown.name, root.shown.games, root.shown.range]: Text {
+                text: line;
+                height: line == "" ? 0px : self.preferred-height;
+                color: Theme.soft;
+                font-size: 12px;
+            }
+        }
+    }
+}
+
+component MonthLine inherits Rectangle {
+    in property <[string]> cells;
+    in property <bool> heading;
+    vertical-stretch: 1;
+    min-height: 16px;
+    HorizontalLayout {
+        x: 0;
+        for cell in root.cells: Text {
+            width: root.width / max(1, root.cells.length);
+            text: cell;
+            color: root.heading ? Theme.muted : Theme.ink;
+            font-size: 13px;
+            font-weight: root.heading ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+}
+
+component Title inherits Text {
+    vertical-stretch: 0;
+    color: Theme.ink;
+    font-size: 14px;
+    font-weight: 600;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Key inherits HorizontalLayout {
+    in property <string> text;
+    in property <color> colour;
+    spacing: 6px;
+    Rectangle {
+        width: 10px;
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            height: 10px;
+            border-radius: 5px;
+            background: root.colour;
+        }
+    }
+    Text {
+        text: root.text;
+        color: Theme.muted;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+}
+
+component PhaseRow inherits HorizontalLayout {
+    in property <ProgressPair> pair;
+    min-height: 24px;
+    max-height: 42px;
+    vertical-stretch: 1;
+    spacing: 8px;
+    Text {
+        width: 84px;
+        text: root.pair.label;
+        color: Theme.ink;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+    track := Rectangle {
+        horizontal-stretch: 1;
+        Rectangle {
+            height: 1px;
+            background: #565d65;
+        }
+        for dot in [
+            { at: root.pair.before-at, fill: Progress.before-colour },
+            { at: root.pair.now-at, fill: Progress.now-colour },
+        ]: Rectangle {
+            visible: dot.at >= 0;
+            x: dot.at * (track.width - self.width);
+            width: 14px;
+            height: 14px;
+            border-radius: 7px;
+            background: dot.fill;
+            border-width: 1.5px;
+            border-color: Theme.card;
+        }
+    }
+    HorizontalLayout {
+        width: 92px;
+        spacing: 4px;
+        alignment: end;
+        Text {
+            text: root.pair.before + " →";
+            color: Theme.muted;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.pair.now;
+            color: Theme.ink;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component KindRow inherits HorizontalLayout {
+    in property <ProgressPair> pair;
+    min-height: 24px;
+    max-height: 42px;
+    vertical-stretch: 1;
+    spacing: 8px;
+    Text {
+        width: 154px;
+        text: root.pair.label;
+        color: Theme.ink;
+        font-size: 13px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    bars := Rectangle {
+        horizontal-stretch: 1;
+        for bar[index] in [
+            { at: root.pair.before-at, fill: Progress.before-colour },
+            { at: root.pair.now-at, fill: Progress.now-colour },
+        ]: Rectangle {
+            x: 0;
+            y: parent.height / 2 - 8px + index * 9px;
+            width: max(0, bar.at) * bars.width;
+            height: 7px;
+            border-top-right-radius: 3px;
+            border-bottom-right-radius: 3px;
+            background: bar.fill;
+        }
+    }
+    HorizontalLayout {
+        width: 62px;
+        spacing: 4px;
+        alignment: end;
+        Text {
+            text: root.pair.before + " →";
+            color: Theme.muted;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.pair.now;
+            color: Theme.ink;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component ProgressView inherits Rectangle {
+    // Gives the arrow keys back to the page after a click.
+    callback used();
+    VerticalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            spacing: 3px;
+            Text {
+                text: Progress.headline;
+                color: Theme.ink;
+                font-size: 21px;
+                font-weight: 700;
+                overflow: elide;
+            }
+            Text {
+                text: Progress.detail;
+                color: Theme.muted;
+                font-size: 13px;
+                overflow: elide;
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            for tile[index] in Progress.tiles: Tile {
+                tile: tile;
+                chosen: Progress.tile == index;
+                clicked => {
+                    Progress.tile = index;
+                    Progress.chosen();
+                    root.used();
+                }
+            }
+        }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 12px;
+            Card {
+                horizontal-stretch: 1;
+                VerticalLayout {
+                    padding: 12px;
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Title { text: Progress.chart-title; }
+                            if !Progress.table: Text {
+                                text: Progress.chart-note;
+                                color: Theme.muted;
+                                font-size: 12px;
+                                overflow: elide;
+                            }
+                        }
+                        PanelButton {
+                            text: Progress.table ? "Show chart" : "Show table";
+                            clicked => {
+                                Progress.table = !Progress.table;
+                                root.used();
+                            }
+                        }
+                    }
+                    if !Progress.table: Chart {
+                        vertical-stretch: 1;
+                        min-height: 150px;
+                    }
+                    if Progress.table: VerticalLayout {
+                        vertical-stretch: 1;
+                        MonthLine {
+                            heading: true;
+                            cells: ["Month", "Value", "Likely range", "Games"];
+                        }
+                        for month in Progress.months: MonthLine {
+                            cells: [month.name, month.value == "" ? "–" : month.value, month.range == "" ? "–" : month.range, month.games];
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                width: 372px;
+                spacing: 12px;
+                Card {
+                    vertical-stretch: 3;
+                    VerticalLayout {
+                        padding: 12px;
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 4px;
+                        Title { text: "Accuracy by phase"; }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 14px;
+                            Key {
+                                text: Progress.before-name;
+                                colour: Progress.before-colour;
+                            }
+                            Key {
+                                text: Progress.now-name;
+                                colour: Progress.now-colour;
+                            }
+                        }
+                        for row in Progress.phases: PhaseRow { pair: row; }
+                    }
+                }
+                Card {
+                    vertical-stretch: 4;
+                    VerticalLayout {
+                        padding: 12px;
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 4px;
+                        Title { text: "What goes wrong, per 100 moves"; }
+                        for row in Progress.kinds: KindRow { pair: row; }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -38,6 +38,12 @@ impl Person {
         }
     }
 
+    /// The player's name, unless they are the user (or everyone).
+    pub fn other(&self) -> Option<&str> {
+        let name = self.names.first().filter(|_| !self.own)?;
+        Some(name)
+    }
+
     pub fn is_everyone(&self) -> bool {
         self.names.is_empty()
     }
