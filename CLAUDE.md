@@ -688,3 +688,4 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   it. Neither goes online: the next "Sync now" downloads the games. A sync
   that adds nothing says how many games it left out, and one started while
   Masters or a file is listed switches the list to My games.
+- 2026-12-24: Version 2.1.1 (owner's request): 2.1.0 plus the fix above.
