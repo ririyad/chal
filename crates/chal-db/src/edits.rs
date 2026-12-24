@@ -44,12 +44,12 @@ impl Database {
     /// imported stays in `pgn`. Waits at most `wait` for a running import,
     /// so that the UI thread can call this.
     pub fn save_edits(&self, id: i64, pgn: &str, wait: Duration) -> Result<()> {
-        self.conn.busy_timeout(wait)?;
+        self.set_busy_wait(wait)?;
         let saved = self.conn.execute(
             "UPDATE games SET edited_pgn = ?2 WHERE id = ?1",
             params![id, pgn],
         );
-        self.conn.busy_timeout(USUAL_WAIT)?;
+        self.set_busy_wait(USUAL_WAIT)?;
         saved?;
         Ok(())
     }

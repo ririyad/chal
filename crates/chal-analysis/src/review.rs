@@ -22,9 +22,18 @@ pub struct Evaluation {
 /// in tests.
 pub trait Evaluator {
     fn evaluate(&mut self, fen: &str, limit: Limit) -> Result<Evaluation, EngineError>;
+
+    /// Called before each game when one evaluator reviews several.
+    fn new_game(&mut self) -> Result<(), EngineError> {
+        Ok(())
+    }
 }
 
 impl Evaluator for Engine {
+    fn new_game(&mut self) -> Result<(), EngineError> {
+        Engine::new_game(self)
+    }
+
     fn evaluate(&mut self, fen: &str, limit: Limit) -> Result<Evaluation, EngineError> {
         let mut evaluation = Evaluation::default();
         let best = self.analyse(fen, limit, |info| {
