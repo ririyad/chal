@@ -3,6 +3,7 @@
 // accounts to sync and About, in two columns. Layout and bindings only.
 
 import { ComboBox, LineEdit, ScrollView, SpinBox } from "std-widgets.slint";
+import { BoardPalette, PieceImage } from "board.slint";
 import { Card, PanelButton, Switch, Theme } from "widgets.slint";
 
 // A site to sync from, with the username if the user added one.
@@ -67,6 +68,55 @@ component Field inherits HorizontalLayout {
             height: 32px;
             @children
         }
+    }
+}
+
+// A board colour to choose: four squares with two knights, and its name.
+component Swatch inherits Rectangle {
+    in property <BoardPalette> palette;
+    in property <bool> chosen;
+    callback picked();
+    property <length> square: (self.width - 14px) / 2;
+    height: root.square * 2 + 30px;
+    border-radius: 8px;
+    border-width: 2px;
+    border-color: root.chosen ? #8fc0f5 : transparent;
+    background: root.chosen || area.has-hover ? Theme.raised : transparent;
+    accessible-role: radio-button;
+    accessible-label: "Board colour " + root.palette.name;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.picked(); }
+    Rectangle {
+        x: 7px;
+        y: 7px;
+        width: root.square * 2;
+        height: root.square * 2;
+        border-radius: 4px;
+        clip: true;
+        for index in 4: Rectangle {
+            x: mod(index, 2) * root.square;
+            y: floor(index / 2) * root.square;
+            width: root.square;
+            height: root.square;
+            background: index == 0 || index == 3 ? root.palette.light : root.palette.dark;
+            if mod(index, 2) == 0: PieceImage {
+                width: 100%;
+                height: 100%;
+                code: index == 0 ? "bN" : "wN";
+            }
+        }
+    }
+    Text {
+        y: root.square * 2 + 9px;
+        text: root.palette.name;
+        color: root.chosen ? Theme.ink : Theme.soft;
+        font-size: 13px;
+        font-weight: root.chosen ? 700 : 400;
+    }
+    area := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.picked(); }
     }
 }
 
@@ -149,6 +199,8 @@ export component SettingsPage inherits Rectangle {
     in-out property <int> depth;
     in-out property <int> time;
     in-out property <bool> sounds;
+    in property <[BoardPalette]> board-colours;
+    in-out property <int> board-colour;
     // A newer release to offer, such as "sf_20", and what the check found.
     in property <string> stockfish-update;
     in property <string> update-status;
@@ -279,6 +331,23 @@ export component SettingsPage inherits Rectangle {
                 alignment: start;
                 Section {
                     title: "Board";
+                    Text {
+                        text: "Board colour";
+                        color: Theme.ink;
+                        font-size: 14px;
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        for palette[index] in root.board-colours: Swatch {
+                            horizontal-stretch: 1;
+                            palette: palette;
+                            chosen: index == root.board-colour;
+                            picked => {
+                                root.board-colour = index;
+                                root.changed();
+                            }
+                        }
+                    }
                     HorizontalLayout {
                         alignment: start;
                         Switch {
