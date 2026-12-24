@@ -2,18 +2,28 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
-## Unreleased
+## 2.5.0
 
-- **Review many games in one go.** On the Database page, tick some games and press "Review", or press "Review all" for every listed game that has no review yet. Chal works through them in the background, several at a time, and shows the progress and the time left. Each game is saved as it finishes, so Reports soon have plenty to count. Stop whenever you like, or close Chal: "Go on" picks up where it left off. Reviews wait while you use live analysis.
+Chal can now review all your games by itself, tell you whether you are getting better, and show how a resigned game would have ended.
+
+### Review many games in one go
+
+On the Database page, tick some games and press "Review", or press "Review all" for every listed game that has no review yet. Chal works through them in the background, several at a time, and shows the progress and the time left. Each game is saved as it finishes, so Reports soon have plenty to count. Stop whenever you like, or close Chal: "Go on" picks up where it left off. Reviews wait while you use live analysis.
+
+### Progress over time
+
+Reports has a third page that answers "am I getting better?". It compares your last month, 3 months or 6 months with the time before: serious errors per 100 moves, accuracy, blunder-free games and rating, with a chart by month, your accuracy by phase and what goes wrong. It says "Better" or "Worse" only when the change is larger than luck would explain and both periods have at least 20 reviewed games. Each speed is counted on its own, and so is each site's rating.
+
+### Play it out
+
+Masters resign long before the mate. When a game ended that way, press "Play it out" under its moves and Stockfish plays both sides on to the finish, usually within half a minute. Step through the added moves with an explanation for each, or try your own. They are violet, under their own heading, and never become part of the saved game; "Remove" takes them away.
+
+### Also new
+
 - **Choose your board colour.** Settings now offers Blue, Green, Brown, Purple, Grey and Teal. The choice changes every board in Chal at once and is remembered.
-- The game table keeps its columns readable in narrower windows: the small board beside it now appears only where there is room for both.
-- **Progress over time.** Reports has a third page that answers "am I getting better?". It compares your last month, 3 months or 6 months with the time before: serious errors per 100 moves, accuracy, blunder-free games and rating, with a chart by month, your accuracy by phase and what goes wrong. It says "Better" or "Worse" only when the change is larger than luck would explain and both periods have at least 20 reviewed games. Each speed is counted on its own, and so is each site's rating.
-- **Play it out.** Masters resign long before the mate. When a game ended that way, press "Play it out" under its moves and Stockfish plays both sides on to the finish, usually within half a minute. Step through the added moves with an explanation for each, or try your own. They are violet, under their own heading, and never become part of the saved game; "Remove" takes them away.
-
-## 2.1.1
-
 - **Get removed games back.** A sync leaves out games you removed, but Chal did not say so and there was no way back, even after removing the username. Now a sync that finds nothing new says how many games it left out, and Settings has "Bring back" beside your username: press it, then Sync now. Removing the username and adding it again starts afresh too.
 - "Sync now" on the Database page switches to My games, where synced games always go, also when Masters was listed.
+- The game table keeps its columns readable in narrower windows: the small board beside it now appears only where there is room for both.
 
 ## 2.1.0
 

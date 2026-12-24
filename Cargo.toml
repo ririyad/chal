@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "2.1.1"
+version = "2.5.0"
 edition = "2024"
 # The oldest Rust our dependencies build with (shakmaty needs 1.97); an
 # older compiler then says to update instead of failing deep in a crate.
