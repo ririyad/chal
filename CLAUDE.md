@@ -691,7 +691,6 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   it. Neither goes online: the next "Sync now" downloads the games. A sync
   that adds nothing says how many games it left out, and one started while
   Masters or a file is listed switches the list to My games.
-- 2026-12-24: Version 2.1.1 (owner's request): 2.1.0 plus the fix above.
 - 2026-12-24: M8.1 done, not yet reachable from the app.
   `chal-analysis::review_queue` reviews the games in the database's
   `review_queue` table (migration 0006), newest first or in the order given,
@@ -744,3 +743,6 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   below the next. Months with fewer than 5 games show no range. The page is
   `progress.slint` with `progress.rs`; Reports now counts only the report on
   show, and the others when they are chosen.
+- 2026-12-24: Version 2.5.0 (owner's request): 2.1.0 plus the sync fix, board
+  colours, M8, M9 and M10. A 2.1.1 with only the sync fix was prepared but
+  never released; the owner chose one bigger release instead.
