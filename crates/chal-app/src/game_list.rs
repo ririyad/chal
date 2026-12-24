@@ -156,6 +156,7 @@ fn game_row(game: &GameSummary) -> GameRow {
         ply_count: game.ply_count,
         reviewed: false,
         is_new: false,
+        queue: "",
     }
     .row()
 }
@@ -174,6 +175,7 @@ pub(crate) struct RowParts<'a> {
     pub ply_count: usize,
     pub reviewed: bool,
     pub is_new: bool,
+    pub queue: &'a str,
 }
 
 impl RowParts<'_> {
@@ -200,6 +202,7 @@ impl RowParts<'_> {
             reviewed: self.reviewed,
             is_new: self.is_new,
             ticked: false,
+            queue: self.queue.into(),
         }
     }
 }

@@ -25,8 +25,10 @@ export struct GameRow {
     reviewed: bool,
     // Brought by the last sync.
     is-new: bool,
-    // Ticked for exporting or removing.
+    // Ticked for reviewing, exporting or removing.
     ticked: bool,
+    // In the review queue: "waiting", "48%", "failed", or empty.
+    queue: string,
 }
 
 // The table's column widths, shared by its heading and its rows.
@@ -172,9 +174,12 @@ component GameRowView inherits Rectangle {
         }
         Cell {
             width: Table.mark;
-            text: root.game.is-new ? "New" : root.game.reviewed ? "✓" : "";
-            color: root.game.is-new ? #a9d1f7 : Theme.good;
-            font-size: root.game.is-new ? 11px : 13px;
+            property <bool> under-review: root.game.queue != "" && root.game.queue != "waiting" && root.game.queue != "failed";
+            text: self.under-review ? root.game.queue : root.game.queue == "waiting" ? "…" : root.game.queue == "failed" ? "✕"
+                : root.game.is-new ? "New" : root.game.reviewed ? "✓" : "";
+            color: root.game.queue == "waiting" ? Theme.muted : root.game.queue == "failed" ? Theme.warning
+                : self.under-review || root.game.is-new ? #a9d1f7 : Theme.good;
+            font-size: self.under-review || (root.game.is-new && root.game.queue == "") ? 11px : 13px;
             font-weight: 700;
             horizontal-alignment: right;
         }
@@ -262,6 +267,88 @@ component Message inherits Card {
     }
 }
 
+// Reviewing many games: how far it is, or what is left to do.
+component ManyCard inherits Card {
+    in property <string> state;
+    in property <string> text;
+    in property <float> progress;
+    in property <bool> problem;
+    in property <bool> can-retry;
+    in property <bool> in-reports;
+    in property <bool> can-review;
+    callback stop();
+    callback go-on();
+    callback forget();
+    callback retry();
+    callback open-reports();
+    callback dismiss();
+    height: row.preferred-height;
+    row := HorizontalLayout {
+        padding: 8px;
+        padding-left: 12px;
+        spacing: 8px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 6px;
+            Text {
+                text: root.text;
+                color: root.problem ? Theme.warning : Theme.ink;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            if root.state == "running" || root.state == "stopping": ProgressBar {
+                fraction: root.progress;
+            }
+        }
+        if root.state == "running" || root.state == "stopping": VerticalLayout {
+            alignment: center;
+            PanelButton {
+                text: "Stop";
+                enabled: root.state == "running";
+                clicked => { root.stop(); }
+            }
+        }
+        if root.state == "waiting": VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                PanelButton {
+                    text: "Go on";
+                    checked: true;
+                    enabled: root.can-review;
+                    clicked => { root.go-on(); }
+                }
+                PanelButton {
+                    text: "Forget them";
+                    quiet: true;
+                    clicked => { root.forget(); }
+                }
+            }
+        }
+        if root.state == "done": VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                if root.can-retry: PanelButton {
+                    text: "Try again";
+                    enabled: root.can-review;
+                    clicked => { root.retry(); }
+                }
+                if root.in-reports: PanelButton {
+                    text: "Open Reports";
+                    clicked => { root.open-reports(); }
+                }
+                PanelButton {
+                    text: "✕";
+                    quiet: true;
+                    clicked => { root.dismiss(); }
+                }
+            }
+        }
+    }
+}
+
 component FirstStep inherits Card {
     in property <string> title;
     in property <string> text;
@@ -319,6 +406,27 @@ export component DatabasePage inherits Rectangle {
     callback export-ticked();
     callback remove-ticked();
 
+    // How many of the ticked and of the listed games have no review yet
+    // (empty for none), and how long reviewing them can take.
+    in property <int> ticked-to-review;
+    in property <string> ticked-review-time;
+    in property <string> listed-to-review;
+    in property <string> listed-review-time;
+    callback review-ticked();
+    callback review-listed();
+    in property <string> many-state;
+    in property <string> many-text;
+    in property <float> many-progress;
+    in property <bool> many-problem;
+    in property <bool> many-can-retry;
+    in property <bool> many-in-reports;
+    callback many-stop();
+    callback many-go-on();
+    callback many-forget();
+    callback many-retry();
+    callback many-dismiss();
+    callback open-reports();
+
     in-out property <string> text;
     in-out property <string> player;
     in-out property <int> colour;
@@ -365,7 +473,8 @@ export component DatabasePage inherits Rectangle {
     property <bool> busy: root.importing || root.syncing;
     property <int> filters-on: (root.player != "" ? 1 : 0) + (root.eco != "" ? 1 : 0) + (root.date-from != "" ? 1 : 0)
         + (root.date-to != "" ? 1 : 0) + (root.colour != 0 ? 1 : 0) + (root.speed != 0 ? 1 : 0);
-    property <bool> wide: root.width >= 940px;
+    // Room for the small board without cutting off the table's columns.
+    property <bool> wide: root.width >= 1140px;
 
     // Keeps row `index` in view.
     public function show-row(index: int) {
@@ -439,6 +548,21 @@ export component DatabasePage inherits Rectangle {
                 text: root.database-status;
                 problem: true;
                 running: true;
+            }
+            if root.many-state != "": ManyCard {
+                state: root.many-state;
+                text: root.many-text;
+                progress: root.many-progress;
+                problem: root.many-problem;
+                can-retry: root.many-can-retry;
+                in-reports: root.many-in-reports;
+                can-review: root.engine-name != "";
+                stop => { root.many-stop(); }
+                go-on => { root.many-go-on(); }
+                forget => { root.many-forget(); }
+                retry => { root.many-retry(); }
+                open-reports => { root.open-reports(); }
+                dismiss => { root.many-dismiss(); }
             }
             if root.sync-status != "": Message {
                 text: root.sync-status;
@@ -654,7 +778,7 @@ export component DatabasePage inherits Rectangle {
                             HorizontalLayout {
                                 padding: 6px;
                                 padding-left: 12px;
-                                padding-right: root.ticked-games > 0 ? 6px : 12px;
+                                padding-right: root.ticked-games > 0 || (!root.from-file && root.listed-to-review != "") ? 6px : 12px;
                                 spacing: 8px;
                                 Text {
                                     text: root.ticked-games > 0 ? root.ticked-games + " ticked" : root.games-status;
@@ -665,7 +789,31 @@ export component DatabasePage inherits Rectangle {
                                     overflow: elide;
                                     horizontal-stretch: 1;
                                 }
-                                if root.ticked-games == 0: Text {
+                                if root.ticked-games > 0 && root.ticked-to-review > 0: Text {
+                                    text: root.ticked-review-time;
+                                    color: Theme.muted;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                }
+                                if root.ticked-games > 0: PanelButton {
+                                    text: root.ticked-to-review == 0 ? "Review"
+                                        : root.ticked-to-review == 1 ? "Review 1 game" : "Review " + root.ticked-to-review + " games";
+                                    checked: self.enabled;
+                                    enabled: root.ticked-to-review > 0 && root.engine-name != "";
+                                    clicked => { root.review-ticked(); }
+                                }
+                                if root.ticked-games == 0 && !root.from-file && root.listed-to-review != "": Text {
+                                    text: root.listed-review-time;
+                                    color: Theme.muted;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                }
+                                if root.ticked-games == 0 && !root.from-file && root.listed-to-review != "": PanelButton {
+                                    text: root.listed-to-review == "1" ? "Review 1 game" : "Review all " + root.listed-to-review;
+                                    enabled: root.engine-name != "";
+                                    clicked => { root.review-listed(); }
+                                }
+                                if root.ticked-games == 0 && (root.from-file || root.listed-to-review == ""): Text {
                                     text: "↑ ↓ browse · Enter opens";
                                     color: Theme.muted;
                                     font-size: 12px;
@@ -676,7 +824,7 @@ export component DatabasePage inherits Rectangle {
                                     clicked => { root.export-ticked(); }
                                 }
                                 if root.ticked-games > 0: PanelButton {
-                                    text: root.ticked-games == 1 ? "Remove 1 game…" : "Remove " + root.ticked-games + " games…";
+                                    text: "Remove…";
                                     enabled: !root.busy;
                                     danger: true;
                                     clicked => { root.remove-ticked(); }

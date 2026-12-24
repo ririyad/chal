@@ -17,6 +17,14 @@ pub struct QueuedGame {
     pub game_id: i64,
 }
 
+/// A game's state in the review queue.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QueueState {
+    Waiting,
+    /// It could not be reviewed.
+    Failed,
+}
+
 /// What is in the review queue.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ReviewQueue {
@@ -50,22 +58,31 @@ impl Database {
     /// Like [`Database::queue_reviews`], for every game that matches
     /// `filter`, in `sort` order.
     pub fn queue_matching_reviews(&mut self, filter: &GameFilter, sort: SortBy) -> Result<usize> {
-        if filter.reviewed == Some(true) {
+        let Some((clause, values)) = to_review(filter) else {
             return Ok(0);
-        }
-        let filter = GameFilter {
-            reviewed: Some(false),
-            ..filter.clone()
         };
-        let (clause, values) = where_clause(&filter);
-        let select = format!(
-            "SELECT id FROM games{clause} AND ply_count > 0 ORDER BY {}",
-            sort.order()
-        );
+        let select = format!("SELECT id FROM games{clause} ORDER BY {}", sort.order());
         let tx = self.write_transaction()?;
         let added = enqueue(&tx, &select, &values)?;
         tx.commit()?;
         Ok(added)
+    }
+
+    /// How many games [`Database::queue_matching_reviews`] would add, and
+    /// how many positions they have.
+    pub fn count_matching_reviews(&self, filter: &GameFilter) -> Result<(u64, u64)> {
+        let Some((clause, values)) = to_review(filter) else {
+            return Ok((0, 0));
+        };
+        let count = |n: i64| u64::try_from(n).unwrap_or(0);
+        Ok(self.conn.query_row(
+            &format!(
+                "SELECT COUNT(*), COALESCE(SUM(ply_count + 1), 0) FROM games{clause}
+                 AND id NOT IN (SELECT game_id FROM review_queue WHERE problem IS NULL)"
+            ),
+            params_from_iter(values),
+            |row| Ok((count(row.get(0)?), count(row.get(1)?))),
+        )?)
     }
 
     /// Queues the games that could not be reviewed once more.
@@ -157,6 +174,20 @@ impl Database {
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?)
     }
+}
+
+/// The games matching `filter` that can be reviewed and are not yet, as a
+/// `WHERE` clause; `None` if the filter wants only reviewed games.
+fn to_review(filter: &GameFilter) -> Option<(String, Vec<Value>)> {
+    if filter.reviewed == Some(true) {
+        return None;
+    }
+    let filter = GameFilter {
+        reviewed: Some(false),
+        ..filter.clone()
+    };
+    let (clause, values) = where_clause(&filter);
+    Some((format!("{clause} AND ply_count > 0"), values))
 }
 
 /// Queues the games whose ids `select` lists. Those that failed before go to
@@ -252,11 +283,13 @@ mod tests {
         };
         let newest = SortBy::NEWEST;
         assert_eq!(db.queue_matching_reviews(&filter, newest).unwrap(), 0);
+        assert_eq!(db.count_matching_reviews(&filter).unwrap(), (0, 0));
         filter.reviewed = None;
         filter.date_to = "2024.01.02".to_owned();
         assert_eq!(db.queue_matching_reviews(&filter, newest).unwrap(), 2);
         assert_eq!(waiting(&db), [b, a]);
         let all = GameFilter::default();
+        assert_eq!(db.count_matching_reviews(&all).unwrap(), (1, 2));
         assert_eq!(db.queue_matching_reviews(&all, newest).unwrap(), 1);
         assert_eq!(waiting(&db), [b, a, c]);
     }
@@ -310,6 +343,12 @@ mod tests {
         assert_eq!(waiting(&db), [b]);
         let queue = db.review_queue().unwrap();
         assert_eq!((queue.waiting, queue.positions, queue.failed), (1, 4, 1));
+        let (listed, _) = db
+            .find_games(&GameFilter::default(), SortBy::NEWEST, 10)
+            .unwrap();
+        let states: Vec<_> = listed.iter().rev().map(|game| game.queued).collect();
+        let (failed, waits) = (Some(QueueState::Failed), Some(QueueState::Waiting));
+        assert_eq!(states, [failed, waits, None, None]);
         assert_eq!(db.retry_failed_reviews().unwrap(), 1);
         assert_eq!(waiting(&db), [b, a]);
         assert_eq!(db.review_queue().unwrap().failed, 0);

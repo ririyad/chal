@@ -6,7 +6,7 @@ use rusqlite::types::Value;
 use rusqlite::{Row, params_from_iter};
 
 use crate::import::zobrist_key;
-use crate::{Database, Result};
+use crate::{Database, QueueState, Result};
 
 /// How fast a game was played, from its `TimeControl` tag.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -194,6 +194,8 @@ pub struct GameListing {
     pub ply_count: u32,
     /// Whether the game has a saved review.
     pub reviewed: bool,
+    /// Whether the game is in the review queue.
+    pub queued: Option<QueueState>,
 }
 
 impl GameListing {
@@ -211,6 +213,13 @@ impl GameListing {
             time_control: row.get(9)?,
             ply_count: row.get(10)?,
             reviewed: row.get(11)?,
+            queued: row.get::<_, Option<bool>>(12)?.map(|failed| {
+                if failed {
+                    QueueState::Failed
+                } else {
+                    QueueState::Waiting
+                }
+            }),
         })
     }
 }
@@ -233,7 +242,8 @@ impl Database {
         let sql = format!(
             "SELECT id, white, black, white_elo, black_elo, result, date, event, eco,
                     time_control, ply_count,
-                    EXISTS (SELECT 1 FROM analyses WHERE analyses.game_id = games.id)
+                    EXISTS (SELECT 1 FROM analyses WHERE analyses.game_id = games.id),
+                    (SELECT problem IS NOT NULL FROM review_queue WHERE game_id = games.id)
              FROM games{clause} ORDER BY {} LIMIT {}",
             sort.order(),
             i64::try_from(limit).unwrap_or(i64::MAX),

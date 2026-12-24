@@ -46,7 +46,7 @@ thread_local! {
     static OUTCOME: RefCell<Option<Outcome>> = const { RefCell::new(None) };
 }
 
-fn is_running() -> bool {
+pub fn is_running() -> bool {
     RUN.with(|run| run.borrow().is_some())
 }
 
@@ -153,6 +153,8 @@ fn finish(weak: &Weak<MainWindow>, id: u64, result: Result<PlayoutEnd, PlayoutEr
 /// Brings the bar, the list's scrolling and the "Stockfish's move" badge
 /// up to date with the board.
 pub fn show(window: &MainWindow, state: &BoardState) {
+    // Every start and end of a playout comes by here.
+    crate::review_many::game_page_changed(window);
     let running = is_running();
     let outcome = OUTCOME.with(|outcome| outcome.borrow().clone());
     window.set_play_out_info(info(state, running, outcome.as_ref()));

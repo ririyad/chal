@@ -326,10 +326,10 @@ Show the owner a prototype before building a new screen; M9 and M10 have one.
 - [x] 8.1 Review queue: review a list of database games one after another in
   the background, saving each as it finishes; skips games already reviewed,
   can be stopped, and one failed game does not end the run.
-- [ ] 8.2 Database page: "Review" for the ticked games or for every listed game
+- [x] 8.2 Database page: "Review" for the ticked games or for every listed game
   not reviewed yet, with progress, time left and Stop.
-- [ ] 8.3 The queue is remembered, so a run continues after Chal is closed.
-  (8.1 already keeps it in the database; the app has yet to offer going on.)
+- [x] 8.3 The queue is remembered, so a run continues after Chal is closed,
+  when the user presses "Go on".
 
 **M9: Progress over time**
 - [ ] 9.1 Measures by month and period in `chal-analysis`, with tests.
@@ -722,3 +722,14 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   `BoardState::finish`; saving and exporting use `BoardState::kept_game`,
   which leaves them out. On the 50 great games, all 45 that ended without
   mate were mated by the player who won (17 moves in the middle, 79 at most).
+- 2026-12-24: M8.2 and M8.3 done, reviewing many games from the Database page
+  (from a prototype shown to the owner). `chal-app/review_many.rs`: "Review N
+  games" for the ticked games and "Review all N" for the listed ones not
+  reviewed yet, each with the longest it can take; a card above the list with
+  progress, time left and Stop; a mark per row (`GameListing.queued`), and a
+  chip in the top bar on the other pages. More games can be added during a
+  run. After closing Chal, or Stop, the card offers "Go on" and "Forget
+  them"; nothing starts by itself. Threads in Settings is the number of
+  engines, and they share the hash size. The engines rest (`PAUSED`) while
+  the Game page analyses, reviews or plays out a game. The small board now
+  needs a window 1140 wide: from 940 it cut off names and the marks.

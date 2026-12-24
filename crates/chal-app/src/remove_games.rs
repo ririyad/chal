@@ -29,6 +29,12 @@ pub fn listed(window: &MainWindow, name: &str) {
     LISTED.with(|listed| name.clone_into(&mut listed.borrow_mut()));
     ANCHOR.with(|anchor| anchor.set(None));
     window.set_ticked_games(0);
+    crate::review_many::ticks_changed(window);
+}
+
+/// Whether the rows on screen are database `name`'s.
+pub fn shows(window: &MainWindow, name: &str) -> bool {
+    window.get_list_source() == name && LISTED.with(|listed| *listed.borrow() == name)
 }
 
 pub fn untick(window: &MainWindow) {
@@ -94,6 +100,7 @@ fn tick_rows(window: &MainWindow, state: impl Fn(usize, &GameRow) -> bool) {
         }
     }
     window.set_ticked_games(count);
+    crate::review_many::ticks_changed(window);
 }
 
 fn span(a: usize, b: usize) -> (usize, usize) {
@@ -277,6 +284,7 @@ fn finish(window: &MainWindow, name: &str, ids: &[i64]) {
     databases::refresh_status(window);
     crate::db_list::refresh_if_showing(window, name);
     crate::reports::games_removed(window);
+    crate::review_many::show_state(window);
 }
 
 /// The game to highlight once `removed` are gone: `selected` if it stays,
