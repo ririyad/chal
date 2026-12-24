@@ -3,7 +3,7 @@
 //! a game, so a review is done once and reports can read it later.
 
 use chal_core::Eval;
-use rusqlite::{Row, params};
+use rusqlite::{Connection, Row, params};
 
 use crate::{Database, Result};
 
@@ -32,35 +32,12 @@ pub struct StoredAnalysis {
 }
 
 impl Database {
-    /// Replaces the stored review of game `game_id` with `rows`.
+    /// Replaces the stored review of game `game_id` with `rows`. The game
+    /// need not wait in the review queue any longer.
     pub fn save_analyses(&self, game_id: i64, rows: &[StoredAnalysis]) -> Result<()> {
         let tx = self.conn.unchecked_transaction()?;
-        tx.execute("DELETE FROM analyses WHERE game_id = ?1", [game_id])?;
-        {
-            let mut insert = tx.prepare(
-                "INSERT INTO analyses (game_id, ply, engine_id, depth, score_cp, score_mate, \
-                 best_move, pv, classification, explanation, second_cp, second_mate) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
-            )?;
-            for row in rows {
-                let (cp, mate) = split_eval(row.eval);
-                let (second_cp, second_mate) = split_eval(row.second_eval);
-                insert.execute(params![
-                    game_id,
-                    row.ply,
-                    row.engine_id,
-                    row.depth,
-                    cp,
-                    mate,
-                    row.best_line.first(),
-                    row.best_line.join(" "),
-                    row.classification,
-                    row.explanation,
-                    second_cp,
-                    second_mate,
-                ])?;
-            }
-        }
+        tx.execute("DELETE FROM review_queue WHERE game_id = ?1", [game_id])?;
+        replace_analyses(&tx, game_id, rows)?;
         tx.commit()?;
         Ok(())
     }
@@ -84,6 +61,39 @@ impl Database {
             |row| row.get(0),
         )?)
     }
+}
+
+/// Writes `rows` as the review of game `game_id`, inside a transaction.
+pub(crate) fn replace_analyses(
+    conn: &Connection,
+    game_id: i64,
+    rows: &[StoredAnalysis],
+) -> Result<()> {
+    conn.execute("DELETE FROM analyses WHERE game_id = ?1", [game_id])?;
+    let mut insert = conn.prepare(
+        "INSERT INTO analyses (game_id, ply, engine_id, depth, score_cp, score_mate, \
+         best_move, pv, classification, explanation, second_cp, second_mate) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+    )?;
+    for row in rows {
+        let (cp, mate) = split_eval(row.eval);
+        let (second_cp, second_mate) = split_eval(row.second_eval);
+        insert.execute(params![
+            game_id,
+            row.ply,
+            row.engine_id,
+            row.depth,
+            cp,
+            mate,
+            row.best_line.first(),
+            row.best_line.join(" "),
+            row.classification,
+            row.explanation,
+            second_cp,
+            second_mate,
+        ])?;
+    }
+    Ok(())
 }
 
 /// An evaluation as the (centipawns, mate) column pair.

@@ -723,7 +723,9 @@ dependencies = [
  "chal-db",
  "chal-engine",
  "chal-pgn",
+ "rusqlite",
  "shakmaty",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 

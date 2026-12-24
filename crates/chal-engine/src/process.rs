@@ -15,6 +15,9 @@ use crate::uci::{BestMove, EngineLine, Info, parse_line};
 
 /// How long the engine may take to answer `uci` or `isready`.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+/// How much longer than its movetime a search may take before the engine
+/// counts as hung.
+const SEARCH_GRACE: Duration = Duration::from_secs(30);
 /// How long `quit` may take before the process is killed.
 const QUIT_TIMEOUT: Duration = Duration::from_secs(1);
 
@@ -159,7 +162,8 @@ impl Engine {
     }
 
     /// Searches `fen` until `limit`, calling `on_info` for every `info` line
-    /// with a score, and returns the best move.
+    /// with a score, and returns the best move. With a movetime in `limit`,
+    /// an engine that never answers ends in [`EngineError::Timeout`].
     pub fn analyse(
         &mut self,
         fen: &str,
@@ -179,8 +183,15 @@ impl Engine {
         mut on_info: impl FnMut(&Info),
     ) -> Result<BestMove, EngineError> {
         self.go_after(fen, moves, limit)?;
+        let deadline = limit.movetime.map(|t| Instant::now() + t + SEARCH_GRACE);
         loop {
-            match self.lines.recv().map_err(|_| EngineError::Exited)? {
+            let line = match deadline {
+                Some(deadline) => self
+                    .next_line(deadline.saturating_duration_since(Instant::now()))?
+                    .ok_or(EngineError::Timeout("go"))?,
+                None => self.lines.recv().map_err(|_| EngineError::Exited)?,
+            };
+            match line {
                 EngineLine::Info(info) if info.score.is_some() => on_info(&info),
                 EngineLine::BestMove(best) => return Ok(best),
                 _ => {}
