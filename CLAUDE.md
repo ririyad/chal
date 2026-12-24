@@ -114,6 +114,8 @@ depends on Slint.
   - `sync_state`: source (a stream of games, such as
     `lichess-correspondence`), username, last_game_time.
   - `removed_games`: source, source_id of synced games the user removed.
+  - `review_queue`: place, game_id, problem. Games waiting for a review;
+    `problem` says why one could not be reviewed.
 - Schema migrations are numbered SQL files applied at startup.
 - Imports use batched transactions. Target (Proposal): 1 million master games
   imported in under 10 minutes on an M-series Mac, position index included.
@@ -321,12 +323,13 @@ Show the owner a prototype before building a new screen; M9 and M10 have one.
   reports use the account names as "you" when the Player box is empty.
 
 **M8: Review many games**
-- [ ] 8.1 Review queue: review a list of database games one after another in
+- [x] 8.1 Review queue: review a list of database games one after another in
   the background, saving each as it finishes; skips games already reviewed,
   can be stopped, and one failed game does not end the run.
 - [ ] 8.2 Database page: "Review" for the ticked games or for every listed game
   not reviewed yet, with progress, time left and Stop.
 - [ ] 8.3 The queue is remembered, so a run continues after Chal is closed.
+  (8.1 already keeps it in the database; the app has yet to offer going on.)
 
 **M9: Progress over time**
 - [ ] 9.1 Measures by month and period in `chal-analysis`, with tests.
@@ -689,3 +692,17 @@ Slint's default backend, and ALSA (`libasound2-dev`) for move sounds. macOS and 
   that adds nothing says how many games it left out, and one started while
   Masters or a file is listed switches the list to My games.
 - 2026-12-24: Version 2.1.1 (owner's request): 2.1.0 plus the fix above.
+- 2026-12-24: M8.1 done, not yet reachable from the app.
+  `chal-analysis::review_queue` reviews the games in the database's
+  `review_queue` table (migration 0006), newest first or in the order given,
+  and saves each as it finishes. It runs several engines with one thread
+  each, a game per engine: on a 4-core container that took 0.24 s a position
+  against 0.69 s for one engine with 4 threads, to the same depth. So the
+  app should pass the Threads setting as the number of engines and share the
+  hash size among them. A game that fails twice is noted and passed over;
+  three such games in a row, or an engine that does not start, end the run
+  and leave the games waiting. Queue places are never reused, so a review is
+  not saved for another game that got a removed game's id. A search with a
+  movetime now gives up 30 s after it. `cargo run --release -p chal-analysis
+  --example review_queue -- STOCKFISH GAMES.pgn NEW.sqlite` tries it with a
+  real engine.

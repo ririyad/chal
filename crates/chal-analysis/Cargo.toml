@@ -15,5 +15,9 @@ chal-pgn = { path = "../chal-pgn" }
 shakmaty = "0.30"
 thiserror = "2"
 
+[dev-dependencies]
+rusqlite = { version = "0.44", features = ["bundled"] }
+tempfile = "3"
+
 [lints]
 workspace = true

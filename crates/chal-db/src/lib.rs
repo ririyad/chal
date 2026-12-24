@@ -12,9 +12,11 @@ mod import;
 mod opening;
 mod query;
 mod remove;
+mod review_queue;
 mod sync;
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use rusqlite::Connection;
 
@@ -25,6 +27,7 @@ pub use import::{INDEXED_PLIES, ImportProgress, ImportReport, content_hash};
 pub use opening::MoveStats;
 pub use query::{GameFilter, GameListing, GameResult, SortBy, SortColumn, Speed};
 pub use remove::Removed;
+pub use review_queue::{QueuedGame, ReviewQueue};
 pub use sync::{SyncPoint, SyncReport};
 
 /// The schema, one SQL file per step. Never edit a released step: add a new
@@ -35,6 +38,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0003_second_line.sql"),
     include_str!("../migrations/0004_edited_pgn.sql"),
     include_str!("../migrations/0005_sync.sql"),
+    include_str!("../migrations/0006_review_queue.sql"),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -47,6 +51,20 @@ pub enum DbError {
         "this database was made by a newer Chal (schema {found}, this version knows up to {known})"
     )]
     TooNew { found: u32, known: u32 },
+}
+
+impl DbError {
+    /// True if another connection was writing for longer than this one
+    /// waits, so the same call can work later.
+    pub fn is_busy(&self) -> bool {
+        let DbError::Sqlite(error) = self else {
+            return false;
+        };
+        matches!(
+            error.sqlite_error_code(),
+            Some(rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked)
+        )
+    }
 }
 
 pub type Result<T> = std::result::Result<T, DbError>;
@@ -107,6 +125,12 @@ impl Database {
     /// The file this database lives in, or `None` for an in-memory one.
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
+    }
+
+    /// How long this connection waits while another one writes before it
+    /// gives up with an error that [`DbError::is_busy`] tells apart.
+    pub fn set_busy_wait(&self, wait: Duration) -> Result<()> {
+        Ok(self.conn.busy_timeout(wait)?)
     }
 
     /// How many migrations have been applied.
@@ -204,6 +228,8 @@ mod tests {
                 "games",
                 "positions",
                 "removed_games",
+                "review_queue",
+                "sqlite_sequence",
                 "sync_state",
                 "synced_accounts"
             ]

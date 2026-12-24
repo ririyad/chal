@@ -159,7 +159,7 @@ impl SortBy {
     }
 
     /// The `ORDER BY` terms; equal rows go newest first.
-    fn order(self) -> String {
+    pub(crate) fn order(self) -> String {
         let way = if self.descending { "DESC" } else { "ASC" };
         let column = match self.column {
             SortColumn::Date => return format!("date {way}, id {way}"),
