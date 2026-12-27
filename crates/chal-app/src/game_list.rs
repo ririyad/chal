@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Opens a PGN file on a worker thread and fills the game list.
+//! Opens one pasted game or lists a PGN file on a worker thread.
 
 use std::cell::RefCell;
 use std::fs::File;
@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use chal_core::Game;
-use chal_pgn::{GameError, GameSummary, read_game_at, read_summaries};
+use chal_pgn::{GameError, GameSummary, read_game_at, read_games, read_summaries};
 use slint::{ComponentHandle, Model, ModelRc, VecModel, Weak};
 
 use crate::databases::plural;
@@ -30,6 +30,24 @@ thread_local! {
 /// Asks for a PGN file, then lists its games.
 pub fn choose_and_open(window: &MainWindow) {
     file_picker::pick_file(window, file_picker::pgn_dialog(), open);
+}
+
+/// Parse before touching the board so the user can correct a failed paste.
+pub fn pasted_game(text: &str) -> Result<Game, String> {
+    let text = text.trim().trim_start_matches('\u{feff}').trim_start();
+    let mut games = read_games(text.as_bytes());
+    let game = games
+        .next()
+        .ok_or("Paste a game or a move list, such as 1. e4 e5 2. Nf3.")?
+        .map_err(|error| format!("Could not read the PGN: {error}"))?
+        .map_err(|error| format!("Could not open {error}."))?;
+    if games.next().is_some() {
+        return Err("Paste one game at a time, or use Open file… for a collection.".into());
+    }
+    if game.next(Game::ROOT).is_none() && game.tag("FEN").is_none() {
+        return Err("No moves found. Paste a PGN game or a move list.".into());
+    }
+    Ok(game)
 }
 
 /// Lists the games of the PGN file at `path` in the background.
@@ -246,6 +264,36 @@ fn skipped_text(file: &str, errors: &[GameError]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paste_accepts_moves_without_headers() {
+        let game = pasted_game(" \u{feff}1. e4 e5\r\n2. Nf3 Nc6 ").unwrap();
+        assert_eq!(game.ply(game.line_end(Game::ROOT)), 4);
+    }
+
+    #[test]
+    fn paste_keeps_the_position_tags_comments_and_side_lines() {
+        let game = pasted_game(
+            "[White \"Rashed\"]\n[FEN \"6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1\"]\n\n\
+             1. Re8# {Back rank} (1. Rd1) 1-0",
+        )
+        .unwrap();
+        assert_eq!(game.tag("White"), Some("Rashed"));
+        assert_eq!(game.node(Game::ROOT).children.len(), 2);
+        assert_eq!(
+            game.node(game.next(Game::ROOT).unwrap()).comment,
+            "Back rank"
+        );
+    }
+
+    #[test]
+    fn paste_rejects_empty_invalid_and_multiple_games() {
+        for text in ["  ", "not a game", "[White \"Player\"]", "1. e4 e5 2. e5"] {
+            assert!(pasted_game(text).is_err(), "{text}");
+        }
+        let error = pasted_game("1. e4 *\n\n[Event \"Second\"]\n\n1. d4 *").unwrap_err();
+        assert!(error.contains("one game"));
+    }
 
     fn game() -> GameSummary {
         GameSummary {

@@ -2,6 +2,12 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## 2.5.1
+
+On the Database page, choose **Paste PGN…** to open a game directly on the board. Paste a full PGN or just the moves, then click **Open game**. Chal keeps comments, variations and custom starting positions. If the game cannot be opened, the text stays in the editor so you can correct it.
+
+To browse a PGN file without importing it, choose **Open file…** in the same dialog. **Import into My games…** and **Import into Masters…** still add games to the selected database.
+
 ## 2.5.0
 
 Chal can now review all your games by itself, tell you whether you are getting better, and show how a resigned game would have ended.
