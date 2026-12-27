@@ -1,6 +1,6 @@
 # Chal
 
-Chal (চাল, Bangla for "a chess move") is a free, open-source chess database and
+Chal (চাল, pronounced /t͡ʃal/, Bangla for "a chess move") is a free, open-source chess database and
 analysis app for macOS, Windows and Linux. Keep your games in your own
 database, let Stockfish review them, and get every move explained in plain
 English, all on your own computer, with no account and no subscription.
