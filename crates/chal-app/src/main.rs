@@ -215,6 +215,18 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let weak = window.as_weak();
+    window.on_open_pasted_pgn(move |text| {
+        let game = match game_list::pasted_game(&text) {
+            Ok(game) => game,
+            Err(problem) => return problem.into(),
+        };
+        if let Some(window) = weak.upgrade() {
+            show_game(&window, game, usize::MAX);
+            open_page(&window, "game");
+        }
+        SharedString::default()
+    });
+    let weak = window.as_weak();
     window.on_page_opened(move |page| {
         if let Some(window) = weak.upgrade() {
             page_opened(&window, &page);

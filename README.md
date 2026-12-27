@@ -95,6 +95,10 @@ The builds are not signed yet, so your system will warn you the first time:
 3. **Open a game.** Click it in the **Database** to see it beside the list, and
    double-click it to open it. Step through the moves with the arrow keys, or
    click any move. **F** flips the board.
+   If you copied a game, choose **Database → Paste PGN…**, paste the full
+   PGN or just the moves, and click **Open game**. To browse a file without
+   importing it, choose **Open file…** in the same dialog. Neither action
+   adds games to a database.
 4. **Review it.** Click **Review game**. When it finishes, read the
    explanation of each move, and click the evaluation graph beside the board
    to jump to the turning points. The review is saved, so it opens instantly

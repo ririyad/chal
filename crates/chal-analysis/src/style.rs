@@ -298,7 +298,10 @@ impl StyleStats {
     }
 
     fn accuracy_measure(&self) -> StyleMeasure {
-        let mean = |(sum, count): (f64, usize)| (count > 0).then(|| sum / count as f64);
+        let mean = |(sum, count): (f64, usize)| match count {
+            0 => None,
+            _ => Some(sum / count as f64),
+        };
         let parts: Vec<String> = Phase::ALL
             .iter()
             .zip(self.accuracy)

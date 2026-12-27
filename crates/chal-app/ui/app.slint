@@ -3,7 +3,7 @@
 
 import { ListView, Palette } from "std-widgets.slint";
 import { Board, BoardArrow, BoardColors, BoardPalette, PieceSprite, PromotionPicker, SquareData } from "board.slint";
-import { DatabasePage, GameRow } from "database.slint";
+import { DatabasePage, GameRow, PastePgnDialog } from "database.slint";
 import { ExportDialog, LineBar, PlayOutBar, PlayOutInfo } from "lines.slint";
 import { EvalGraph, ExplanationPanel, GraphMark, ReviewCard, ReviewMarks, ReviewRow } from "review.slint";
 import { Progress, ProgressMonth, ProgressPair, ProgressTick, ProgressTile } from "progress.slint";
@@ -228,6 +228,13 @@ export component MainWindow inherits Window {
     callback promotion-chosen(string);
     callback reset();
     callback open-pgn();
+    callback open-pasted-pgn(string) -> string;
+    property <bool> pasting-pgn;
+
+    function close-paste() {
+        root.pasting-pgn = false;
+        keys.focus();
+    }
     callback choose-engine();
     callback toggle-analysis();
     callback review-game();
@@ -301,6 +308,12 @@ export component MainWindow inherits Window {
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(event) => {
+            if (root.pasting-pgn) {
+                if (event.text == Key.Escape) {
+                    root.close-paste();
+                }
+                return accept;
+            }
             if (root.export-title != "") {
                 if (event.text == Key.Escape) {
                     root.export-title = "";
@@ -962,9 +975,8 @@ export component MainWindow inherits Window {
                         root.import-pgn();
                         keys.focus();
                     }
-                    open-pgn => {
-                        root.open-pgn();
-                        keys.focus();
+                    paste-pgn => {
+                        root.pasting-pgn = true;
                     }
                     importing: root.importing;
                     import-status <=> root.import-status;
@@ -1055,6 +1067,17 @@ export component MainWindow inherits Window {
                     download-engine => { root.download-engine(); }
                     open-about => { root.open-about(); }
                 }
+            }
+        }
+
+        if root.pasting-pgn: PastePgnDialog {
+            width: 100%;
+            height: 100%;
+            submit(text) => { return root.open-pasted-pgn(text); }
+            close => { root.close-paste(); }
+            choose-file => {
+                root.close-paste();
+                root.open-pgn();
             }
         }
 
