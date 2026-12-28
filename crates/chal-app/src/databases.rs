@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The default databases, My games and Masters, opened at startup from
+//! The default databases, My games and Reference games, opened at startup from
 //! Chal's data folder.
 
 use std::cell::RefCell;
@@ -21,10 +21,13 @@ use crate::ui::MainWindow;
 const ERRORS_SHOWN: usize = 2;
 const ERROR_LOG: &str = "import-errors.log";
 
-/// The databases every user starts with: display name and file name.
+pub const MY_GAMES: &str = "My games";
+pub const REFERENCE: &str = "Reference games";
+
+// Keep the original filenames so upgrades reuse games, reviews and queues.
 const DEFAULTS: [(&str, &str); 2] = [
-    ("My games", "my-games.chal.sqlite"),
-    ("Masters", "masters.chal.sqlite"),
+    (MY_GAMES, "my-games.chal.sqlite"),
+    (REFERENCE, "masters.chal.sqlite"),
 ];
 
 pub struct OpenDatabase {
@@ -46,6 +49,12 @@ pub fn open_defaults(window: &MainWindow) {
         window.set_database_status("no data folder on this system".into());
         return;
     };
+    let problems = open_in(&dir);
+    window.set_database_status(problems.join("; ").into());
+    refresh_status(window);
+}
+
+pub(super) fn open_in(dir: &Path) -> Vec<String> {
     let mut problems = Vec::new();
     let opened: Vec<OpenDatabase> = DEFAULTS
         .iter()
@@ -57,9 +66,8 @@ pub fn open_defaults(window: &MainWindow) {
             }
         })
         .collect();
-    window.set_database_status(problems.join("; ").into());
     OPEN.with(|open| *open.borrow_mut() = opened);
-    refresh_status(window);
+    problems
 }
 
 /// The file of the open database called `name`.
@@ -83,13 +91,18 @@ pub fn with_database<T>(name: &str, read: impl FnOnce(&Database) -> T) -> Option
     })
 }
 
+/// Only a database provides a save destination. A standalone file or a
+/// new board must never silently default to the personal database.
+pub fn save_target(source: &str) -> Option<&'static str> {
+    DEFAULTS
+        .iter()
+        .find_map(|&(name, _)| (name == source).then_some(name))
+}
+
 /// The database an import goes to: the one listed, or My games while a
 /// PGN file is listed. Keep in step with the button text in `database.slint`.
 fn import_target(list_source: &str) -> &'static str {
-    match list_source {
-        "Masters" => "Masters",
-        _ => "My games",
-    }
+    save_target(list_source).unwrap_or(MY_GAMES)
 }
 
 /// Starts an import into the listed database, or stops the one running.
@@ -130,7 +143,7 @@ fn start_import(window: &MainWindow, (name, db_path): (&'static str, PathBuf), s
         let outcome = import_file(
             &db_path,
             &source,
-            name == "Masters",
+            name == REFERENCE,
             &cancel,
             |progress, total| {
                 let text = progress_text(name, progress, total);
@@ -179,7 +192,7 @@ fn import_file(
             ControlFlow::Continue(())
         }
     };
-    // Master collections run to millions of games: rebuild the position
+    // Reference collections run to millions of games: rebuild the position
     // index once at the end instead of game by game.
     if bulk {
         db.import_pgn_bulk(BufReader::new(file), progress)
@@ -199,9 +212,9 @@ pub fn refresh_status(window: &MainWindow) {
                 .unwrap_or_default()
         })
     };
-    window.set_my_games_count(count("My games").into());
-    window.set_masters_count(count("Masters").into());
-    let games = with_database("My games", |db| db.game_count().ok()).flatten();
+    window.set_my_games_count(count(MY_GAMES).into());
+    window.set_reference_count(count(REFERENCE).into());
+    let games = with_database(MY_GAMES, |db| db.game_count().ok()).flatten();
     window.set_my_games_empty(games == Some(0));
 }
 
@@ -348,18 +361,27 @@ mod tests {
             indexing: false,
         };
         assert_eq!(
-            progress_text("Masters", progress, 1000),
-            "Importing into Masters: 500 games read (25%)…"
+            progress_text("Reference games", progress, 1000),
+            "Importing into Reference games: 500 games read (25%)…"
         );
         assert_eq!(
-            progress_text("Masters", progress, 0),
-            "Importing into Masters: 500 games read…"
+            progress_text("Reference games", progress, 0),
+            "Importing into Reference games: 500 games read…"
         );
     }
 
     #[test]
+    fn only_pasting_from_a_database_suggests_a_save_destination() {
+        assert_eq!(save_target("My games"), Some(MY_GAMES));
+        assert_eq!(save_target("Reference games"), Some(REFERENCE));
+        assert_eq!(save_target("file"), None);
+        assert_eq!(save_target(""), None);
+        assert_eq!(save_target("unknown"), None);
+    }
+
+    #[test]
     fn imports_go_to_the_listed_database() {
-        assert_eq!(import_target("Masters"), "Masters");
+        assert_eq!(import_target("Reference games"), "Reference games");
         assert_eq!(import_target("My games"), "My games");
         assert_eq!(import_target("file"), "My games");
         let indexing = ImportProgress {
@@ -368,8 +390,8 @@ mod tests {
             indexing: true,
         };
         assert_eq!(
-            progress_text("Masters", indexing, 9),
-            "1 game read. Building the position index for Masters…"
+            progress_text("Reference games", indexing, 9),
+            "1 game read. Building the position index for Reference games…"
         );
     }
 

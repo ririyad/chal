@@ -17,13 +17,12 @@ use chal_db::{Database, DbError, GameFilter, QueueState, ReviewQueue, SortBy};
 use chal_engine::{Engine, EngineError, Limit};
 use slint::{ComponentHandle, Model, Weak};
 
-use crate::databases::{self, count_text};
+use crate::databases::{self, MY_GAMES, REFERENCE, count_text};
 use crate::settings::Settings;
 use crate::ui::{GameRow, MainWindow};
 
 /// The databases with a queue, in the order they are worked through.
-const DATABASES: [&str; 2] = [MY_GAMES, "Masters"];
-const MY_GAMES: &str = "My games";
+const DATABASES: [&str; 2] = [MY_GAMES, REFERENCE];
 /// The smallest hash table an engine gets, in MB.
 const LEAST_HASH: u32 = 16;
 /// How often a paused engine looks whether it may go on.

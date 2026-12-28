@@ -356,7 +356,7 @@ fn status_text(name: &str, shown: usize, total: u64, filtered: bool) -> String {
     } else if total == 0 && filtered {
         "No games match".to_owned()
     } else if total == 0 {
-        format!("{name} has no games yet. Import a PGN file to add some.")
+        format!("No games yet in {name}. Import a PGN file to add some.")
     } else {
         format!("{all} {games}")
     }
@@ -388,14 +388,14 @@ mod tests {
     #[test]
     fn status_says_when_rows_are_cut() {
         assert_eq!(
-            status_text("Masters", 1000, 25_000, false),
+            status_text("Reference games", 1000, 25_000, false),
             "The first 1,000 of 25,000 games"
         );
         assert_eq!(status_text("My games", 3, 3, true), "3 games");
         assert_eq!(status_text("My games", 0, 0, true), "No games match");
         assert_eq!(
-            status_text("Masters", 0, 0, false),
-            "Masters has no games yet. Import a PGN file to add some."
+            status_text("Reference games", 0, 0, false),
+            "No games yet in Reference games. Import a PGN file to add some."
         );
     }
 

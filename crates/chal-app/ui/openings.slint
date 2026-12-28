@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Openings page: a board of its own, the moves played from its position
-// in My games beside the same moves in Masters, and the games that reach it.
+// in My games beside the same moves in Reference games, and the games that reach it.
 // Layout and bindings only; Rust fills `Openings`.
 
 import { ComboBox, ListView } from "std-widgets.slint";
@@ -23,7 +23,7 @@ export struct OpeningScore {
 export struct OpeningRow {
     san: string,
     mine: OpeningScore,
-    masters: OpeningScore,
+    reference: OpeningScore,
 }
 
 // One move of the line on the board; clicking it goes back to it.
@@ -159,7 +159,7 @@ component MoveLine inherits Rectangle {
             font-weight: 700;
             vertical-alignment: center;
         }
-        for score in [root.item.mine, root.item.masters]: ScoreCell {
+        for score in [root.item.mine, root.item.reference]: ScoreCell {
             width: (root.width - 62px - 28px - 32px) / 2;
             score: score;
         }
@@ -405,7 +405,7 @@ export component OpeningsPage inherits Rectangle {
                             vertical-alignment: center;
                         }
                         Text {
-                            text: "Masters";
+                            text: "Reference games";
                             color: Theme.soft;
                             font-size: 12px;
                             vertical-alignment: center;

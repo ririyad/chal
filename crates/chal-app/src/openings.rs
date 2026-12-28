@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Openings page: the moves played from its board's position in My
-//! games beside the same moves in Masters, and the games that reach it. The
+//! games beside the same moves in Reference games, and the games that reach it. The
 //! board is the page's own, so looking around leaves the Game page alone.
 
 use std::cell::{Cell, RefCell};
@@ -11,13 +11,12 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::board_state::BoardState;
 use crate::board_view::{PieceLayer, promotion_colour, squares};
+use crate::databases::{MY_GAMES, REFERENCE};
 use crate::people::{self, Person};
 use crate::ui::{MainWindow, OpeningGame, OpeningRow, OpeningScore, Openings, PathMove};
 use crate::{databases, db_list, sounds};
 
 pub const PAGE: &str = "openings";
-const MY_GAMES: &str = "My games";
-const MASTERS: &str = "Masters";
 
 /// Most moves shown; rarer ones are left out.
 const ROWS: usize = 40;
@@ -248,7 +247,7 @@ fn colour(window: &MainWindow, person: &Person) -> Option<Color> {
 
 struct Found {
     mine: Vec<MoveStats>,
-    masters: Vec<MoveStats>,
+    reference: Vec<MoveStats>,
     games: Vec<GameListing>,
     total: u64,
 }
@@ -269,14 +268,14 @@ pub fn refresh(window: &MainWindow) {
         ..GameFilter::default()
     };
     let mine = databases::path_of(MY_GAMES);
-    let masters = databases::path_of(MASTERS);
+    let reference = databases::path_of(REFERENCE);
     let lookup = LOOKUP.with(|count| {
         count.set(count.get() + 1);
         count.get()
     });
     let weak = window.as_weak();
     std::thread::spawn(move || {
-        let found = look_up(mine.as_deref(), masters.as_deref(), zobrist, &filter);
+        let found = look_up(mine.as_deref(), reference.as_deref(), zobrist, &filter);
         let _ = weak.upgrade_in_event_loop(move |window| {
             if LOOKUP.with(Cell::get) != lookup {
                 return;
@@ -297,13 +296,13 @@ pub fn refresh(window: &MainWindow) {
 
 fn look_up(
     mine: Option<&std::path::Path>,
-    masters: Option<&std::path::Path>,
+    reference: Option<&std::path::Path>,
     zobrist: u64,
     filter: &GameFilter,
 ) -> Result<Found, chal_db::DbError> {
     let mut found = Found {
         mine: Vec::new(),
-        masters: Vec::new(),
+        reference: Vec::new(),
         games: Vec::new(),
         total: 0,
     };
@@ -316,16 +315,16 @@ fn look_up(
         };
         (found.games, found.total) = db.find_games(&reaching, SortBy::NEWEST, GAMES)?;
     }
-    if let Some(path) = masters {
+    if let Some(path) = reference {
         let db = Database::open_another(path)?;
-        found.masters = db.opening_moves(zobrist, &GameFilter::default())?;
+        found.reference = db.opening_moves(zobrist, &GameFilter::default())?;
     }
     Ok(found)
 }
 
 fn show(window: &MainWindow, side: Color, found: &Found, person: &Person, colour: Option<Color>) {
     let page = window.global::<Openings>();
-    let rows = merge(&found.mine, &found.masters);
+    let rows = merge(&found.mine, &found.reference);
     MOVES.with(|moves| *moves.borrow_mut() = rows.iter().map(|(san, _, _)| san.clone()).collect());
     page.set_status(if rows.is_empty() {
         format!(
@@ -337,10 +336,10 @@ fn show(window: &MainWindow, side: Color, found: &Found, person: &Person, colour
     });
     let rows: Vec<OpeningRow> = rows
         .iter()
-        .map(|(san, mine, masters)| OpeningRow {
+        .map(|(san, mine, reference)| OpeningRow {
             san: san.into(),
             mine: score(*mine, side),
-            masters: score(*masters, side),
+            reference: score(*reference, side),
         })
         .collect();
     page.set_rows(ModelRc::new(VecModel::from(rows)));
@@ -391,20 +390,20 @@ fn open_game(window: &MainWindow, id: i64) {
 type Row<'a> = (String, Option<&'a MoveStats>, Option<&'a MoveStats>);
 
 /// Every move from either database, the ones you play most first, then
-/// the masters' favourites.
-fn merge<'a>(mine: &'a [MoveStats], masters: &'a [MoveStats]) -> Vec<Row<'a>> {
+/// the most popular reference moves.
+fn merge<'a>(mine: &'a [MoveStats], reference: &'a [MoveStats]) -> Vec<Row<'a>> {
     let mut rows: Vec<Row<'a>> = mine
         .iter()
         .map(|m| {
             (
                 m.san.clone(),
                 Some(m),
-                masters.iter().find(|x| x.san == m.san),
+                reference.iter().find(|x| x.san == m.san),
             )
         })
         .collect();
     rows.extend(
-        masters
+        reference
             .iter()
             .filter(|m| !mine.iter().any(|x| x.san == m.san))
             .map(|m| (m.san.clone(), None, Some(m))),
@@ -473,10 +472,10 @@ mod tests {
     }
 
     #[test]
-    fn your_moves_come_first_then_the_masters() {
+    fn your_moves_come_first_then_reference_moves() {
         let mine = [stats("d4", 3, 2, None)];
-        let masters = [stats("e4", 100, 50, None), stats("d4", 80, 40, None)];
-        let rows = merge(&mine, &masters);
+        let reference = [stats("e4", 100, 50, None), stats("d4", 80, 40, None)];
+        let rows = merge(&mine, &reference);
         let sans: Vec<&str> = rows.iter().map(|r| r.0.as_str()).collect();
         assert_eq!(sans, ["d4", "e4"]);
         assert_eq!(rows[0].2.map(|m| m.games), Some(80));

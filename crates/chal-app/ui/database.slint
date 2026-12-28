@@ -451,7 +451,7 @@ export component DatabasePage inherits Rectangle {
     in property <string> source;
     in property <bool> has-file;
     in property <string> my-count;
-    in property <string> masters-count;
+    in property <string> reference-count;
     in property <bool> my-games-empty;
     callback source-chosen(string);
     // Which games to show: 0 all, 1 reviewed, 2 not reviewed.
@@ -558,7 +558,7 @@ export component DatabasePage inherits Rectangle {
         spacing: 12px;
 
         VerticalLayout {
-            width: 176px;
+            width: 204px;
             spacing: 4px;
             RailTitle { text: "Databases"; }
             RailItem {
@@ -568,10 +568,10 @@ export component DatabasePage inherits Rectangle {
                 clicked => { root.source-chosen("My games"); }
             }
             RailItem {
-                text: "Masters";
-                count: root.masters-count;
-                checked: root.source == "Masters";
-                clicked => { root.source-chosen("Masters"); }
+                text: "Reference games";
+                count: root.reference-count;
+                checked: root.source == "Reference games";
+                clicked => { root.source-chosen("Reference games"); }
             }
             if root.has-file: RailItem {
                 text: "PGN file";
@@ -590,7 +590,7 @@ export component DatabasePage inherits Rectangle {
             }
             Rectangle { vertical-stretch: 1; }
             PanelButton {
-                text: root.importing ? "Stop import" : root.source == "Masters" ? "Import into Masters…" : "Import into My games…";
+                text: root.importing ? "Stop import" : root.source == "Reference games" ? "Import into Reference games…" : "Import into My games…";
                 enabled: !root.syncing;
                 clicked => { root.import-pgn(); }
             }

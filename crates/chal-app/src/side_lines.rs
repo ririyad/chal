@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Keeping the moves the user adds on the board. In a database game they
-//! save by themselves; another game can be saved to My games first. The game
+//! save by themselves; an unsaved game needs a destination first. The game
 //! as it was played never changes.
 
 use std::cell::RefCell;
@@ -16,7 +16,6 @@ use crate::board_state::BoardState;
 use crate::ui::MainWindow;
 use crate::{databases, db_list, players, review};
 
-const MY_GAMES: &str = "My games";
 /// How long a save may hold up the window while an import writes.
 const SHORT_WAIT: Duration = Duration::from_millis(100);
 const TRY_AGAIN: Duration = Duration::from_secs(2);
@@ -117,93 +116,102 @@ pub fn show(window: &MainWindow, state: &BoardState) {
     window.set_line_can_save(source.is_none() && has_moves);
     window.set_line_can_export(has_moves);
     let note = NOTE.with(|note| note.borrow().clone());
-    let text = if note.is_empty() {
-        status(state, source.as_ref().map(|(name, _)| name.as_str())).to_owned()
+    let pending = source
+        .as_ref()
+        .is_some_and(|key| WAITING.with(|waiting| waiting.borrow().contains_key(key)));
+    let text = if pending {
+        "Saves when the import has finished".to_owned()
+    } else if note.is_empty() {
+        status(state, source.as_ref().map(|(name, _)| name.as_str()))
     } else {
         note
     };
     window.set_line_status(text.into());
 }
 
-fn status(state: &BoardState, source: Option<&str>) -> &'static str {
-    if any_waiting() {
-        "Saves when the import has finished"
-    } else if state.can_undo() {
-        "Moves deleted"
+fn status(state: &BoardState, source: Option<&str>) -> String {
+    if state.can_undo() {
+        "Moves deleted".into()
     } else if state.in_finish(state.current()) {
-        "Stockfish's finish is not saved"
-    } else if source.is_none() {
-        if state.game().next(Game::ROOT).is_none() {
-            "Play a move to start"
+        "Stockfish's finish is not saved".into()
+    } else if let Some(name) = source {
+        if state.is_added(state.current()) {
+            format!("Side line saved in {name}")
         } else {
-            "Not saved in My games"
+            format!("Saved in {name}")
         }
-    } else if state.is_added(state.current()) {
-        "Your side line, saved"
+    } else if state.game().next(Game::ROOT).is_none() {
+        "Play a move to start".into()
     } else {
-        "Moves you add are saved"
+        "Unsaved game".into()
     }
 }
 
-/// Saves a game that is in no database to My games, where its later side
-/// lines save by themselves.
-pub fn save_to_my_games(window: &MainWindow) {
+/// Save once to the chosen database. Later edits and reviews use the
+/// stored game's source, regardless of which database is being browsed.
+pub fn save_game(window: &MainWindow) {
     if review::source().is_some() {
         return;
     }
+    let Some(name) = databases::save_target(&window.get_save_destination()) else {
+        return;
+    };
     let (mut played, mut whole, _) = crate::games_on_board();
     if played.next(Game::ROOT).is_none() {
         return;
     }
     if played.tags.is_empty() {
-        let tags = own_analysis_tags(SystemTime::now());
+        let tags = analysis_tags(name, SystemTime::now());
         played.tags.clone_from(&tags);
         whole.tags = tags;
     }
-    match add(&played, &whole) {
-        Ok(Some((id, message))) => {
+    match add(name, &played, &whole) {
+        Ok(Some((id, added))) => {
             // The board keeps its review, which can now be saved too.
-            review::set_source(MY_GAMES, id);
+            review::set_source(name, id);
             review::save_shown(&played);
             players::show(window, &played);
             databases::refresh_status(window);
-            db_list::refresh_if_showing(window, MY_GAMES);
+            db_list::refresh_if_showing(window, name);
             crate::update_board(window, |state| state.now_stored(whole.tags));
-            set_note(message);
+            if !added {
+                set_note(format!("Saved with the copy in {name}"));
+            }
         }
-        Ok(None) => set_note("Already in My games, with other side lines"),
+        Ok(None) => set_note(format!("Already in {name}. Save skipped.")),
         Err(error) => set_note(format!("Could not save: {error}")),
     }
     crate::refresh_side_lines(window);
 }
 
-/// Adds the game to My games and returns its id and what to say. `None` if
-/// it is there already with side lines that this would replace.
-fn add(played: &Game, whole: &Game) -> Result<Option<(i64, &'static str)>, String> {
-    let path = databases::path_of(MY_GAMES).ok_or("My games is not open")?;
-    let result = Database::open_another(&path).and_then(|mut db| {
-        let (id, added) = db.add_game(played)?;
-        if !added && db.has_edits(id)? {
-            return Ok(None);
-        }
-        db.save_edits(id, &write_game(whole), SHORT_WAIT)?;
-        let message = if added {
-            "Saved in My games"
-        } else {
-            "Saved with the copy in My games"
-        };
-        Ok(Some((id, message)))
-    });
-    result.map_err(|error| error.to_string())
+/// Check duplicates only in the selected database. Never replace a
+/// previously edited copy with the current board's variations.
+fn add(name: &str, played: &Game, whole: &Game) -> Result<Option<(i64, bool)>, String> {
+    let path = databases::path_of(name).ok_or_else(|| format!("{name} is not open"))?;
+    Database::open_another(&path)
+        .and_then(|mut db| {
+            let (id, added) = db.add_game(played)?;
+            if !added && db.has_edits(id)? {
+                return Ok(None);
+            }
+            db.save_edits(id, &write_game(whole), SHORT_WAIT)?;
+            Ok(Some((id, added)))
+        })
+        .map_err(|error| error.to_string())
 }
 
 /// Tags for moves played on an empty board, so they can be found again.
-fn own_analysis_tags(now: SystemTime) -> Vec<(String, String)> {
+fn analysis_tags(destination: &str, now: SystemTime) -> Vec<(String, String)> {
+    let event = if destination == databases::REFERENCE {
+        "Reference game"
+    } else {
+        "My analysis"
+    };
     let days = now
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs() / 86_400);
     [
-        ("Event", "My analysis".to_owned()),
+        ("Event", event.to_owned()),
         ("Date", pgn_date(days)),
         ("White", "?".to_owned()),
         ("Black", "?".to_owned()),
@@ -238,6 +246,36 @@ fn pgn_date(mut days: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::databases::{MY_GAMES, REFERENCE};
+
+    #[test]
+    fn reference_saves_reuse_the_existing_file_and_keep_duplicates_separate() {
+        let dir = tempfile::tempdir().unwrap();
+        let legacy = dir.path().join("masters.chal.sqlite");
+        let played = crate::game_list::pasted_game("1. e4 e5 *").unwrap();
+        let whole = crate::game_list::pasted_game("1. e4 e5 (1... c5) *").unwrap();
+        let (id, _) = Database::open(&legacy).unwrap().add_game(&played).unwrap();
+
+        assert!(databases::open_in(dir.path()).is_empty());
+        assert_eq!(add(REFERENCE, &played, &whole).unwrap(), Some((id, false)));
+        assert_eq!(
+            databases::with_database(MY_GAMES, |db| db.game_count().unwrap()),
+            Some(0)
+        );
+        assert!(add(REFERENCE, &played, &played).unwrap().is_none());
+        assert!(add(MY_GAMES, &played, &played).unwrap().unwrap().1);
+
+        let stored = Database::open_another(&legacy)
+            .unwrap()
+            .board_game(id)
+            .unwrap()
+            .unwrap();
+        assert!(stored.pgn.contains("c5"));
+        assert_eq!(
+            databases::with_database(REFERENCE, |db| db.game_count().unwrap()),
+            Some(1)
+        );
+    }
 
     #[test]
     fn dates_read_as_pgn_writes_them() {
@@ -253,12 +291,18 @@ mod tests {
         let mut game = Game::default();
         game.add_san(Game::ROOT, "e4").unwrap();
         let mut state = BoardState::with_game(game);
-        assert_eq!(status(&state, None), "Not saved in My games");
-        assert_eq!(status(&state, Some("Masters")), "Moves you add are saved");
+        assert_eq!(status(&state, None), "Unsaved game");
+        assert_eq!(
+            status(&state, Some(databases::REFERENCE)),
+            "Saved in Reference games"
+        );
         state.play_san("d4");
-        assert_eq!(status(&state, Some("Masters")), "Your side line, saved");
+        assert_eq!(
+            status(&state, Some(databases::REFERENCE)),
+            "Side line saved in Reference games"
+        );
         state.delete_line();
-        assert_eq!(status(&state, Some("Masters")), "Moves deleted");
+        assert_eq!(status(&state, Some(databases::REFERENCE)), "Moves deleted");
         assert_eq!(status(&BoardState::default(), None), "Play a move to start");
     }
 }

@@ -2,6 +2,14 @@
 
 Each section is used as the notes of the GitHub release with the same version: the Release workflow copies it into the release when the release is published.
 
+## 2.5.2
+
+**Masters** is now **Reference games**. Keep games you collect for study separate from **My games**. Your existing games and reviews appear under the new name automatically.
+
+When you paste a PGN, the save button shows the database you had selected when you opened **Paste PGN…**. Use the arrow to change the destination, then click **Save to My games** or **Save to Reference games**. For a game opened from a file or entered by hand, choose a database first.
+
+Reviews and side lines stay with the saved game. Chal checks for duplicates only in the chosen database and preserves existing edits.
+
 ## 2.5.1
 
 On the Database page, choose **Paste PGN…** to open a game directly on the board. Paste a full PGN or just the moves, then click **Open game**. Chal keeps comments, variations and custom starting positions. If the game cannot be opened, the text stays in the editor so you can correct it.

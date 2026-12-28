@@ -145,6 +145,7 @@ fn main() -> Result<(), slint::PlatformError> {
             review::leave(&window);
             play_out::leave();
             review::forget_source();
+            window.set_save_destination(SharedString::default());
             update_board(&window, BoardState::reset);
             players::show(&window, &Game::default());
         }
@@ -163,9 +164,9 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let weak = window.as_weak();
-    window.on_save_to_my_games(move || {
+    window.on_save_game(move || {
         if let Some(window) = weak.upgrade() {
-            side_lines::save_to_my_games(&window);
+            side_lines::save_game(&window);
         }
     });
     let weak = window.as_weak();
@@ -215,13 +216,16 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let weak = window.as_weak();
-    window.on_open_pasted_pgn(move |text| {
+    window.on_open_pasted_pgn(move |text, source| {
         let game = match game_list::pasted_game(&text) {
             Ok(game) => game,
             Err(problem) => return problem.into(),
         };
         if let Some(window) = weak.upgrade() {
             show_game(&window, game, usize::MAX);
+            if let Some(name) = databases::save_target(&source) {
+                window.set_save_destination(name.into());
+            }
             open_page(&window, "game");
         }
         SharedString::default()
@@ -497,6 +501,7 @@ pub fn show_game(window: &MainWindow, game: Game, plies: usize) {
     review::leave(window);
     play_out::leave();
     review::forget_source();
+    window.set_save_destination(SharedString::default());
     players::show(window, &game);
     update_board(window, |state| *state = BoardState::with_plies(game, plies));
 }

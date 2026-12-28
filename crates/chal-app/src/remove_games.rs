@@ -340,10 +340,10 @@ mod tests {
 
     #[test]
     fn several_games_are_counted_with_their_reviews() {
-        let (ask, detail) = question("Masters", &[row("A", false), row("B", false)]);
-        assert_eq!(ask, "Remove 2 games from Masters?");
+        let (ask, detail) = question("Reference games", &[row("A", false), row("B", false)]);
+        assert_eq!(ask, "Remove 2 games from Reference games?");
         assert_eq!(detail, "This can't be undone.");
-        let (_, detail) = question("Masters", &[row("A", true), row("B", true)]);
+        let (_, detail) = question("Reference games", &[row("A", true), row("B", true)]);
         assert_eq!(
             detail,
             "This can't be undone. 2 of them have saved reviews, which go too."
