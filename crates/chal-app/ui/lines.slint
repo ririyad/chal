@@ -3,10 +3,86 @@
 
 import { Card, PanelButton, Theme, TickBox } from "widgets.slint";
 
-// Whether the moves added on the board are kept, and what can be done with
-// them. Always the same height, so the move list keeps its place.
+// A choice only changes the label. The main button commits the save.
+component SaveButton inherits Rectangle {
+    in-out property <string> destination;
+    callback save();
+    height: 32px;
+    min-width: 198px;
+    border-radius: 6px;
+    background: Theme.accent;
+    clip: true;
+
+    action := TouchArea {
+        x: 0;
+        width: parent.width - 32px;
+        accessible-role: button;
+        accessible-label: label.text;
+        accessible-action-default => { root.activate(); }
+        clicked => { root.activate(); }
+        Rectangle { background: action.has-hover ? Theme.accent-hover : transparent; }
+        label := Text {
+            text: root.destination == "" ? "Choose database…" : "Save to " + root.destination;
+            font-size: 13px;
+            font-weight: 600;
+            color: white;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    arrow := TouchArea {
+        x: action.width;
+        width: 32px;
+        accessible-role: button;
+        accessible-label: "Choose save destination";
+        accessible-action-default => { choices.show(); }
+        clicked => { choices.show(); }
+        Rectangle { background: arrow.has-hover ? Theme.accent-hover : transparent; }
+        Rectangle { x: 0; width: 1px; background: #ffffff60; }
+        Path {
+            width: 12px;
+            height: 8px;
+            viewbox-width: 12;
+            viewbox-height: 8;
+            commands: "M 1 1 L 6 6 L 11 1";
+            stroke: white;
+            stroke-width: 2px;
+        }
+    }
+    function activate() {
+        if root.destination == "" {
+            choices.show();
+        } else {
+            root.save();
+        }
+    }
+    choices := PopupWindow {
+        x: 0;
+        y: -82px;
+        width: root.width;
+        height: 78px;
+        close-policy: close-on-click-outside;
+        Card {
+            VerticalLayout {
+                padding: 5px;
+                spacing: 4px;
+                for name in ["My games", "Reference games"]: PanelButton {
+                    text: name;
+                    checked: root.destination == name;
+                    clicked => {
+                        root.destination = name;
+                        choices.close();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Keep the full destination readable even in the narrow move column.
 export component LineBar inherits Card {
     in property <string> status;
+    in-out property <string> destination;
     in property <bool> can-delete;
     in property <bool> can-undo;
     in property <bool> can-save;
@@ -15,7 +91,8 @@ export component LineBar inherits Card {
     callback undo();
     callback save();
     callback export();
-    height: 72px;
+    property <bool> stacked: root.can-save && root.width < (root.can-delete || root.can-undo ? 380px : 300px);
+    height: root.stacked ? 109px : 72px;
     VerticalLayout {
         padding: 7px;
         spacing: 5px;
@@ -26,6 +103,10 @@ export component LineBar inherits Card {
             font-size: 12px;
             overflow: elide;
             vertical-alignment: center;
+        }
+        if root.stacked: SaveButton {
+            destination <=> root.destination;
+            save => { root.save(); }
         }
         HorizontalLayout {
             spacing: 6px;
@@ -38,10 +119,10 @@ export component LineBar inherits Card {
                 text: "Undo";
                 clicked => { root.undo(); }
             }
-            if root.can-save: PanelButton {
-                text: "Save game";
-                checked: true;
-                clicked => { root.save(); }
+            if root.can-save && !root.stacked: SaveButton {
+                width: 198px;
+                destination <=> root.destination;
+                save => { root.save(); }
             }
             Rectangle { horizontal-stretch: 1; }
             PanelButton {

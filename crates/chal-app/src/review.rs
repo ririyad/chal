@@ -496,6 +496,44 @@ mod tests {
     }
 
     #[test]
+    fn a_review_run_before_saving_follows_the_chosen_database() {
+        use crate::databases::{self, MY_GAMES, REFERENCE};
+        use chal_analysis::PositionReview;
+
+        let dir = tempfile::tempdir().unwrap();
+        assert!(databases::open_in(dir.path()).is_empty());
+        let game = crate::game_list::pasted_game("1. e4 *").unwrap();
+        // Both databases can have an identical game with the same id.
+        let add = |name| {
+            let mut db =
+                chal_db::Database::open_another(&databases::path_of(name).unwrap()).unwrap();
+            db.add_game(&game).unwrap().0
+        };
+        let id = add(REFERENCE);
+        assert_eq!(add(MY_GAMES), id);
+        let review = GameReview {
+            positions: [Game::ROOT, game.next(Game::ROOT).unwrap()]
+                .map(|node| PositionReview {
+                    node,
+                    white_win: 50.0,
+                    eval: Some(chal_core::Eval::Centipawns(0)),
+                    best_line: vec![],
+                    depth: Some(18),
+                    second_eval: None,
+                })
+                .to_vec(),
+        };
+        FINISHED.with(|finished| finished.replace(Some((review, "test".into()))));
+        set_source(REFERENCE, id);
+        save_shown(&game);
+        let rows = |name| {
+            databases::with_database(name, |db| db.load_analyses(id).unwrap().len()).unwrap()
+        };
+        assert_eq!(rows(REFERENCE), 2);
+        assert_eq!(rows(MY_GAMES), 0);
+    }
+
+    #[test]
     fn the_offer_says_how_long_it_can_take() {
         assert_eq!(offer_text(40, 1000), "Takes up to a minute.");
         assert_eq!(offer_text(80, 1000), "Takes up to 2 minutes.");

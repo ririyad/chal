@@ -105,7 +105,7 @@ export component MainWindow inherits Window {
     in property <string> database-status;
     // Game counts for the list of databases, like "7" or "35,275".
     in property <string> my-games-count;
-    in property <string> masters-count;
+    in property <string> reference-count;
     in property <bool> my-games-empty;
     // How far the running import is, 0 to 1, or -1 when unknown.
     in property <float> import-progress: -1;
@@ -164,7 +164,7 @@ export component MainWindow inherits Window {
     // Lets the next sync download removed games again.
     callback bring-back(int);
     callback sync-clicked();
-    // Where the game list comes from: "file", "My games" or "Masters".
+    // Where the game list comes from: "file", "My games" or "Reference games".
     in property <string> list-source: "file";
     in property <bool> has-file;
     callback source-chosen(string);
@@ -228,7 +228,8 @@ export component MainWindow inherits Window {
     callback promotion-chosen(string);
     callback reset();
     callback open-pgn();
-    callback open-pasted-pgn(string) -> string;
+    callback open-pasted-pgn(string, string) -> string;
+    property <string> paste-source;
     property <bool> pasting-pgn;
 
     function close-paste() {
@@ -266,7 +267,8 @@ export component MainWindow inherits Window {
     in property <bool> line-can-export;
     callback delete-line();
     callback undo-delete();
-    callback save-to-my-games();
+    in-out property <string> save-destination;
+    callback save-game();
     // Asks what to export: the board's game, or the ticked games.
     callback export-board();
     callback export-ticked();
@@ -794,6 +796,7 @@ export component MainWindow inherits Window {
                             }
                         }
                         LineBar {
+                            destination <=> root.save-destination;
                             status: root.line-status;
                             can-delete: root.line-can-delete;
                             can-undo: root.line-can-undo;
@@ -808,7 +811,7 @@ export component MainWindow inherits Window {
                                 keys.focus();
                             }
                             save => {
-                                root.save-to-my-games();
+                                root.save-game();
                                 keys.focus();
                             }
                             export => {
@@ -861,7 +864,7 @@ export component MainWindow inherits Window {
                     source: root.list-source;
                     has-file: root.has-file;
                     my-count: root.my-games-count;
-                    masters-count: root.masters-count;
+                    reference-count: root.reference-count;
                     my-games-empty: root.my-games-empty;
                     source-chosen(source) => {
                         self.to-top();
@@ -976,6 +979,7 @@ export component MainWindow inherits Window {
                         keys.focus();
                     }
                     paste-pgn => {
+                        root.paste-source = root.list-source;
                         root.pasting-pgn = true;
                     }
                     importing: root.importing;
@@ -1073,7 +1077,7 @@ export component MainWindow inherits Window {
         if root.pasting-pgn: PastePgnDialog {
             width: 100%;
             height: 100%;
-            submit(text) => { return root.open-pasted-pgn(text); }
+            submit(text) => { return root.open-pasted-pgn(text, root.paste-source); }
             close => { root.close-paste(); }
             choose-file => {
                 root.close-paste();

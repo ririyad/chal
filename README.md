@@ -21,13 +21,14 @@ browser engine inside.
   with a badge (★, !!, !, ?!, ?, ??) on the square the piece went to. Moves and
   captures play a wooden click as you step through a game (switch it off in
   Settings).
-- **Keep a database.** Import PGN files into **My games** and a separate
-  **Masters** database. Type a player, event, opening or year to find a game,
-  look through it beside the list, and export or remove one or many at a time.
-- **See how a resigned game would have ended.** Masters resign long before the
-  mate. Press **Play it out** and Stockfish plays both sides to the finish.
-- **Study openings.** Play through an opening and see how your games and the
-  masters' score at every step, and which games reached that position.
+- **Keep two databases.** Save games you played in **My games** and games you
+  collect for study in **Reference games**. Your previous **Masters** database
+  appears under the new name automatically. Search by player, event, opening
+  or year, then export or remove one or many games at a time.
+- **See how a resigned game would have ended.** Press **Play it out** and
+  Stockfish plays both sides to the finish.
+- **Study openings.** Compare scores in **My games** and **Reference games**
+  at each move and see which of your games reached that position.
 - **Work offline.** Your games stay on your computer. If you like, Chal can
   copy your own games from Lichess and Chess.com with one click.
 - **See your patterns.** Reports list your recurring errors, blunders first,
@@ -49,9 +50,9 @@ reviewed, and look at a game without opening it.
 
 ![The Database page in Chal: a table of grandmaster games with ratings, results, dates, openings and a tick for each reviewed game, beside a small board showing the chosen game](docs/screenshot-database.png)
 
-**Openings, yours beside the masters'.** Click a move to go deeper.
+**Compare your openings with reference games.** Click a move to go deeper.
 
-![The Openings page in Chal: the board after 1.e4 c5 beside a table of the next moves with games and scores from My games and Masters, and the games that reached the position](docs/screenshot-openings.png)
+![The Openings page after 1.e4 c5 compares personal and reference scores and lists games that reached the position](docs/screenshot-openings.png)
 
 **Reports on your play.** Where the mistakes happen, and how you win. Here are
 ten of Magnus Carlsen's games.
@@ -95,22 +96,23 @@ The builds are not signed yet, so your system will warn you the first time:
 3. **Open a game.** Click it in the **Database** to see it beside the list, and
    double-click it to open it. Step through the moves with the arrow keys, or
    click any move. **F** flips the board.
-   If you copied a game, choose **Database → Paste PGN…**, paste the full
-   PGN or just the moves, and click **Open game**. To browse a file without
-   importing it, choose **Open file…** in the same dialog. Neither action
-   adds games to a database.
+   If you copied a game, select a database, choose **Paste PGN…**, paste
+   the full PGN or just the moves, and click **Open game**. Chal remembers
+   the selected database as the suggested save destination. You can also
+   browse a PGN file with **Open file…**. Opening a game leaves it unsaved.
 4. **Review it.** Click **Review game**. When it finishes, read the
    explanation of each move, and click the evaluation graph beside the board
    to jump to the turning points. The review is saved, so it opens instantly
    next time. To review many games in one go, tick them in the **Database**
    and press **Review**, or press **Review all**.
-5. **Try your own ideas.** Play a different move at any point. In a saved
-   game it is kept as a side line; for a game from a PGN file, click
-   **Save game** first. **Export…** writes a game to a PGN file for other
-   chess programs.
+5. **Save a game and try your own ideas.** Check the destination below the
+   moves. Use the arrow to change it, or **Choose database…** if you opened
+   a file or entered moves by hand. Click **Save to My games** or
+   **Save to Reference games** to confirm. Chal keeps new side lines in
+   that database automatically. **Export…** writes a PGN file.
 6. **Find your habits.** Choose your name at the top of **Reports** to see your
-   errors and your style; Chal remembers it. **Openings** shows how your moves
-   score against the masters.
+   errors and your style. Chal remembers your selection. **Openings** compares
+   your results with those in **Reference games**.
 
 Want a quick look at a position instead? Play the moves on the board of the
 **Game** page and press **Space** (or **Live analysis**). Engine strength and
